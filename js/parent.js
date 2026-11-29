@@ -253,7 +253,7 @@
   async function render(gate, quiet) {
     lastGate = gate;
     if (!timer) { timer = setInterval(refreshIfIdle, 120000); document.addEventListener('visibilitychange', refreshIfIdle); }
-    if (!quiet) gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
+    if (!quiet && !document.getElementById('splash')) gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
     let v;
     try { v = await Store.parentView(); } catch (e) { v = { error: e.message }; }
     try { leaves = await Store.parentLeaves(); } catch (e) { leaves = []; }

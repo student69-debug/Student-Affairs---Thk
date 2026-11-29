@@ -557,6 +557,16 @@
   qsBox.addEventListener('mousedown', (e) => { const a = e.target.closest('.qs-item'); if (a) { e.preventDefault(); qsGo(a.getAttribute('href')); } });
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('.quick-search')) qsClose(); });
 
+  /* ---------- loading screen (user, 29 Nov 2026, with a clip: "หน้าโหลด … ให้โหลดข้อมูลในเว็บเราก่อนค่อยเปิด") ----------
+     shown by index.html from the first paint; it fades out once the first real screen is ready (app, sign-in, parent page, TV) */
+  const splashAt = performance.now();
+  function splashText(t) { const el = document.getElementById('splash-text'); if (el) el.firstChild.nodeValue = t; }
+  function hideSplash() {
+    const el = document.getElementById('splash');
+    if (!el || el.classList.contains('out')) return;
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, Math.max(0, 700 - (performance.now() - splashAt)));
+  }
+
   /* ---------- Sign-in ---------- */
   const gateEl = document.getElementById('gate');
   let heroTimer = null;
@@ -569,6 +579,7 @@
     gateEl.hidden = false;
     document.querySelector('.shell').hidden = true;
     UI.refreshIcons();
+    hideSplash();
   }
   const BRAND = `<div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>กลุ่มบริหารกิจการนักเรียน · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>`;
 
@@ -1059,13 +1070,14 @@
         return Gate.render((h) => gate(h, true));
       }
       if (/^#\/?gate/.test(curHash()) && ['admin', 'inspector', 'executive'].includes(p.role)) return Gate.render((h) => gate(h, true), true);
-      gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
+      splashText('กำลังโหลดข้อมูลนักเรียน');
       await Store.load();
       gateEl.hidden = true;
       gateEl.innerHTML = '';
       document.querySelector('.shell').hidden = false;
       document.body.classList.toggle('ro', Store.readOnly()); // ผู้บริหาร: hides the main record buttons (the database refuses writes anyway)
       render();
+      hideSplash();
       if (window.Feedback) Feedback.mount();
       startReminders();
       if (window.Push) Push.register();
