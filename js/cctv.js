@@ -100,26 +100,48 @@
   }
 
   /* ---------- checker actions ---------- */
-  async function act(btn) {
-    const id = btn.dataset.id, c = btn.closest('.cv-card'), a = btn.dataset.cv;
+  // every answer asks first (user, 29 Nov 2026: "เมื่อกดไม่พบภาพ คือส่งเลย ถ้าครูไปโดนเองนี้ไม่ดีเลย ให้ถามก่อนดีกว่า")
+  function act(btn) {
+    const id = btn.dataset.id, c = btn.closest('.cv-card'), a = btn.dataset.cv, x = list.find((y) => y.id === id);
+    if (!x) return;
     const note = c.querySelector('[data-cv-note]') ? c.querySelector('[data-cv-note]').value.trim() : '';
-    try {
-      if (a === 'cancel') { if (!confirm('ยกเลิกคำร้องนี้?')) return; check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'cancel' })); }
-      else if (a === 'not_found') {
-        if (note.length < 3) { toast('พิมพ์เหตุผลที่ไม่พบภาพในช่องหมายเหตุ'); c.querySelector('[data-cv-note]').focus(); return; }
-        check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'not_found', p_note: note }));
-      } else {
-        const file = c.querySelector('[data-cv-file]').files[0];
-        if (!file) { toast('แนบภาพจากกล้องก่อนอนุมัติ'); return; }
-        btn.disabled = true;
+    const who = `<b>${esc(x.by_name || '')}</b> · ${esc(no(x))}<br><span class="muted small">${fmtDate(x.req_date)} · ${esc(span(x))}</span>`;
+    const done = async (msg) => { await load(); toast(msg); App.render(); };
+    if (a === 'cancel') {
+      dialog({ title: 'ยกเลิกคำร้อง?', size: 'sm', submitLabel: 'ยืนยันยกเลิกคำร้อง', submitClass: 'accent', cancelLabel: 'ไม่ยกเลิก',
+        body: `<p style="margin:0">${who}</p><p class="muted small">ยกเลิกแล้วผู้ตรวจจะไม่เห็นคำร้องนี้ ถ้ายังต้องการภาพต้องส่งคำร้องใหม่</p>`,
+        onSubmit: async () => { check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'cancel' })); await done('ยกเลิกคำร้องแล้ว'); } });
+      return;
+    }
+    if (a === 'not_found') {
+      dialog({ title: 'แจ้งว่าไม่พบภาพ?', size: 'sm', submitLabel: 'ยืนยัน · แจ้งครูว่าไม่พบภาพ', submitClass: 'accent', cancelLabel: 'กลับไปแก้',
+        body: `<p style="margin:0 0 10px">${who}</p>
+          <div class="field"><label>เหตุผลที่ไม่พบภาพ <span class="req">*</span></label><textarea class="textarea" name="reason" maxlength="500" required minlength="3" placeholder="เช่น กล้องประตู 2 ปิดซ่อมช่วงเวลานั้น">${esc(note)}</textarea></div>
+          <div class="notice warn">${icon('info', 'i16')}<span>ส่งแล้วแก้ไม่ได้ ครูผู้ขอจะได้รับแจ้งทันทีพร้อมเหตุผลนี้</span></div>`,
+        onSubmit: async (v) => {
+          const r = (v.reason || '').trim();
+          if (r.length < 3) { toast('พิมพ์เหตุผลที่ไม่พบภาพ'); return false; }
+          check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'not_found', p_note: r }));
+          await done('แจ้งครูผู้ขอแล้วว่าไม่พบภาพ');
+        } });
+      return;
+    }
+    const file = c.querySelector('[data-cv-file]').files[0];
+    if (!file) { toast('แนบภาพจากกล้องก่อนอนุมัติ'); return; }
+    const url = URL.createObjectURL(file);
+    dialog({ title: 'อนุมัติและส่งภาพ?', size: 'sm', submitLabel: 'ยืนยัน · ส่งภาพให้ครู', submitClass: 'accent', cancelLabel: 'กลับไปแก้',
+      body: `<p style="margin:0 0 10px">${who}</p><img src="${esc(url)}" alt="ภาพที่จะส่ง" style="width:100%;max-height:260px;object-fit:contain;background:#111;border-radius:8px">
+        ${note ? `<p class="small" style="margin:8px 0 0"><b>หมายเหตุ:</b> ${esc(note)}</p>` : ''}
+        <div class="notice warn" style="margin-top:10px">${icon('info', 'i16')}<span>ส่งแล้วแก้ไม่ได้ ตรวจว่าเป็นภาพของครูคนนี้ ในวันและเวลาที่ขอ</span></div>`,
+      onSubmit: async () => {
         const blob = await UI.shrinkImage(file, 1600, 0.85);
         const path = `${id}/${Date.now()}.jpg`;
         check(await Store.sb.storage.from('cctv-photos').upload(path, blob, { contentType: 'image/jpeg' }));
         check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'approve', p_note: note, p_photo: path }));
         Store.driveSync('cctv-photos', path); // copy to Google Drive in the background
-      }
-      await load(); toast(a === 'cancel' ? 'ยกเลิกคำร้องแล้ว' : 'บันทึกผลแล้ว · แจ้งเตือนครูผู้ขอแล้ว'); App.render();
-    } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
+        URL.revokeObjectURL(url);
+        await done('อนุมัติแล้ว · ส่งภาพแจ้งเตือนครูผู้ขอแล้ว');
+      } });
   }
   function openPic(img) {
     if (!img || !img.src) { toast('กำลังโหลดภาพ ลองอีกครั้ง'); return; }
