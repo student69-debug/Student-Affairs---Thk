@@ -871,13 +871,16 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .gt main { padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
 .gt-card { background: #fff; border: 3px solid var(--green-600); border-radius: 16px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .gt-card.gone { border-color: var(--ink-200); grid-template-columns: 1fr; opacity: .8; }
-.gt-who { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.gt-who { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 16px; align-items: start; }
+.gt-info { grid-column: 1 / -1; min-width: 0; }
 .gt-pic { width: 190px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-500); font-size: 15px; }
 .gt-pic img, .gt-pic svg { width: 190px; height: 240px; object-fit: cover; border-radius: 12px; background: var(--ink-100); }
-.gt-card.gone .gt-pic, .gt-card.gone .gt-pic img, .gt-card.gone .gt-pic svg { width: 110px; height: 140px; }
-.gt-info h2 { font-size: 34px; margin: 6px 0 2px; line-height: 1.2; }
+.gt-card.gone .gt-pic { width: 110px; }
+.gt-card.gone .gt-pic img, .gt-card.gone .gt-pic svg { width: 110px; height: 140px; }
+.gt-info h2 { font-size: 34px; overflow-wrap: break-word; margin: 6px 0 2px; line-height: 1.2; }
 .gt-class { font-size: 22px; font-weight: 600; color: var(--navy-800); margin-bottom: 8px; }
-.gt-line { display: flex; gap: 6px; align-items: center; margin: 4px 0; overflow-wrap: anywhere; }
+.gt-line { margin: 4px 0; font-size: 18px; line-height: 1.5; overflow-wrap: break-word; }
+.gt-line svg { vertical-align: -3px; margin-right: 6px; }
 .gt-state .badge { font-size: 17px; padding: 6px 12px; }
 .gt-doc { overflow: hidden; border: 1px solid var(--ink-200); border-radius: 10px; padding: 8px; background: #fff; }
 .gt-doc .pk22 { display: block; font-size: 14px; }
@@ -885,8 +888,8 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .gt-sub { margin: 8px 0 0; color: var(--ink-600); }
 .gt-gone { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; }
 .gt-empty { display: flex; gap: 16px; align-items: center; justify-content: center; padding: 60px 20px; font-size: 26px; color: var(--ink-500); text-align: center; }
-@media (max-width: 1100px) { .gt-card { grid-template-columns: 1fr; } .gt-pic, .gt-pic img, .gt-pic svg { width: 130px; height: 165px; } .gt-gone { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .gt-who { grid-template-columns: auto auto; } .gt-info { grid-column: 1 / -1; } .gt-info h2 { font-size: 26px; } .gt-clock { margin-left: 0; align-items: flex-start; } }
+@media (max-width: 1100px) { .gt-card { grid-template-columns: 1fr; } .gt-pic { width: 130px; } .gt-pic img, .gt-pic svg { width: 130px; height: 165px; } .gt-gone { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .gt-info h2 { font-size: 26px; } .gt-clock { margin-left: 0; align-items: flex-start; } }
 /* gate-TV pairing code (28 Nov 2026) */
 .tv-pair{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:40px}
 .tv-pair h1{font-size:clamp(28px,4vw,48px);margin:0;color:var(--navy-700)}
