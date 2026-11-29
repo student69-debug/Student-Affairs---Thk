@@ -116,8 +116,21 @@
     Bell.update();
     if (fresh.length) UI.toast(`มีการแจ้งเตือนคำร้องขอภาพวงจรปิด ${fresh.length} รายการใหม่ · กดกระดิ่งมุมขวาบน`, 'info');
   }
+  // online teachers (admin card on the home page + ทะเบียนครู): fetched on those pages and refreshed every minute
+  async function checkOnline(force) {
+    if (!Store.isAdmin() || document.hidden) return;
+    const onPage = /^#\/?(\?|$)|^#\/teachers/.test(curHash());
+    if (!onPage && !force) return;
+    const before = Store.online ? [...Store.online.keys()].sort().join() : null;
+    try { await Store.loadOnline(); } catch (e) { return; }
+    const now = [...Store.online.keys()].sort().join();
+    const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (before !== now && onPage && !typing && !document.getElementById('dialog-root').innerHTML) render();
+  }
   async function checkReminders() {
     Store.activityPing(); // once a Bangkok day: a tab left open overnight counts the next day too
+    Store.presencePing();
+    checkOnline(false);
     checkInquiries(false);
     checkCctv(false);
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
@@ -143,6 +156,8 @@
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);
     Store.activityPing();
+    Store.presencePing();
+    checkOnline(true);
     if (!startReminders.on) { startReminders.on = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); }); }
   }
 

@@ -997,3 +997,6 @@ tr.pg-hide{display:none}
 .pg-size .select{height:32px;width:auto;padding:0 28px 0 10px}
 @media print{tr.pg-hide{display:table-row !important}.pager{display:none !important}}
 @media (max-width:520px){.pager{justify-content:center}.pg-info{width:100%;text-align:center}}
+.g7{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:1280px){.g7{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:520px){.g7{grid-template-columns:repeat(2,minmax(0,1fr))}}

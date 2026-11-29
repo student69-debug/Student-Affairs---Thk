@@ -113,11 +113,12 @@
         ${on('counsel') && Store.seesAll() ? `<button class="btn secondary" data-action="counsel-record">${icon('message-square-plus')}บันทึกให้คำปรึกษา</button>` : ''}</div></div>
       ${myRoomsHtml()}
       ${!Store.seesAll() && !Store.myScopeText() && Store.user().role !== 'inspector' ? `<div class="notice warn">${icon('info', 'i16')}<span>บัญชีของคุณยังไม่ได้กำหนด${Store.user().role === 'grade_head' ? 'ระดับชั้นที่ดูแล' : 'ห้องที่ปรึกษา'} — ค้นหาและบันทึกพฤติกรรมได้ แต่จะยังไม่เห็นรายละเอียดนักเรียน กรุณาแจ้งผู้ดูแลระบบ</span></div>` : ''}
-      <div class="grid ${Store.isAdmin() ? 'g6' : 'g5'}">
+      <div class="grid ${Store.isAdmin() ? 'g7' : 'g5'}">
         ${stat('file-plus', 'บันทึกใหม่วันนี้', today.length, 'รายการ', '', 'จากทุกแอป', '#/?show=today&go=recent-list')}
         ${stat('triangle-alert', 'นักเรียนเฝ้าระวัง', watch.length, 'คน', 'amber', 'คะแนนต่ำ / คัดกรองมีปัญหา', '#/?show=watch&go=watch-list')}
         ${stat('messages-square', 'ให้คำปรึกษาเดือนนี้', cMonth, 'ครั้ง', 'green', '', on('counsel') ? (Store.seesAll() ? '#/apps/counsel?tab=cases&sfrom=' + monthIso : '#/apps/counsel?tab=overview&go=appts') : '')}
         ${stat('calendar-clock', 'นัดติดตาม 7 วัน', fu, 'นัด', 'red', '', on('counsel') ? '#/apps/counsel?tab=overview&go=appts' : '')}
+        ${Store.isAdmin() ? stat('wifi', 'ครูออนไลน์ตอนนี้', Store.online ? Store.online.size : '…', 'คน', 'green', 'ใช้งานอยู่ใน 5 นาทีล่าสุด', '#/teachers?role=online') : ''}
         ${Store.isAdmin() ? (() => { const n = (D().users || []).filter((u) => u.role === 'pending').length; return stat('hourglass', 'รออนุมัติ', n, 'คน', 'amber', n ? 'กดเพื่อเลือกบทบาทและอนุมัติ' : 'ไม่มีผู้รออนุมัติ', '#/teachers?role=pending'); })() : ''}
         ${window.Feedback ? Feedback.statCard() : ''}
       </div>
@@ -253,10 +254,10 @@
   const usedOf = (u) => (Store.activity && Store.activity.get(u.id)) || null;
   function usedCell(u) {
     if (u.role === 'pending') return '<span class="muted small">—</span>';
-    const a = usedOf(u);
-    if (!a) return '<span class="badge b-warning">ยังไม่เข้าใช้</span>';
+    const a = usedOf(u), live = Store.online && Store.online.has(u.id) ? '<span class="badge b-success online-dot">ออนไลน์อยู่</span> ' : '';
+    if (!a) return live || '<span class="badge b-warning">ยังไม่เข้าใช้</span>';
     const n = daysAgo(a.last);
-    return `<span class="badge ${n === 0 ? 'b-success' : n < 7 ? 'b-info' : 'b-warning'}">${n === 0 ? 'วันนี้' : n === 1 ? 'เมื่อวาน' : n + ' วันก่อน'}</span><div class="muted small">${a.d7} วันใน 7 วัน · ${a.d30} วันใน 30 วัน</div>`;
+    return `${live}<span class="badge ${n === 0 ? 'b-success' : n < 7 ? 'b-info' : 'b-warning'}">${n === 0 ? 'วันนี้' : n === 1 ? 'เมื่อวาน' : n + ' วันก่อน'}</span><div class="muted small">${a.d7} วันใน 7 วัน · ${a.d30} วันใน 30 วัน</div>`;
   }
   function usersTable(list, admin) {
     if (!list.length) return empty('ไม่พบครูตามเงื่อนไข', 'search-x');
@@ -291,13 +292,15 @@
     // groups behind the summary cards: lead = every role above teacher · noroom = teachers without rooms yet
     const LEAD = ['grade_head', 'inspector', 'counselor', 'admin'];
     const GROUPS = { lead: ['หัวหน้าระดับ / สารวัตร / แนะแนว / ผู้ดูแล', (u) => LEAD.includes(u.role)], noroom: ['ครูที่ปรึกษาที่ยังไม่กำหนดห้อง', (u) => u.role === 'teacher' && !Store.roomsOf(u.id).length],
+      online: ['ออนไลน์ตอนนี้', (u) => !!(Store.online && Store.online.has(u.id))],
       idle7: ['ไม่ได้เข้าใช้ใน 7 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d7)], idle30: ['ไม่ได้เข้าใช้ใน 30 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d30)] };
     const inRole = (u, r) => !r || (GROUPS[r] ? GROUPS[r][1](u) : u.role === r);
     const nOf = (r) => staff.filter((u) => inRole(u, r)).length;
     const href = (r) => '#/teachers' + (r ? '?role=' + r : '');
     return { title: 'ทะเบียนครู', actions, html: tabs + `
-      <div class="grid g5">
+      <div class="grid g6">
         ${Apps.stat('users', 'บุคลากรทั้งหมด', staff.length, 'คน', '', '', href(''))}
+        ${Apps.stat('wifi', GROUPS.online[0], Store.online ? nOf('online') : '…', 'คน', 'green', 'ใช้งานอยู่ใน 5 นาทีล่าสุด', href('online'))}
         ${Apps.stat('hourglass', 'รออนุมัติ', count('pending'), 'คน', 'amber', count('pending') ? 'เลือกบทบาทในตารางเพื่ออนุมัติ' : '', href('pending'))}
         ${Apps.stat('school', 'ครูที่ปรึกษา', count('teacher'), 'คน', 'green', `ยังไม่กำหนดห้อง ${nOf('noroom')} คน`, href('teacher'))}
         ${Apps.stat('layers', GROUPS.lead[0], nOf('lead'), 'คน', '', '', href('lead'))}

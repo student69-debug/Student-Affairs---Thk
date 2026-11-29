@@ -543,6 +543,21 @@
       this.pingDay = day;
       sb.rpc('activity_ping').then(({ error }) => { if (error) this.pingDay = null; });
     },
+    /* ---- who is online now (29 Nov 2026): every open page says "still here" once a minute; admin reads who was seen in 5 minutes ---- */
+    presencePing() {
+      if (!this.profile || ['parent', 'pending', 'security', 'none'].includes(this.profile.role) || document.hidden) return;
+      if (this.pingAt && Date.now() - this.pingAt < 50000) return;
+      this.pingAt = Date.now();
+      sb.rpc('presence_ping').then(({ error }) => { if (error) this.pingAt = 0; });
+    },
+    online: null, // Map user id → last seen (admin only)
+    async loadOnline() {
+      if (!this.isAdmin()) return null;
+      const { data, error } = await sb.rpc('staff_online_now');
+      if (error) throw error;
+      this.online = new Map((data || []).map((r) => [r.user_id, r.seen_at]));
+      return this.online;
+    },
     activity: null, // Map user id → { last, d7, d30 } (admin, loaded when ทะเบียนครู opens)
     ensureActivity(fresh) {
       if (!this.isAdmin() || (this.activity && !fresh)) return null;
