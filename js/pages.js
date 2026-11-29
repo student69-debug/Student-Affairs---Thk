@@ -199,7 +199,7 @@
     const s = Store.student(id);
     if (!s) return { title: 'ไม่พบนักเรียน', html: `<div class="card">${empty('ไม่พบรหัสนักเรียน ' + id, 'user-x')}</div>` };
     if (!s.mine) return limitedStudent(s);
-    const apps = Apps.enabled();
+    const apps = Apps.enabled().filter((a) => !a.staffOnly); // staff-only apps (CCTV requests) have nothing per student
     const filter = q.filter || 'all';
     const tab = q.tab || (apps[0] ? apps[0].id : 'info');
     const base = `#/student/${esc(s.id)}`;
@@ -847,7 +847,7 @@
   /* ---- Per-person app access ---- */
   function appsCell(u, admin) {
     // admins use every app; they may still hold a ปค.03 signing post (27 Nov 2026)
-    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}
+    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
     if (u.role === 'pending') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
@@ -876,7 +876,9 @@
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">หัวหน้ากลุ่มบริหารกิจการนักเรียน</div></div>
           <span class="switch"><input type="checkbox" name="affairs_head" ${cur.affairs_head === true ? 'checked' : ''}><span></span></span></label>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">ครูปฏิบัติหน้าที่รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</div></div>
-          <span class="switch"><input type="checkbox" name="deputy_director" ${cur.deputy_director === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
+          <span class="switch"><input type="checkbox" name="deputy_director" ${cur.deputy_director === true ? 'checked' : ''}><span></span></span></label>
+          <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('cctv')}</span><div class="grow"><div class="t">ผู้ตรวจภาพวงจรปิด</div><div class="s">เห็นคำร้องขอภาพวงจรปิดของครูทุกคน แนบภาพและอนุมัติ หรือแจ้งไม่พบภาพ (เป็นครูที่ปรึกษา / สารวัตร หรือบทบาทใดก็ได้)</div></div>
+          <span class="switch"><input type="checkbox" name="cctv_staff" ${cur.cctv_staff === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
         <div class="notice">${icon('shield', 'i16')}<span>ปิดแล้ว แอปนั้นจะหายจากเมนูและหน้านักเรียนของคนนี้ และฐานข้อมูลจะไม่ให้อ่านหรือบันทึกข้อมูลของแอปนั้น — ผู้ดูแลระบบใช้ได้ทุกแอปเสมอ</span></div>`,
       onSubmit: async (v) => {
         const apps = {};
@@ -884,6 +886,7 @@
         if (v.nurse_staff) apps.nurse_staff = true;
         if (v.affairs_head) apps.affairs_head = true;
         if (v.deputy_director) apps.deputy_director = true;
+        if (v.cctv_staff) apps.cctv_staff = true;
         if (v.counsel_staff) { apps.counsel_staff = true; const g = [1, 2, 3, 4, 5, 6].filter((x) => v['cg_' + x]); if (g.length) apps.counsel_grades = g; }
         await Store.update('users', userId, { apps });
         UI.toast('บันทึกแอปที่ใช้ได้แล้ว · ' + u.name); App.render();

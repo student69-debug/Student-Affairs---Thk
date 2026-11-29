@@ -57,13 +57,61 @@
     const fresh = inqSeen && !first ? ids.filter((k) => !inqSeen.has(k)) : [];
     inqSeen = new Set(ids);
     inqBadge();
+    Bell.update();
     if (fresh.length) UI.toast(`บันทึกการสอบสวน (ปค.03) รอคุณ ${fresh.length} รายการใหม่ · เมนูพฤติกรรม → สอบสวน`, 'info');
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     if ((first || fresh.length) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/?(\?|$)/.test(curHash())) render();
   }
+  /* ---- the bell in the top bar (user, 29 Nov 2026: "อยากให้มีรูปกระดิ่งแจ้งเตือนด้วย"): everything waiting on this person in one place ---- */
+  const cctvOn = () => window.CctvApp && Store.s.apps.cctv !== false && Store.appOk('cctv');
+  let cctvSeen = null;
+  function bellItems() {
+    const out = [];
+    if (cctvOn()) {
+      const f = CctvApp.forMe().length, u = CctvApp.unseen();
+      if (f) out.push(['cctv', `คำร้องขอภาพวงจรปิดรอคุณตรวจสอบ ${f} รายการ`, '#/apps/cctv?tab=review', f]);
+      u.forEach((x) => out.push([x.status === 'approved' ? 'image' : 'image-off', x.status === 'approved' ? `ได้รับภาพวงจรปิดแล้ว · คำร้องวันที่ ${UI.fmtDate(x.req_date)}` : `ไม่พบภาพวงจรปิด · คำร้องวันที่ ${UI.fmtDate(x.req_date)}`, '#/apps/cctv?tab=mine', 1]));
+    }
+    if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
+    if (inqOn()) { const n = Inquiry.forMe().length; if (n) out.push(['file-pen-line', `บันทึกการสอบสวน (ปค.03) รอคุณ ${n} รายการ`, '#/apps/behavior?tab=inquiry', n]); }
+    return out;
+  }
+  const Bell = window.Bell = {
+    update() {
+      const b = document.querySelector('.topbar .bell-btn');
+      if (!b) return;
+      const n = bellItems().reduce((a, x) => a + x[3], 0);
+      b.hidden = !Store.data;
+      b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
+      b.setAttribute('aria-label', n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน');
+      const box = document.getElementById('bell-box');
+      if (box && !box.hidden) Bell.fill();
+    },
+    fill() {
+      const box = document.getElementById('bell-box'), items = bellItems();
+      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map(([ic, t, href]) => `<a class="bell-item" href="${esc(href)}">${icon(ic, 'i16')}<span>${esc(t)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}`;
+      UI.refreshIcons();
+    },
+    toggle(force) {
+      const box = document.getElementById('bell-box');
+      box.hidden = force === undefined ? !box.hidden : !force;
+      if (!box.hidden) Bell.fill();
+    },
+  };
+  document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
+  async function checkCctv(first) {
+    if (!cctvOn() || document.hidden) return;
+    try { await CctvApp.load(); } catch (e) { return; }
+    const ids = CctvApp.forMe().map((x) => x.id).concat(CctvApp.unseen().map((x) => x.id + ':' + x.status));
+    const fresh = cctvSeen && !first ? ids.filter((k) => !cctvSeen.has(k)) : [];
+    cctvSeen = new Set(ids);
+    Bell.update();
+    if (fresh.length) UI.toast(`มีการแจ้งเตือนคำร้องขอภาพวงจรปิด ${fresh.length} รายการใหม่ · กดกระดิ่งมุมขวาบน`, 'info');
+  }
   async function checkReminders() {
     Store.activityPing(); // once a Bangkok day: a tab left open overnight counts the next day too
     checkInquiries(false);
+    checkCctv(false);
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     if (document.hidden) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
@@ -83,6 +131,7 @@
     leaveSig = leaveSigNow();
     leaveBadge();
     checkInquiries(true);
+    checkCctv(true);
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);
     Store.activityPing();
@@ -175,6 +224,7 @@
     const page = route(path, q);
     document.getElementById('nav').innerHTML = navHTML(path);
     leaveBadge();
+    Bell.update();
     document.getElementById('page-title').textContent = page.title;
     document.querySelector('.topbar .home-btn').hidden = path === '';
     document.title = page.title + ' · Student Life – Thk';
@@ -240,6 +290,10 @@
     'leave-del': (el) => UI.deleteDialog({ title: 'ลบคำขอออกนอกโรงเรียน', text: '<p style="margin:0">ต้องการลบคำขอนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('leave', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); render(); } }),
+    'cctv-delete': (el) => UI.deleteDialog({ title: 'ลบคำร้องขอภาพวงจรปิด', text: '<p style="margin:0">ต้องการลบคำร้องนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
+      run: (pw) => Store.deleteItem('cctv', el.dataset.id, pw),
+      onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),
+    'bell': () => Bell.toggle(),
     'discipline-check': () => Apps.get('discipline').openCheck(),
     'discipline-del': (el) => UI.deleteDialog({ title: 'ลบผลตรวจระเบียบวินัย', text: `<p style="margin:0 0 10px">ต้องการลบผลตรวจครั้งนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· คะแนนที่ตัดจากการตรวจครั้งนี้จะถูกคืนด้วย<br>· เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</span></div>`,
       run: (pw) => Store.deleteItem('discipline', el.dataset.id, pw),
@@ -292,6 +346,7 @@
       const st = Store.student(t.studentId);
       UI.confirmDialog('กู้คืนรายการ', `กู้คืน <b>${UI.esc(t.label)}</b> ของ <b>${UI.esc(st ? UI.fullName(st) : t.studentId)}</b>${t.itemAt ? ' · บันทึกเมื่อ ' + UI.fmtDate(t.itemAt) : ''}?<br><span class="muted small">รายการกลับมาเหมือนก่อนลบ (ชื่อผู้บันทึกเดิม)${app === 'behavior' || app === 'drugs' ? ' และคะแนนจะถูกคำนวณใหม่' : ''} · การกู้คืนถูกบันทึกในประวัติ</span>`, 'กู้คืน', async () => {
         const r = await Store.restoreItem(t.id, app);
+        if (app === 'cctv' && window.CctvApp) await CctvApp.load();
         UI.toast(r === 'ok' ? 'กู้คืนแล้ว · ' + t.label : r === 'exists' ? 'มีรายการนี้อยู่แล้ว — กู้คืนไม่ได้' : r === 'no_student' ? 'ไม่พบนักเรียนคนนี้ในทะเบียน — กู้คืนนักเรียนก่อน' : 'ไม่พบรายการนี้ (อาจครบ 30 วันแล้ว)');
         render();
       });

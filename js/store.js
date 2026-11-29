@@ -409,7 +409,7 @@
         await this.refresh(...(slots || []), ...(this.isAdmin() ? ['history'] : []));
       }
       if (r === 'ok' && kind === 'case') await this.loadCaseTrash();
-      if (r === 'ok' && (kind === 'record' || kind === 'health' || kind === 'drug' || kind === 'nurse' || kind === 'discipline' || kind === 'leave' || kind === 'inquiry')) await this.loadAppTrash({ record: 'behavior', health: 'care', drug: 'drugs', nurse: 'nurse', discipline: 'discipline', leave: 'leave', inquiry: 'behavior' }[kind]);
+      if (r === 'ok' && (kind === 'record' || kind === 'health' || kind === 'drug' || kind === 'nurse' || kind === 'discipline' || kind === 'leave' || kind === 'inquiry' || kind === 'cctv')) await this.loadAppTrash({ record: 'behavior', health: 'care', drug: 'drugs', nurse: 'nurse', discipline: 'discipline', leave: 'leave', inquiry: 'behavior', cctv: 'cctv' }[kind]);
       return r;
     },
     // deleted counselling cases, kept 30 days (counsellors and admins)

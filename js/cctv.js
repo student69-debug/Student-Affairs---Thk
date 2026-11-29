@@ -1,0 +1,183 @@
+/* แอป "คำร้องขอภาพวงจรปิด" (user, 29 Nov 2026) — ครูที่ลืมสแกนหน้าเข้า-ออกโรงเรียนขอภาพจากกล้อง
+   ครูทุกคน: ระบุวันที่ เวลาโดยประมาณ (± ไม่เกิน 30 นาที) จุดกล้อง และจุดสังเกตคร่าว ๆ → ส่งคำร้อง
+   ผู้ตรวจภาพวงจรปิด (ผู้ดูแลเลือกรายคนที่ ทะเบียนครู → แอปที่ใช้ได้ เป็นบทบาทใดก็ได้) หรือผู้ดูแลระบบ: แนบภาพ → อนุมัติ หรือแจ้งไม่พบภาพ
+   ผลส่งกลับถึงผู้ขอทางกระดิ่งแจ้งเตือน (และการแจ้งเตือนบนเครื่อง) · ทุกขั้นตรวจสิทธิ์ในฐานข้อมูล (cctv_save / cctv_action)
+   ภาพเก็บในที่เก็บไฟล์ส่วนตัว cctv-photos และสำเนาเข้า Google Drive "คำร้องขอภาพวงจรปิด/<ปี>/<ปี-เดือน>/" */
+(function () {
+  const { esc, fmtDate, icon, empty, toast, dialog } = UI;
+  const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  const KIND = { out: 'ลืมสแกนออกนอกโรงเรียน (ช่วงเย็น)', in: 'ลืมสแกนเข้าโรงเรียน (ช่วงเช้า)', other: 'อื่น ๆ' };
+  const STATUS = { pending: ['รออนุมัติ', 'b-danger'], approved: ['อนุมัติแล้ว · มีภาพหลักฐาน', 'b-info'], not_found: ['ไม่พบภาพ', 'b-neutral'], cancelled: ['ยกเลิกแล้ว', 'b-neutral'] };
+  const PLACES = ['จุดเครื่องสแกนใบหน้า (โถงอาคาร 1)', 'ประตู 1 (หน้าโรงเรียน / ป้อมยาม)', 'ประตู 2 (ทางเข้า-ออกลานจอดรถครู)', 'ลานจอดรถครู (ฝั่งอาคาร 2 / อาคาร 3)', 'โถงชั้น 1 อาคาร 3 (หน้าห้องพักครู)', 'ทางเชื่อมอาคารเรียน / โรงอาหาร'];
+  const HINTS = ['ชุดกากี', 'ชุดสุภาพ', 'เดินออกประตู 1', 'ขับรถออกประตู 2'];
+  let list = [], loaded = false, loading = null;
+  const me = () => (Store.user() || {}).id;
+  // buttons only; the database decides (private.cctv_staff)
+  const staff = () => Store.isAdmin() || !!(Store.profile && Store.profile.apps && Store.profile.apps.cctv_staff === true);
+  const no = (x) => '#CCTV-' + String(x.id).slice(0, 4).toUpperCase();
+  const hm = (t) => String(t || '').slice(0, 5);
+  const shift = (t, m) => { const [h, mm] = hm(t).split(':').map(Number); const v = ((h * 60 + mm + m) % 1440 + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+  const span = (x) => `${shift(x.req_time, -x.window_min)}–${shift(x.req_time, x.window_min)} น.`;
+  const badge = (s) => { const [l, c] = STATUS[s] || STATUS.pending; return `<span class="badge ${c}">${esc(l)}</span>`; };
+  const initial = (n) => esc(String(n || '?').replace(/^(นาย|นางสาว|นาง|ครู|ดร\.)\s*/, '').trim().charAt(0) || '?');
+
+  async function load() {
+    if (loading) return loading;
+    loading = (async () => {
+      try { list = check(await Store.sb.from('cctv_requests').select('*').order('at', { ascending: false }).limit(300)) || []; loaded = true; }
+      finally { loading = null; }
+      return list;
+    })();
+    return loading;
+  }
+  const mine = () => list.filter((x) => x.by_user === me());
+  // the bell: requests waiting on the checker, and answers the requester has not opened yet
+  const forMe = () => (staff() ? list.filter((x) => x.status === 'pending' && x.by_user !== me()) : []);
+  const unseen = () => mine().filter((x) => ['approved', 'not_found'].includes(x.status) && !x.seen_at);
+
+  /* ---------- one request as a card ---------- */
+  function card(x, asStaff) {
+    const resBox = x.status === 'approved'
+      ? `<div class="cv-res ok">${UI.picImg('cctv-photos', x.result_photo, 'class="cv-thumb" alt="ภาพจากกล้องวงจรปิด" data-cv-open')}
+          <div class="grow"><b>อนุมัติและแนบภาพเรียบร้อย</b><div>${esc(x.result_note || 'แนบภาพจากกล้องแล้ว')}</div>
+          <div class="muted small">${esc(x.result_name || '')} · ${fmtDate(x.result_at, true)}</div>
+          <button type="button" class="btn primary sm" data-cv-open>${icon('image', 'i16')}เปิดดูภาพ</button></div></div>`
+      : x.status === 'not_found'
+        ? `<div class="cv-res no"><div class="grow"><b>ไม่พบภาพตามคำร้อง</b><div>${esc(x.result_note || '')}</div><div class="muted small">${esc(x.result_name || '')} · ${fmtDate(x.result_at, true)}</div></div></div>`
+        : '';
+    const act = x.status !== 'pending' ? '' : asStaff
+      ? `<div class="cv-act"><div class="field"><label>ภาพจากกล้อง <span class="req">*</span></label><input type="file" accept="image/*" data-cv-file></div>
+          <div class="field grow"><label>หมายเหตุถึงครู</label><input class="input" maxlength="500" data-cv-note placeholder="เช่น พบภาพเวลา 16:44 น. เดินออกประตู 1"></div>
+          <div class="actions"><button type="button" class="btn ghost" data-cv="not_found" data-id="${esc(x.id)}">ไม่พบภาพ</button>
+          <button type="button" class="btn accent" data-cv="approve" data-id="${esc(x.id)}">${icon('send', 'i16')}อนุมัติ & ส่งภาพแจ้งเตือนครู</button></div></div>`
+      : x.by_user === me() ? `<div class="muted small">* รอผู้ตรวจภาพวงจรปิดตรวจสอบกล้องและอนุมัติ (เมื่ออนุมัติแล้วจะมีแจ้งเตือนที่กระดิ่งมุมขวาบน)
+          <button type="button" class="btn ghost sm" data-cv="cancel" data-id="${esc(x.id)}">ยกเลิกคำร้อง</button></div>` : '';
+    const fresh = x.by_user === me() && ['approved', 'not_found'].includes(x.status) && !x.seen_at;
+    return `<div class="cv-card${fresh ? ' fresh' : ''}" data-id="${esc(x.id)}">
+      <div class="cv-top"><span class="avatar">${initial(x.by_name)}</span><div class="grow"><b>${esc(x.by_name || '')} <span class="muted">(${esc(no(x))})</span></b><div class="muted small">${esc(KIND[x.kind] || '')}</div></div>
+        ${fresh ? '<span class="badge b-danger">ใหม่</span>' : ''}${badge(x.status)}</div>
+      <div class="chips"><span class="chip">วันที่: ${fmtDate(x.req_date)}</span><span class="chip">เวลาประมาณ: ${esc(hm(x.req_time))} น. (±${esc(x.window_min)} นาที → <b>${esc(span(x))}</b>)</span></div>
+      <div class="chips">${(x.places || []).map((p) => `<span class="chip">${icon('map-pin', 'i16')}${esc(p)}</span>`).join('')}</div>
+      ${x.detail ? `<div class="cv-note"><b>จุดสังเกตคร่าว ๆ:</b> ${esc(x.detail)}</div>` : ''}
+      ${resBox}${act}
+      <div class="cv-foot muted small">ยื่นเมื่อ ${fmtDate(x.at, true)}${x.by_user === me() || Store.isAdmin() ? ` · ${Apps.reportBtn('cctv', 'request', x.id)}<button type="button" class="icon-btn" title="ลบ" aria-label="ลบคำร้อง" data-action="cctv-delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></div>`;
+  }
+
+  /* ---------- the request form ---------- */
+  function form() {
+    const u = Store.user() || {};
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    return `<form class="card" id="cv-form"><div class="card-head"><h3>แบบฟอร์มขอภาพวงจรปิด</h3><span class="badge b-navy">ลืมสแกนหน้า</span></div><div class="card-body form-grid">
+      <div class="field full cv-me"><span class="avatar">${initial(u.name)}</span><div><div class="muted small">ผู้ยื่นคำร้อง (ลิงก์บัญชีอัตโนมัติ)</div><b>${esc(u.name || '')}</b></div></div>
+      <div class="field full"><label>ประเภทการลืมสแกน <span class="req">*</span></label><select class="select" name="kind">${Object.entries(KIND).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+      <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="req_date" required max="${today}" value="${today}"></div>
+      <div class="field"><label>เวลาโดยประมาณ (± ไม่เกิน 30 นาที) <span class="req">*</span></label><div class="cv-time"><input class="input" type="time" name="req_time" required value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16)}">
+        <select class="select" name="window_min"><option value="30">± 30 นาที</option><option value="15">± 15 นาที</option><option value="10">± 10 นาที</option></select></div><div class="help" id="cv-span"></div></div>
+      <div class="field full"><label>สถานที่ / จุดกล้องที่ผ่าน (เลือกได้มากกว่า 1 จุด) <span class="req">*</span></label>
+        <div class="cv-places">${PLACES.map((p) => `<label class="chip-check"><input type="checkbox" name="pl" value="${esc(p)}"> ${esc(p)}</label>`).join('')}</div>
+        <input class="input" name="pl_other" maxlength="100" placeholder="จุดอื่น ๆ (ถ้ามี)" style="margin-top:8px"></div>
+      <div class="field full"><label>รายละเอียดคร่าว ๆ (สีชุด / เส้นทางเดิน / ยี่ห้อ-สีรถ) <span class="muted small">— ไม่บังคับพิมพ์ยาว</span></label>
+        <div class="chips">${HINTS.map((h) => `<button type="button" class="chip" data-cv-hint="${esc(h)}">+ ${esc(h)}</button>`).join('')}</div>
+        <input class="input" name="detail" maxlength="500" placeholder="เช่น เสื้อเชิ้ตสีขาว ขับรถเก๋ง Honda สีขาว ออกประตู 2" style="margin-top:8px"></div>
+      <div class="field full"><button class="btn primary" type="submit">${icon('send', 'i16')}ส่งคำร้องขอภาพวงจรปิด</button></div></div></form>`;
+  }
+  function bindForm(root) {
+    const f = root.querySelector('#cv-form');
+    if (!f) return;
+    const showSpan = () => { const t = f.req_time.value, m = Number(f.window_min.value); f.querySelector('#cv-span').textContent = t ? `ช่วงค้นหา: ${shift(t, -m)} – ${shift(t, m)} น.` : ''; };
+    f.req_time.addEventListener('input', showSpan); f.window_min.addEventListener('change', showSpan); showSpan();
+    f.querySelectorAll('[data-cv-hint]').forEach((b) => b.addEventListener('click', () => { const v = f.detail.value.trim(); f.detail.value = (v ? v + ' ' : '') + b.dataset.cvHint; }));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const places = [...f.querySelectorAll('[name=pl]:checked')].map((x) => x.value).concat(f.pl_other.value.trim() ? [f.pl_other.value.trim()] : []);
+      if (!places.length) { toast('เลือกจุดกล้องอย่างน้อย 1 จุด'); return; }
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        check(await Store.sb.rpc('cctv_save', { p: { kind: f.kind.value, req_date: f.req_date.value, req_time: f.req_time.value, window_min: Number(f.window_min.value), places, detail: f.detail.value.trim() } }));
+        await load(); toast('ส่งคำร้องแล้ว · รอผู้ตรวจภาพวงจรปิดอนุมัติ'); App.render();
+      } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+    });
+  }
+
+  /* ---------- checker actions ---------- */
+  async function act(btn) {
+    const id = btn.dataset.id, c = btn.closest('.cv-card'), a = btn.dataset.cv;
+    const note = c.querySelector('[data-cv-note]') ? c.querySelector('[data-cv-note]').value.trim() : '';
+    try {
+      if (a === 'cancel') { if (!confirm('ยกเลิกคำร้องนี้?')) return; check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'cancel' })); }
+      else if (a === 'not_found') {
+        if (note.length < 3) { toast('พิมพ์เหตุผลที่ไม่พบภาพในช่องหมายเหตุ'); c.querySelector('[data-cv-note]').focus(); return; }
+        check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'not_found', p_note: note }));
+      } else {
+        const file = c.querySelector('[data-cv-file]').files[0];
+        if (!file) { toast('แนบภาพจากกล้องก่อนอนุมัติ'); return; }
+        btn.disabled = true;
+        const blob = await UI.shrinkImage(file, 1600, 0.85);
+        const path = `${id}/${Date.now()}.jpg`;
+        check(await Store.sb.storage.from('cctv-photos').upload(path, blob, { contentType: 'image/jpeg' }));
+        check(await Store.sb.rpc('cctv_action', { p_id: id, p_action: 'approve', p_note: note, p_photo: path }));
+        Store.driveSync('cctv-photos', path); // copy to Google Drive in the background
+      }
+      await load(); toast(a === 'cancel' ? 'ยกเลิกคำร้องแล้ว' : 'บันทึกผลแล้ว · แจ้งเตือนครูผู้ขอแล้ว'); App.render();
+    } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
+  }
+  function openPic(img) {
+    if (!img || !img.src) { toast('กำลังโหลดภาพ ลองอีกครั้ง'); return; }
+    dialog({ title: 'ภาพจากกล้องวงจรปิด', size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>', body: `<img class="photo-full" src="${esc(img.src)}" alt="ภาพจากกล้องวงจรปิด">` });
+  }
+
+  const app = {
+    id: 'cctv', name: 'คำร้องขอภาพวงจรปิด', short: 'ภาพวงจรปิด', icon: 'cctv', rule: '', staffOnly: true,
+    // not about a student: nothing on the student page or the timeline
+    list: () => [], events: () => [], studentTab: () => '', summary: () => ({ big: '', label: '', badge: '', rows: [] }),
+    report(kind, id) {
+      const x = list.find((y) => y.id === id);
+      if (!x) return null;
+      return { title: `คำร้องขอภาพวงจรปิด ${no(x)}`, studentId: '', by: x.by_name,
+        rows: [['ผู้ยื่นคำร้อง', esc(x.by_name)], ['ประเภท', esc(KIND[x.kind] || '')], ['วันที่', fmtDate(x.req_date)], ['เวลาโดยประมาณ', `${esc(hm(x.req_time))} น. (ช่วงค้นหา ${esc(span(x))})`],
+          ['จุดกล้อง', esc((x.places || []).join(', '))], ['จุดสังเกต', esc(x.detail)], ['สถานะ', esc((STATUS[x.status] || STATUS.pending)[0])], ['ผลการตรวจ', esc(x.result_note)],
+          ['ผู้ตรวจภาพ', x.result_name ? `${esc(x.result_name)} · ${fmtDate(x.result_at, true)}` : ''], ['ยื่นเมื่อ', fmtDate(x.at, true)]],
+        extra: x.result_photo ? `<h3>ภาพจากกล้อง</h3>${UI.picImg('cctv-photos', x.result_photo, 'style="max-width:100%;max-height:420px" alt="ภาพจากกล้องวงจรปิด"')}` : '',
+        signs: [[x.by_name, 'ผู้ยื่นคำร้อง'], [x.result_name || '', 'ผู้ตรวจภาพวงจรปิด'], ['', 'ผู้รับทราบ']] };
+    },
+    page(q) {
+      if (!loaded) {
+        return { title: this.name, html: `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`,
+          after: () => load().then(() => App.render()).catch((e) => { document.getElementById('content').innerHTML = `<div class="card card-body">${esc(e.message)}</div>`; }) };
+      }
+      const st = staff();
+      const tab = q.tab || (st && forMe().length ? 'review' : 'mine');
+      const base = '#/apps/cctv';
+      const my = mine(), pend = list.filter((x) => x.status === 'pending');
+      const cards = `<div class="grid g4">
+        ${Apps.stat('clock', 'คำร้องของฉันที่รออนุมัติ', my.filter((x) => x.status === 'pending').length, 'รายการ', 'amber', '', `${base}?tab=mine&st=pending`)}
+        ${Apps.stat('image', 'ได้รับภาพแล้ว', my.filter((x) => x.status === 'approved').length, 'รายการ', 'green', '', `${base}?tab=mine&st=approved`)}
+        ${Apps.stat('image-off', 'ไม่พบภาพ', my.filter((x) => x.status === 'not_found').length, 'รายการ', '', '', `${base}?tab=mine&st=not_found`)}
+        ${st ? Apps.stat('cctv', 'รอฉันตรวจสอบ', pend.length, 'รายการ', 'red', 'ผู้ตรวจภาพวงจรปิด', `${base}?tab=review`) : ''}</div>`;
+      const tabs = Apps.tabsBar([['mine', 'ยื่นคำร้อง / คำร้องของฉัน'], ...(st ? [['review', `ตรวจสอบคำร้อง (${pend.length})`], ['all', 'คำร้องทั้งหมด']] : [])], tab, base);
+      const head = `<p class="muted">ระบุเวลาโดยประมาณ (± ไม่เกิน 30 นาที) เลือกจุดกล้อง และใส่จุดสังเกตคร่าว ๆ เพื่อให้ผู้ตรวจภาพวงจรปิดส่งภาพคืน</p>`;
+      let html;
+      if (tab === 'trash') html = Apps.trashView('cctv', 'คำร้องขอภาพวงจรปิด');
+      else if (tab === 'review' && st) html = `<div class="notice">${icon('info', 'i16')}<span><b>ผู้ตรวจภาพวงจรปิด:</b> ตรวจสอบช่วงเวลาและจุดสังเกต แนบภาพจากกล้อง แล้วกด "อนุมัติ & ส่งภาพแจ้งเตือนครู" หรือพิมพ์เหตุผลแล้วกด "ไม่พบภาพ"</span></div>
+          <div class="cv-list">${pend.length ? pend.slice().reverse().map((x) => card(x, true)).join('') : empty('ไม่มีคำร้องรอตรวจสอบ', 'check-circle')}</div>`;
+      else if (tab === 'all' && st) html = `<div class="cv-list">${list.length ? list.map((x) => card(x, x.status === 'pending')).join('') : empty('ยังไม่มีคำร้อง', 'cctv')}</div>`;
+      else {
+        const shown = q.st ? my.filter((x) => x.status === q.st) : my;
+        html = `<div class="grid g-cv">${form()}<div class="card"><div class="card-head"><h3>สถานะคำร้องขอภาพวงจรปิด</h3><span class="badge b-info">แจ้งเตือนอัตโนมัติเมื่ออนุมัติ</span></div>
+          <div class="card-body cv-list">${shown.length ? shown.map((x) => card(x, false)).join('') : empty(q.st ? 'ไม่มีคำร้องในสถานะนี้' : 'ยังไม่มีคำร้อง', 'cctv')}</div></div></div>`;
+      }
+      return { title: this.name, html: head + cards + tabs + html,
+        after: () => {
+          const root = document.getElementById('content');
+          bindForm(root);
+          root.querySelectorAll('[data-cv]').forEach((b) => b.addEventListener('click', () => act(b)));
+          root.querySelectorAll('[data-cv-open]').forEach((b) => b.addEventListener('click', () => openPic(b.closest('.cv-card').querySelector('img.cv-thumb'))));
+          UI.hydratePhotos(root);
+          // answers on screen now count as seen (the "ใหม่" mark stays until the next visit)
+          if (tab === 'mine' && unseen().length) Store.sb.rpc('cctv_seen').then(({ error }) => { if (!error) { const t = new Date().toISOString(); unseen().forEach((x) => { x.seen_at = t; }); if (window.Bell) Bell.update(); } });
+        } };
+    },
+  };
+  window.CctvApp = { load, forMe, unseen, staff, loaded: () => loaded, _test: { span, shift, card, staff } };
+  Apps.all.push(app);
+})();

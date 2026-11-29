@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'docs.js', 'pages.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'docs.js', 'pages.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -404,6 +404,22 @@ const tests = {
     assert.match(p('inquiry-signs', 'data:image/jpeg;base64,QUJD'), /^<img src="data:image\/jpeg;base64,QUJD"/);
     assert.ok(!p('visit-photos', '"><script>').includes('<script>'));
     assert.ok(!p('visit-photos', 'javascript:alert(1)').includes('src="javascript'));
+  },
+  'cctv: time window wraps midnight, every value escaped, answer buttons only for the checker, never on the student page': () => {
+    const T = ctx.CctvApp._test;
+    assert.equal(T.shift('23:50', 30), '00:20'); assert.equal(T.shift('00:10', -30), '23:40');
+    assert.equal(T.span({ req_time: '16:40:00', window_min: 15 }), '16:25–16:55 น.');
+    Store.profile = { id: 'u1', role: 'teacher', name: 'ครู ก', apps: {} };
+    const x = { id: '11111111-2222-3333-4444-555555555555', by_user: 'u1', by_name: '<b>ก</b>', kind: 'out', req_date: '2026-11-29', req_time: '16:40:00', window_min: 15,
+      places: ['<img src=x>'], detail: '<script>', status: 'pending', at: '2026-11-29T09:00:00Z' };
+    const own = T.card(x, false);
+    assert.ok(!/<img src=x>|<script>|<b>ก/.test(own)); assert.match(own, /data-cv="cancel"/); assert.doesNotMatch(own, /data-cv="approve"/);
+    assert.equal(T.staff(), false);
+    Store.profile.apps = { cctv_staff: true };
+    assert.equal(T.staff(), true); assert.match(T.card(x, true), /data-cv="approve"/);
+    const done = T.card({ ...x, status: 'not_found', result_note: '<i>n</i>' }, true);
+    assert.doesNotMatch(done, /data-cv=/); assert.ok(!done.includes('<i>n'));
+    const a = ctx.Apps.get('cctv'); assert.ok(a.staffOnly); assert.equal(a.events('30001').length, 0);
   },
   'documents: only finished forms become a PDF; the Drive button shows only on finished passes for step-2 people': () => {
     const src = ctx.Docs._test.source;
