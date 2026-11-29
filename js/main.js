@@ -564,7 +564,8 @@
   function hideSplash() {
     const el = document.getElementById('splash');
     if (!el || el.classList.contains('out')) return;
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, Math.max(0, 700 - (performance.now() - splashAt)));
+    // fast (user, 29 Nov 2026: "เอาแบบเร็ว โหลดแล้วเมนูต่างๆ พร้อมคลิก"): ≥ 0.3 s so it does not flash, clicks pass through as soon as it fades
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, Math.max(0, 300 - (performance.now() - splashAt)));
   }
 
   /* ---------- Sign-in ---------- */
