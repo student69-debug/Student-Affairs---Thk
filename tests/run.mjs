@@ -20,7 +20,7 @@ const storage = { getItem: () => null, setItem() {}, removeItem() {} };
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: () => 0, localStorage: storage, sessionStorage: storage, location: { hash: '', pathname: '/', origin: '' }, URLSearchParams, Date, Math, JSON, Map, Set, crypto,
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pages.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'docs.js', 'pages.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -403,6 +403,18 @@ const tests = {
     assert.match(p('inquiry-signs', 'data:image/jpeg;base64,QUJD'), /^<img src="data:image\/jpeg;base64,QUJD"/);
     assert.ok(!p('visit-photos', '"><script>').includes('<script>'));
     assert.ok(!p('visit-photos', 'javascript:alert(1)').includes('src="javascript'));
+  },
+  'documents: only finished forms become a PDF; the Drive button shows only on finished passes for step-2 people': () => {
+    const src = ctx.Docs._test.source;
+    Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, status: 'studying', mine: true }];
+    Store.data.leave = [{ id: 'p', studentId: '30001', status: 'pending', at: '2026-11-29T03:00:00Z', leaveDate: '2026-11-29', log: [] }, { id: 'a', studentId: '30001', status: 'approved', at: '2026-11-29T04:00:00Z', leaveDate: '2026-11-29', log: [], docNo: 1, docYear: 2569 }];
+    assert.equal(src('leave', 'p'), null); assert.equal(src('leave', 'x'), null); assert.equal(src('other', 'a'), null);
+    const a = src('leave', 'a'); assert.ok(a.landscape); assert.match(a.html, /pk22/);
+    Store.profile = { id: 'h', role: 'grade_head', name: 'z' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [{ userId: 'h', grade: 4 }];
+    const html = ctx.LeaveApp.table(Store.data.leave);
+    assert.equal((html.match(/data-action="doc-drive"/g) || []).length, 1);
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
+    assert.doesNotMatch(ctx.LeaveApp.table(Store.data.leave), /doc-drive/);
   },
   'leave phone: a pickup number is matched against the registry, new ones offered to own-grade heads only': () => {
     const L = ctx.LeaveApp;

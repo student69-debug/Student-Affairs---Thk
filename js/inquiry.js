@@ -67,6 +67,7 @@
     if (x.status === 'deputy' && post('deputy_director')) out.push(b('deputy', 'ลงนาม (รองผู้อำนวยการ)', 'primary', 'signature'));
     if (['statement', 'opinion', 'head'].includes(x.status) && mine(x)) out.push(b('cancel', 'ยกเลิก', 'ghost', 'ban'));
     out.push(`<button class="icon-btn" title="ดู / พิมพ์ ปค.03" data-inq="view" data-id="${esc(x.id)}">${icon('printer', 'i16')}</button>`);
+    if (x.status === 'done' && window.Docs) out.push(Docs.button('inquiry', x.id));
     if (mine(x)) out.push(`<button class="icon-btn" title="ลบ" data-inq="delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>`);
     return out.join(' ');
   }
@@ -208,6 +209,7 @@
         toast(step === 'head' ? (res.done ? 'ลงนามแล้ว · เสร็จสิ้น' : 'ลงนามแล้ว · ส่งต่อหัวหน้ากลุ่มบริหารกิจการนักเรียน') + (res.record ? ' · ตัดคะแนนแล้ว' : '') : 'ลงนามแล้ว');
         if (res.record) await Store.refresh('records');
         await after();
+        if (window.Docs && (list.find((y) => y.id === x.id) || {}).status === 'done') Docs.archive('inquiry', x.id, { quiet: true }); // ปค.03 as PDF into Google Drive
       } });
     pad = signPad(d.form);
   }

@@ -159,7 +159,7 @@
           <td class="small">${esc(PICKUP[x.pickup] || '')}${x.pickupName ? `<div class="muted">${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, true)}</td>
           <td>${badge(x.status)}${(x.photos || []).length ? ` <span class="muted small">${icon('camera', 'i16')}${x.photos.length}</span>` : ''}${signsHtml(x)}</td>
           <td class="small">${x.outAt ? 'ออก ' + time(x.outAt) : '—'}${x.backAt ? '<br>กลับ ' + time(x.backAt) : x.status === 'out' && x.returns === false ? '<br><span class="muted">กลับบ้าน</span>' : ''}</td>
-          <td class="no-print" style="text-align:right;white-space:nowrap"><div class="actions" style="justify-content:flex-end">${actions(x)}<button class="icon-btn" title="ดูรายละเอียด / รูปถ่าย" data-action="leave-view" data-id="${esc(x.id)}">${icon('eye', 'i16')}</button>${Apps.reportBtn('leave', 'pass', x.id)}${(Store.isAdmin() || x.byUser === Store.user().id) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="leave-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></td></tr>`).join('')}
+          <td class="no-print" style="text-align:right;white-space:nowrap"><div class="actions" style="justify-content:flex-end">${actions(x)}<button class="icon-btn" title="ดูรายละเอียด / รูปถ่าย" data-action="leave-view" data-id="${esc(x.id)}">${icon('eye', 'i16')}</button>${Apps.reportBtn('leave', 'pass', x.id)}${window.Docs && ['approved', 'out', 'returned'].includes(x.status) && (step2() || Store.isAdmin()) ? Docs.button('leave', x.id) : ''}${(Store.isAdmin() || x.byUser === Store.user().id) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="leave-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></td></tr>`).join('')}
         </tbody></table></div>`;
     },
     // แบบ ปค.22: two identical halves (for the gate guard / for the parent), filled from the request and its approvals
@@ -262,6 +262,7 @@ ${this.phoneHtml(x, false)}
           const path = await Store.leavePhotoUpload(x.id, await UI.shrinkImage(f, 1280, 0.82));
           await Store.leaveAction(x.id, 'approve2', '', [path], await upSign(x, pad, 2));
           toast('อนุญาตแล้ว · บันทึกรูปผู้มารับแล้ว'); App.render();
+          if (window.Docs) Docs.archive('leave', x.id, { quiet: true }); // ปค.22 as PDF into Google Drive (background)
         } });
       const pad = signPad(d.form), inp = d.form.photo, img = d.form.querySelector('.photo-preview');
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } });

@@ -445,6 +445,13 @@
     // one photo into the request's folder (e.g. who picks the student up), copied to Google Drive in the background
     // สรุปการเยี่ยมบ้านประจำห้อง: written answers 19–22 (the counts come from the visits themselves)
     async saveVisitRoom(p) { check(await sb.rpc('care_room_save', { p })); await this.refresh('visitRooms'); },
+    // a finished form as PDF: into the private bucket, copied to Google Drive, then removed here (Drive keeps it; the system stays light)
+    async saveDocument(path, blob) {
+      check(await sb.storage.from('documents').upload(path, blob, { contentType: 'application/pdf', upsert: true }));
+      const ok = await this.driveSync('documents', path);
+      if (ok) await sb.storage.from('documents').remove([path]);
+      return ok;
+    },
     async leavePhotoUpload(id, blob, kind = 'pickup') {
       const path = `${id}/${kind}-${Date.now().toString(36)}.jpg`;
       check(await sb.storage.from('leave-photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' }));
