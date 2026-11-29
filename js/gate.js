@@ -122,7 +122,17 @@
     list.innerHTML = (wait.length ? wait.map((x) => card(x, true)).join('') : `<div class="gt-empty">${icon('shield-check', 'i28')}<div>ยังไม่มีนักเรียนที่ได้รับอนุญาตให้ออกในขณะนี้</div></div>`)
       + (gone.length ? `<h3 class="gt-sub">ออกไปแล้ว (30 นาทีล่าสุด)</h3><div class="gt-gone">${gone.map((x) => card(x, false)).join('')}</div>` : '');
     UI.refreshIcons();
+    fitDocs();
     fill(list);
+  }
+  // the form keeps its paper layout and is zoomed to the card's width (bigger on a large TV, smaller on a phone)
+  function fitDocs() {
+    if (!root) return;
+    root.querySelectorAll('.gt-doc .pk22').forEach((el) => {
+      el.style.zoom = '';
+      const box = el.parentElement.clientWidth - 18, w = el.scrollWidth;
+      if (w && box > 0) el.style.zoom = Math.min(1.6, Math.max(0.35, box / w)).toFixed(3);
+    });
   }
   function stop() { clearInterval(timer); clearInterval(clock); timer = clock = null; }
   // whole-screen view; gate = main.js gate() (puts html into the sign-in layer). canLeave: a staff member previewing may go back to the system
@@ -152,6 +162,7 @@
     tick();
     clock = setInterval(tick, 1000);
     timer = setInterval(() => { if (!document.hidden) draw(); }, REFRESH);
+    if (!render.fitOn) { render.fitOn = true; window.addEventListener('resize', fitDocs); }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) draw(); });
     UI.refreshIcons();
     draw();
