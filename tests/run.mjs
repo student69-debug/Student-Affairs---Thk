@@ -421,6 +421,20 @@ const tests = {
     assert.doesNotMatch(done, /data-cv=/); assert.ok(!done.includes('<i>n'));
     const a = ctx.Apps.get('cctv'); assert.ok(a.staffOnly); assert.equal(a.events('30001').length, 0);
   },
+  'parent bell: decided requests of the last 7 days and finished ปค.03, each once until opened': () => {
+    const T = ctx.Parent._test, day = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const keep = ctx.localStorage, mem = new Map();
+    ctx.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    const keys = () => JSON.stringify(T.pvBellItems().map((x) => x.key));
+    T.set([{ id: 'a', student_id: '30001', status: 'approved', leave_date: day }, { id: 'b', student_id: '30001', status: 'pending', leave_date: day },
+      { id: 'c', student_id: '30001', status: 'rejected', leave_date: '2020-01-01' }], [{ id: 'q', topic: '<b>x</b>' }], [{ id: '30001', first: 'ก' }]);
+    assert.equal(keys(), '["lv:a","iq:q"]');
+    ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'lv:a': 'approved' }));
+    assert.equal(keys(), '["iq:q"]');
+    T.set([{ id: 'a', student_id: '30001', status: 'out', leave_date: day }], [], [{ id: '30001' }]);
+    assert.equal(keys(), '["lv:a"]'); // a new step shows again
+    ctx.localStorage = keep;
+  },
   'documents: only finished forms become a PDF; the Drive button shows only on finished passes for step-2 people': () => {
     const src = ctx.Docs._test.source;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, status: 'studying', mine: true }];

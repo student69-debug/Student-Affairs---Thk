@@ -74,6 +74,14 @@
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (inqOn()) { const n = Inquiry.forMe().length; if (n) out.push(['file-pen-line', `บันทึกการสอบสวน (ปค.03) รอคุณ ${n} รายการ`, '#/apps/behavior?tab=inquiry', n]); }
+    // every app that has something waiting on this person adds a line here (user, 29 Nov 2026: "แอปไหนที่ต้องการแจ้งเตือน ให้แจ้งเตือนทุกแอป")
+    const on = (a) => Store.s.apps[a] !== false && Store.appOk(a);
+    if (on('counsel') && window.CounselApp && CounselApp.apptDue) { const n = CounselApp.apptDue().length; if (n) out.push(['calendar-clock', `นัดให้คำปรึกษาวันนี้ / เลยนัด ${n} เคส`, '#/apps/counsel', n]); }
+    if (on('nurse') && (Store.profile.apps || {}).nurse_staff === true) {
+      const t = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+      const n = (Store.data.nurseFollow || []).filter((f) => f.status === 'scheduled' && String(f.at).slice(0, 10) <= t).length;
+      if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
+    }
     return out;
   }
   const Bell = window.Bell = {

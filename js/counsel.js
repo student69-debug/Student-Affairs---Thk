@@ -524,6 +524,8 @@
   }
 
   window.CounselApp = {
+    // the bell: open cases of mine whose appointment is today or overdue without an outcome
+    apptDue: () => (Store.data.cases || []).filter((c) => c.owner === (Store.user() || {}).email && ['today', 'overdue'].includes(apptState(c))),
     sample, csvObjects,
     id: 'counsel', name: 'ให้คำปรึกษา', short: 'ให้คำปรึกษา', icon: 'messages-square', rule: 'rule',
     summary, events, studentTab, openRecord, page, cases, progress, KTYPES,

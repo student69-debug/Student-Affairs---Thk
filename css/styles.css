@@ -945,3 +945,17 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .bell-item{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;color:var(--ink-900);text-decoration:none;border-bottom:1px solid var(--ink-100,#eef0f4)}
 .bell-item:hover{background:var(--ink-50,#f5f6fa)}
 .bell-empty{padding:14px}
+/* phones (user, 29 Nov 2026, iPhone screenshot "ติดขอบเกินไป"): iOS gives date / time inputs their own minimum width,
+   so they ran past the right edge; the bell list opened past the left edge */
+.input[type=date],.input[type=time],.input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;width:100%;display:block}
+.input[type=date]::-webkit-date-and-time-value,.input[type=time]::-webkit-date-and-time-value{text-align:left}
+@media (max-width:640px){
+  .bell-box{position:fixed;left:12px;right:12px;top:64px;width:auto}
+  .cv-card{padding:12px}
+  .g-cv .card-body{padding:14px}
+  .cv-time .select{flex:none}
+}
+.pv-top .bell-wrap{margin-left:auto}
+.pv-top .bell-box{top:44px}
+.pv-flash{animation:pvflash 2s ease}@keyframes pvflash{0%,40%{background:#fff4c2}100%{background:transparent}}
+.bell-box button.bell-item{width:100%;border:0;background:none;text-align:left;font:inherit;cursor:pointer}

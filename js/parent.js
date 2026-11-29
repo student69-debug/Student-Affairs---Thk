@@ -113,7 +113,7 @@
     const l = inquiries.filter((x) => x.student_id === c.id);
     if (!l.length) return '';
     return `<div class="card"><div class="card-head"><h3>${icon('file-search', 'i16')} บันทึกการสอบสวนข้อเท็จจริง (ปค.03)</h3></div><div class="list">
-      ${l.map((x) => `<div class="list-row"><div class="grow"><div class="t">${esc(x.topic || '')}</div>
+      ${l.map((x) => `<div class="list-row" id="pv-iq-${esc(x.id)}"><div class="grow"><div class="t">${esc(x.topic || '')}</div>
         <div class="s">${fmtDate(x.at)} · ${x.verdict === 'guilty' ? 'กระทำผิด: ' + esc(x.rule_name || '') + (x.points ? ` (${x.points} คะแนน)` : '') : 'ไม่ได้กระทำความผิด'}</div></div>
         <button class="btn secondary sm" data-pv-inq="${esc(x.id)}">${icon('file-text', 'i16')}ดูบันทึก</button></div>`).join('')}</div></div>`;
   }
@@ -150,7 +150,7 @@
       ${(() => { const wk = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), last = mine.find((x) => ['rejected', 'approved', 'out', 'returned'].includes(x.status) && x.leave_date >= wk), d = last && decision(last);
         return d ? `<div class="card-body" style="padding-bottom:0"><div class="notice ${d.tone === 'danger' ? 'danger' : 'success'}" role="status">${icon(d.icon, 'i16')}<span>${d.text}</span></div></div>` : ''; })()}
       <div class="card-body muted small">ยื่นแล้ว ครูที่ปรึกษาให้ความเห็นก่อน แล้วหัวหน้าระดับ / รองหัวหน้าระดับอนุญาต · เมื่ออนุญาตแล้วผู้ปกครองมารับและแจ้งที่ป้อมยาม</div>
-      ${mine.length ? `<div class="list">${mine.map((x) => `<div class="list-row"><div class="grow">
+      ${mine.length ? `<div class="list">${mine.map((x) => `<div class="list-row" id="pv-lv-${esc(x.id)}"><div class="grow">
           <div><b>${fmtDate(x.leave_date)}</b>${x.out_plan ? ' · ออก ' + esc(String(x.out_plan).slice(0, 5)) + ' น.' : ''} · ${esc(L().REASONS[x.reason] || x.reason)}${x.doc ? ` <span class="muted small">ที่ ${esc(x.doc)}</span>` : ''}</div>
           <div class="small"><span class="badge ${tone(x.status)}">${esc(STEP[x.status] || x.status)}</span>
 </div>
@@ -190,7 +190,7 @@
   }
   function bindLeave(root, gate) {
     root.querySelectorAll('[data-pv-doc]').forEach((b) => b.addEventListener('click', () => showDoc(b.dataset.pvDoc)));
-    root.querySelectorAll('[data-pv-inq]').forEach((b) => b.addEventListener('click', () => showInquiry(b.dataset.pvInq)));
+    root.querySelectorAll('[data-pv-inq]').forEach((b) => b.addEventListener('click', () => { markSeen('iq:' + b.dataset.pvInq, 1); pvBell.redraw && pvBell.redraw(); showInquiry(b.dataset.pvInq); }));
     root.querySelectorAll('[data-pv-leave]').forEach((b) => b.addEventListener('click', () => openLeave(b.dataset.pvLeave, gate)));
     root.querySelectorAll('[data-pv-cancel]').forEach((b) => b.addEventListener('click', () => UI.confirmDialog('ยกเลิกคำขอ', 'ต้องการยกเลิกคำขอออกนอกโรงเรียนนี้?', 'ยกเลิกคำขอ', async () => {
       await Store.parentLeaveCancel(b.dataset.pvCancel); UI.toast('ยกเลิกคำขอแล้ว'); render(gate);
@@ -208,6 +208,45 @@
     });
   }
 
+  /* ---- the bell for students / parents (user, 29 Nov 2026): answers to leave requests (step 1, step 2, not allowed, out, back) and
+     finished ปค.03 the family has not opened yet on this device; tapping one scrolls to it and marks it read ---- */
+  const SEEN = 'sa-pv-seen';
+  const seenMap = () => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch (e) { return {}; } };
+  const markSeen = (k, v) => { const m = seenMap(); m[k] = v; try { localStorage.setItem(SEEN, JSON.stringify(m)); } catch (e) { /* private mode */ } };
+  const LEAVE_NEWS = { advisor_ok: ['hourglass', 'ครูที่ปรึกษาเห็นควรอนุญาตแล้ว · รอหัวหน้าระดับ'], approved: ['circle-check', 'อนุญาตให้ออกนอกโรงเรียนแล้ว · กดดูใบอนุญาต'],
+    rejected: ['circle-x', 'ไม่อนุญาตให้ออกนอกโรงเรียน · ดูเหตุผล'], out: ['door-open', 'บันทึกออกจากโรงเรียนแล้ว'], returned: ['door-closed', 'บันทึกกลับเข้าโรงเรียนแล้ว'] };
+  function pvBellItems() {
+    const m = seenMap(), wk = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), out = [];
+    leaves.filter((x) => LEAVE_NEWS[x.status] && x.leave_date >= wk && m['lv:' + x.id] !== x.status).forEach((x) => {
+      const s = students.find((c) => c.id === x.student_id);
+      out.push({ key: 'lv:' + x.id, val: x.status, ic: LEAVE_NEWS[x.status][0], text: `${LEAVE_NEWS[x.status][1]} · คำขอวันที่ ${fmtDate(x.leave_date)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-lv-' + x.id });
+    });
+    inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
+    return out;
+  }
+  function pvBell(root) {
+    const wrap = root.querySelector('.pv-top .bell-wrap');
+    if (!wrap) return;
+    const btn = wrap.querySelector('.bell-btn'), box = wrap.querySelector('.bell-box');
+    const draw = () => {
+      const items = pvBellItems();
+      btn.querySelector('.bell-n').textContent = items.length > 99 ? '99+' : items.length ? String(items.length) : '';
+      btn.setAttribute('aria-label', items.length ? `การแจ้งเตือน ${items.length} รายการ` : 'การแจ้งเตือน');
+      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
+      box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
+        const x = items[Number(b.dataset.i)];
+        markSeen(x.key, x.val); box.hidden = true; draw();
+        const el = document.getElementById(x.target);
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('pv-flash'); setTimeout(() => el.classList.remove('pv-flash'), 2000); }
+      }));
+      UI.refreshIcons();
+    };
+    pvBell.redraw = draw;
+    btn.addEventListener('click', (e) => { e.stopPropagation(); box.hidden = !box.hidden; });
+    if (!pvBell.doc) { pvBell.doc = true; document.addEventListener('click', (e) => { if (!e.target.closest('.pv-top .bell-wrap')) document.querySelectorAll('.pv-top .bell-box').forEach((b) => { b.hidden = true; }); }); }
+    draw();
+  }
+
   // the answer may arrive while the page is open: reload when the parent comes back to the tab, and every 2 minutes while visible
   let lastGate = null, timer = null;
   const refreshIfIdle = () => { if (lastGate && !document.hidden && !document.getElementById('dialog-root').innerHTML) render(lastGate, true); };
@@ -221,6 +260,7 @@
     try { const r = await Store.sb.rpc('parent_inquiry_list'); inquiries = r.error ? [] : r.data || []; } catch (e) { inquiries = []; }
     students = (v && v.students) || [];
     const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
+      <div class="bell-wrap"><button type="button" class="icon-btn bell-btn" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span></button><div class="bell-box" hidden></div></div>
       <button class="btn ghost sm" id="pv-out">${icon('log-out', 'i16')}ออกจากระบบ</button></header>`;
     let body;
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
@@ -233,8 +273,9 @@
     UI.hydratePhotos(document.getElementById('gate'));
     bindFilters(document.getElementById('gate'));
     bindLeave(document.getElementById('gate'), gate);
+    pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
   }
 
-  window.Parent = { render };
+  window.Parent = { render, _test: { pvBellItems, set: (l, i, s) => { leaves = l; inquiries = i; students = s; } } };
 })();
