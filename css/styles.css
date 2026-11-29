@@ -969,5 +969,5 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .user-av:focus-visible{outline:2px solid var(--navy-800,#111770);outline-offset:2px}
 .my-photo{display:flex;align-items:center;gap:16px;margin-bottom:14px}
 .who-row{display:flex;gap:10px;align-items:flex-start}
-.sidebar-about{margin:auto 16px 0;padding:12px 4px 10px;font-size:12px;line-height:1.55;color:rgba(255,255,255,.62);border-top:1px solid rgba(255,255,255,.12)}
+.sidebar-about{margin:auto 0 0;padding:14px 20px;font-size:12px;line-height:1.55;color:rgba(255,255,255,.62);border-top:1px solid rgba(255,255,255,.12)}
 .sidebar-about b{color:rgba(255,255,255,.8);font-weight:600}
