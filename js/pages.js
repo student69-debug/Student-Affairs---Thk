@@ -157,7 +157,7 @@
         fillRooms(q.room);
         const run = () => {
           const t = inp.value.trim().toLowerCase(), g = gSel.value, r = rSel.value;
-          history.replaceState(null, '', Apps.hashOf('#/search', { q: inp.value.trim(), grade: g, room: r }));
+          App.setRoute(Apps.hashOf('#/search', { q: inp.value.trim(), grade: g, room: r }));
           const list = D().students.filter((s) => (!g || String(s.grade) === g) && (!r || String(s.room) === r)
             && (!t || [s.id, s.first, s.last, s.nick, fullName(s), klass(s)].some((x) => String(x).toLowerCase().includes(t))))
             .sort((a, b) => a.grade - b.grade || a.room - b.room || (a.no || 0) - (b.no || 0));

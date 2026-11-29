@@ -59,7 +59,7 @@
     inqBadge();
     if (fresh.length) UI.toast(`บันทึกการสอบสวน (ปค.03) รอคุณ ${fresh.length} รายการใหม่ · เมนูพฤติกรรม → สอบสวน`, 'info');
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if ((first || fresh.length) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/?(\?|$)/.test(location.hash || '#/')) render();
+    if ((first || fresh.length) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/?(\?|$)/.test(curHash())) render();
   }
   async function checkReminders() {
     Store.activityPing(); // once a Bangkok day: a tab left open overnight counts the next day too
@@ -76,7 +76,7 @@
     if (fresh.length) UI.toast(`มีคำขอออกนอกโรงเรียนรอคุณ ${fresh.length} รายการใหม่ · เปิดเมนู "ขออนุญาตออกนอกโรงเรียน"`, 'info');
     // redraw the home / leave page only when nothing is being typed (no dialog open, no field of the page in use)
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if ((fresh.length || changed) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/(apps\/leave)?(\?|$)/.test(location.hash || '#/')) render();
+    if ((fresh.length || changed) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/(apps\/leave)?(\?|$)/.test(curHash())) render();
   }
   function startReminders() {
     remindSeen = new Set((window.LeaveApp ? LeaveApp.forMe() : []).map((x) => x.id + ':' + x.status));
@@ -89,8 +89,33 @@
     if (!startReminders.on) { startReminders.on = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); }); }
   }
 
+  /* clean address bar (user, 29 Nov 2026: "ล็อกลิงก์ที่แสดงบนแท็บ ให้แสดงแค่ลิงก์หลัก"): links and code still navigate with #/…,
+     then the page moves that route into history.state (back / forward keep working) and sessionStorage (a reload stays on
+     the same page) and puts the bare main address back in the bar. App.hash() = the current route for every reader. */
+  let curRoute = location.hash && location.hash !== '#' ? location.hash : (sessionStorage.getItem('sa-route') || '#/');
+  const bare = () => location.pathname + location.search;
+  function hideHash() {
+    if (!location.hash || location.hash === '#') {
+      // the first page of the tab (opened without #/…) also gets its route, so coming back to it works
+      if (!history.state || !history.state.route) history.replaceState({ route: curRoute }, '', bare());
+      return;
+    }
+    if (/access_token|type=recovery|error_description/.test(location.hash)) return; // sign-in links: Supabase reads these itself
+    curRoute = location.hash;
+    try { sessionStorage.setItem('sa-route', curRoute); } catch (e) { /* private mode */ }
+    history.replaceState({ route: curRoute }, '', bare());
+  }
+  // a filter changed on the page: remember it as the route without drawing again
+  function setRoute(h) {
+    curRoute = h;
+    try { sessionStorage.setItem('sa-route', curRoute); } catch (e) { /* */ }
+    history.replaceState({ route: curRoute }, '', bare());
+  }
+  const curHash = () => location.hash || curRoute;
+
   function parse() {
-    const h = location.hash.replace(/^#\/?/, '');
+    hideHash();
+    const h = curHash().replace(/^#\/?/, '');
     const [p, qs] = h.split('?');
     return { path: p.replace(/\/$/, ''), q: Object.fromEntries(new URLSearchParams(qs || '')) };
   }
@@ -870,7 +895,7 @@
       try {
         await Store.updatePassword(form.password.value);
         Store.setRemember(true);
-        history.replaceState(null, '', location.pathname + '#/');
+        setRoute('#/');
         UI.toast(t('pwSaved'));
         boot();
       } catch (err) {
@@ -930,13 +955,13 @@
     try {
       const back = new URLSearchParams(location.hash.replace(/^#\/?/, '') + '&' + location.search.slice(1));
       if (back.get('error_description') || back.get('error')) {
-        history.replaceState(null, '', location.pathname + '#/');
+        setRoute('#/');
         return loginScreen('in', () => t('googleFail'));
       }
       const session = await Store.session();
       if (Store.recovery()) return recoveryScreen(session);
-      if (!session && (/^#\/?tv/.test(location.hash) || Store.isTv())) return tvScreen();
-      if (!session) return loginScreen(/^#\/?parent/.test(location.hash) ? 'parent' : 'in');
+      if (!session && (/^#\/?tv/.test(curHash()) || Store.isTv())) return tvScreen();
+      if (!session) return loginScreen(/^#\/?parent/.test(curHash()) ? 'parent' : 'in');
       const p = await Store.loadProfile();
       if (p && p.role === 'parent') { if (window.Push) Push.register(); return Parent.render(gate); }
       if (!p || p.role === 'pending' || p.role === 'none') return pendingScreen(p);
@@ -946,7 +971,7 @@
         Store.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
         return Gate.render((h) => gate(h, true));
       }
-      if (/^#\/?gate/.test(location.hash) && ['admin', 'inspector', 'executive'].includes(p.role)) return Gate.render((h) => gate(h, true), true);
+      if (/^#\/?gate/.test(curHash()) && ['admin', 'inspector', 'executive'].includes(p.role)) return Gate.render((h) => gate(h, true), true);
       gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
       await Store.load();
       gateEl.hidden = true;
@@ -963,8 +988,10 @@
     }
   }
 
-  window.App = { render };
+  window.App = { render, hash: curHash, setRoute };
   window.addEventListener('hashchange', render);
+  // back / forward between pages: the address is the same, the route is in history.state
+  window.addEventListener('popstate', (e) => { if (!location.hash && e.state && e.state.route && e.state.route !== curRoute) { curRoute = e.state.route; try { sessionStorage.setItem('sa-route', curRoute); } catch (x) { /* */ } render(); } });
   // a filter changed by hand: the highlighted summary card no longer describes the list (pages that keep it in sync mark their toolbar data-stat-sync)
   document.getElementById('content').addEventListener('input', (e) => {
     const bar = e.target.closest('.toolbar');

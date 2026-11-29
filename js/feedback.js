@@ -12,7 +12,7 @@
   const kindBadge = (k) => `<span class="badge b-navy">${icon((KINDS[k] || KINDS.other)[1], 'i16')}${esc((KINDS[k] || KINDS.other)[0])}</span>`;
   const statusBadge = (s) => `<span class="badge ${(STATUS[s] || STATUS.new)[1]}">${esc((STATUS[s] || STATUS.new)[0])}</span>`;
   // the page the message was sent from, without query text or student ids
-  const pageNow = () => (location.hash || '#/').split('?')[0].replace(/\d{4,}/g, '…').slice(0, 120);
+  const pageNow = () => ((window.App && App.hash) ? App.hash() : (location.hash || '#/')).split('?')[0].replace(/\d{4,}/g, '…').slice(0, 120);
   const PAGES = [[/^#\/?$/, 'หน้าแรก'], [/^#\/search/, 'ค้นหานักเรียน'], [/^#\/student/, 'หน้านักเรียน'], [/^#\/registry/, 'ทะเบียนนักเรียน'], [/^#\/teachers/, 'ทะเบียนครู'],
     [/^#\/apps\/behavior/, 'พฤติกรรม'], [/^#\/apps\/care/, 'ดูแลช่วยเหลือ'], [/^#\/apps\/counsel/, 'ให้คำปรึกษา'], [/^#\/apps\/drugs/, 'บุหรี่ / สารเสพติด'], [/^#\/apps\/nurse/, 'ห้องพยาบาล'],
     [/^#\/apps/, 'แอป'], [/^#\/reports/, 'รายงาน'], [/^#\/settings/, 'ตั้งค่า']];
@@ -171,7 +171,7 @@
           <td><button class="btn secondary sm" type="button" data-fb-note="${f.id}">${icon('message-square-reply', 'i16')}ตอบกลับ</button></td></tr>`).join('')}
       </tbody></table></div>` : `<div class="card-body">${empty('ยังไม่มีข้อความในกลุ่มนี้', 'inbox')}</div>`}`;
     UI.refreshIcons();
-    el.querySelectorAll('[data-fb-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.fbFilter; history.replaceState(null, '', '#/settings?tab=feedback&status=' + filter); draw(); }));
+    el.querySelectorAll('[data-fb-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.fbFilter; App.setRoute('#/settings?tab=feedback&status=' + filter); draw(); }));
     el.querySelectorAll('[data-fb-status]').forEach((s) => s.addEventListener('change', async () => {
       const f = list.find((x) => String(x.id) === s.dataset.fbStatus);
       try { await setStatus(f, s.value, f.admin_note); toast('เปลี่ยนสถานะแล้ว'); draw(); } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); s.value = f.status; }

@@ -607,7 +607,7 @@
     bindRecords() {
       const $ = (id) => document.getElementById(id);
       if (!$('nv-out-list')) return;
-      if ((location.hash.includes('from=') || location.hash.includes('to=')) && !location.hash.includes('term=')) $('nv-term').value = '';
+      if ((App.hash().includes('from=') || App.hash().includes('to=')) && !App.hash().includes('term=')) $('nv-term').value = '';
       const draw = () => {
         const list = this.filtered();
         $('nv-out-list').innerHTML = `<div class="card-body bf-sum"><b>${list.length.toLocaleString()}</b> ครั้ง · <b>${new Set(list.map((x) => x.studentId)).size.toLocaleString()}</b> คน</div>` + this.table(list);

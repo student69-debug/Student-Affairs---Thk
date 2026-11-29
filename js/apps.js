@@ -76,7 +76,7 @@
       r.innerHTML = '<option value="">ทุกห้อง</option>' + rooms.map((x) => `<option value="${x}" ${String(keep) === String(x) ? 'selected' : ''}>ม.${esc(g)}/${x}</option>`).join('');
       r.disabled = !g;
     };
-    fill(new URLSearchParams((location.hash.split('?')[1] || '')).get('room') || '');
+    fill(new URLSearchParams((App.hash().split('?')[1] || '')).get('room') || '');
     const field = gradeEl.closest('.field');
     if (field) { const f = document.createElement('div'); f.className = 'field'; f.innerHTML = '<label>ห้อง</label>'; f.appendChild(r); field.after(f); }
     else gradeEl.after(r);
@@ -735,14 +735,14 @@
     const tag = href ? 'a' : 'div';
     // highlight the card whose list is on screen now (same address, ignoring the scroll target go=)
     const noGo = (h) => h.replace(/([?&])go=[^&]*&?/, '$1').replace(/[?&]$/, '');
-    const here = href && noGo(href).includes('?') && noGo(decodeURI(location.hash)) === noGo(decodeURI(href));
+    const here = href && noGo(href).includes('?') && noGo(decodeURI(App.hash())) === noGo(decodeURI(href));
     return `<${tag} class="card stat${href ? ' link' : ''}${here ? ' on' : ''}"${href ? ` href="${href}"` : ''}><div class="lbl"><span class="ic ${tone}">${icon(ic)}</span>${esc(label)}</div><div class="val">${val}<small> ${unit}</small></div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</${tag}>`;
   }
 
   // a filter changed on the page itself: put it in the address (without re-rendering) and move the card highlight
   function markStats(href) {
     const noGo = (h) => h.replace(/([?&])go=[^&]*&?/, '$1').replace(/[?&]$/, '');
-    if (noGo(decodeURI(location.hash)) !== href) history.replaceState(null, '', href);
+    if (noGo(decodeURI(App.hash())) !== href) App.setRoute(href);
     document.querySelectorAll('#content a.stat.link').forEach((a) => a.classList.toggle('on', href.includes('?') && noGo(decodeURI(a.getAttribute('href'))) === href));
   }
 

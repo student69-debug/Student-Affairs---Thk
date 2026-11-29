@@ -297,7 +297,7 @@
     bindRecords() {
       const $ = (id) => document.getElementById(id);
       if (!$('dr-out')) return;
-      if (location.hash.includes('status=active')) $('dr-term').value = '';
+      if (App.hash().includes('status=active')) $('dr-term').value = '';
       const draw = () => {
         const tq = $('dr-q').value.trim().toLowerCase(), term = $('dr-term').value, cat = $('dr-cat').value, level = $('dr-level').value, st = $('dr-status').value, grade = $('dr-grade').value, room = Apps.roomVal('dr-grade'), from = $('dr-from').value, to = $('dr-to').value;
         const list = this.list().filter((x) => {
