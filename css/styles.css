@@ -959,3 +959,13 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .pv-top .bell-box{top:44px}
 .pv-flash{animation:pvflash 2s ease}@keyframes pvflash{0%,40%{background:#fff4c2}100%{background:transparent}}
 .bell-box button.bell-item{width:100%;border:0;background:none;text-align:left;font:inherit;cursor:pointer}
+/* staff profile photos (29 Nov 2026) */
+.staff-av{position:relative;overflow:hidden}
+.staff-av img.staff-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.staff-av img.staff-pic:not([src]){display:none}
+.staff-av.sm{width:30px;height:30px;font-size:13px}
+.staff-av.xl{width:96px;height:96px;font-size:36px}
+.user-av{border:0;padding:0;background:none;cursor:pointer;border-radius:50%}
+.user-av:focus-visible{outline:2px solid var(--navy-800,#111770);outline-offset:2px}
+.my-photo{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.who-row{display:flex;gap:10px;align-items:flex-start}

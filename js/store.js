@@ -473,6 +473,13 @@
     // any private bucket: signed links (1 hour) for the paths the storage policies let this person read
     async signedUrls(bucket, paths) { const m = new Map(); const need = [...new Set(paths)].filter(Boolean); if (!need.length) return m;
       const { data } = await sb.storage.from(bucket).createSignedUrls(need, 3600); (data || []).forEach((d) => { if (d.signedUrl) m.set(d.path, d.signedUrl); }); return m; },
+    // own profile photo (29 Nov 2026): <user id>.jpg in the private bucket staff-photos, copied to Drive (ทะเบียนครู › ปี › รูปครู)
+    async setMyPhoto(blob) {
+      const path = this.user().id + '.jpg';
+      check(await sb.storage.from('staff-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '60' }));
+      this.driveSync('staff-photos', path);
+    },
+    async removeMyPhoto() { check(await sb.storage.from('staff-photos').remove([this.user().id + '.jpg'])); },
     // pictures go to Drive (rule, 28 Nov 2026): upload to the private bucket first, the row keeps only the path, then driveSync
     async uploadVisitPhoto(studentId, blob) {
       const path = `${studentId}/${Date.now()}.jpg`;

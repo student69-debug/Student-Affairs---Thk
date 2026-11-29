@@ -256,6 +256,26 @@
   }
   // a stored picture value: a file path in a private bucket (since 28 Nov 2026) or an old data URL kept in the row
   const picImg = (bucket, v, attrs = '') => (!v ? '' : /^data:image\/(jpeg|png);base64,/.test(v) ? `<img src="${esc(v)}" ${attrs}>` : `<img data-pic="${esc(bucket + ':' + v)}" ${attrs}>`);
+  // a staff member: the initial, with their own photo on top once its signed link arrives (no photo = the initial stays)
+  const staffInitial = (n) => String(n || '?').replace(/^(นาย|นางสาว|นาง|ครู|ดร\.|ว่าที่ร้อยตรี(หญิง)?)\s*/, '').trim().charAt(0) || '?';
+  const staffAvatar = (id, name, cls = '') => `<span class="avatar staff-av ${cls}">${esc(staffInitial(name))}${id ? `<img class="staff-pic" data-pic="${esc('staff-photos:' + id + '.jpg')}" alt="">` : ''}</span>`;
+  // a square JPEG of the middle of a picture (profile photos)
+  function squareImage(file, size = 400, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(img.width, img.height), c = document.createElement('canvas');
+        c.width = c.height = size;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
+        g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('แปลงรูปไม่ได้'))), 'image/jpeg', quality);
+        URL.revokeObjectURL(img.src);
+      };
+      img.onerror = () => reject(new Error('อ่านไฟล์รูปไม่ได้'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
   // tap a large student photo (profile, picker card) → full-size view with ✕ (user, 26 Nov 2026, for phones)
   function openPhoto(img) {
     if (!img.src) return;
@@ -338,5 +358,5 @@
   new MutationObserver(queueA11y).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', queueA11y);
 
-  window.UI = { a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, readSheet, readSheets, download, parseCSV };
+  window.UI = { a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
 })();

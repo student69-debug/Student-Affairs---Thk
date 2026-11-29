@@ -5,11 +5,12 @@
 // 28 Nov 2026: + visit-photos (ดูแลช่วยเหลือนักเรียน) and inquiry-signs (ปค.03 signatures): every picture goes to Drive.
 // 29 Nov 2026: + documents (finished ปค.22 / ปค.03 as PDF; the browser deletes the bucket copy after this returns ok).
 // 29 Nov 2026: + cctv-photos (คำร้องขอภาพวงจรปิด: the camera picture attached to an approved request).
+// 29 Nov 2026: + staff-photos (profile photo of a staff member, ทะเบียนครู › <year> › รูปครู; replaced on change).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.45.4";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos"];
+const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos", "staff-photos"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

@@ -196,6 +196,28 @@
     return { title: 'ไม่พบหน้า', html: `<div class="card">${UI.empty('ไม่พบหน้าที่ต้องการ', 'map-pin-off')}</div>` };
   }
 
+  let myPhotoV = 0; // bumped after the photo changes so the top bar fetches it again
+  function myPhotoDialog() {
+    const u = Store.user();
+    const d = UI.dialog({ title: 'รูปโปรไฟล์ของฉัน', size: 'sm', submitLabel: 'บันทึกรูป',
+      body: `<div class="my-photo">${UI.staffAvatar(u.id, u.name, 'xl')}<div><b>${esc(u.name)}</b><div class="muted small">${esc(Pages.ROLES[u.role] || '')}</div></div></div>
+        <div class="field"><label>เลือกรูป (ถ่ายใหม่หรือจากคลังภาพ)</label><input type="file" name="pic" accept="image/*"></div>
+        <div class="help">ระบบตัดเป็นสี่เหลี่ยมจัตุรัสตรงกลางภาพ เพื่อนครูในระบบเห็นรูปนี้ (นักเรียน / ผู้ปกครองไม่เห็น) · สำเนาเก็บใน Google Drive ของโรงเรียน</div>
+        <button type="button" class="btn ghost sm" data-my-photo-remove style="margin-top:8px">${icon('trash-2', 'i16')}ลบรูปของฉัน</button>`,
+      onSubmit: async (v, form) => {
+        const f = form.querySelector('[name=pic]').files[0];
+        if (!f) { UI.toast('เลือกรูปก่อน'); return false; }
+        await Store.setMyPhoto(await UI.squareImage(f));
+        myPhotoV++; UI.toast('บันทึกรูปโปรไฟล์แล้ว'); render();
+      } });
+    UI.hydratePhotos(d.form);
+    const pic = d.form.querySelector('[name=pic]'), prev = d.form.querySelector('.my-photo .avatar');
+    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } im.src = URL.createObjectURL(f); });
+    d.form.querySelector('[data-my-photo-remove]').addEventListener('click', () => UI.confirmDialog('ลบรูปโปรไฟล์?', 'รูปของคุณจะหายจากระบบ (กลับไปใช้ตัวอักษรย่อ)', 'ลบรูป', async () => {
+      await Store.removeMyPhoto(); myPhotoV++; UI.toast('ลบรูปโปรไฟล์แล้ว'); render();
+    }, true));
+  }
+
   let lastPath = null, lastBin = null, insIn = false, actIn = false;
   function render() {
     if (!Store.data) return;
@@ -242,7 +264,8 @@
     contentEl.innerHTML = head + page.html;
     const u = Store.user();
     document.getElementById('user-name').innerHTML = `<b>${esc(u.name)}</b><span>${esc(Pages.ROLES[u.role] || '')}</span>`;
-    document.getElementById('user-avatar').textContent = u.name.replace(/^ครู/, '').slice(0, 1);
+    const av = document.getElementById('user-avatar');
+    if (av.dataset.uid !== u.id + ':' + myPhotoV) { av.dataset.uid = u.id + ':' + myPhotoV; av.innerHTML = UI.staffAvatar(u.id, u.name); UI.hydratePhotos(av); }
     document.querySelector('.shell').classList.remove('nav-open');
     UI.refreshIcons();
     // a selected tab past the right edge of a scrolling tab bar: bring it into view
@@ -302,6 +325,7 @@
       run: (pw) => Store.deleteItem('cctv', el.dataset.id, pw),
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),
     'bell': () => Bell.toggle(),
+    'my-photo': () => myPhotoDialog(),
     'discipline-check': () => Apps.get('discipline').openCheck(),
     'discipline-del': (el) => UI.deleteDialog({ title: 'ลบผลตรวจระเบียบวินัย', text: `<p style="margin:0 0 10px">ต้องการลบผลตรวจครั้งนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· คะแนนที่ตัดจากการตรวจครั้งนี้จะถูกคืนด้วย<br>· เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</span></div>`,
       run: (pw) => Store.deleteItem('discipline', el.dataset.id, pw),

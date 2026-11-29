@@ -435,6 +435,12 @@ const tests = {
     assert.equal(keys(), '["lv:a"]'); // a new step shows again
     ctx.localStorage = keep;
   },
+  'staff photo: initial without title, own file name only, every value escaped': () => {
+    const a = ctx.UI.staffAvatar('11111111-aaaa', 'นางสาว<b>สมใจ</b>');
+    assert.match(a, /data-pic="staff-photos:11111111-aaaa\.jpg"/); assert.ok(!a.includes('<b>'));
+    assert.equal(ctx.UI.staffInitial('ครูเอกสิทธิ์'), 'เ'); assert.equal(ctx.UI.staffInitial(''), '?');
+    assert.doesNotMatch(ctx.UI.staffAvatar('', 'x'), /data-pic/);
+  },
   'documents: only finished forms become a PDF; the Drive button shows only on finished passes for step-2 people': () => {
     const src = ctx.Docs._test.source;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, status: 'studying', mine: true }];

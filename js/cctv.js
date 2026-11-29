@@ -19,7 +19,6 @@
   const shift = (t, m) => { const [h, mm] = hm(t).split(':').map(Number); const v = ((h * 60 + mm + m) % 1440 + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
   const span = (x) => `${shift(x.req_time, -x.window_min)}–${shift(x.req_time, x.window_min)} น.`;
   const badge = (s) => { const [l, c] = STATUS[s] || STATUS.pending; return `<span class="badge ${c}">${esc(l)}</span>`; };
-  const initial = (n) => esc(String(n || '?').replace(/^(นาย|นางสาว|นาง|ครู|ดร\.)\s*/, '').trim().charAt(0) || '?');
 
   async function load() {
     if (loading) return loading;
@@ -54,7 +53,7 @@
           <button type="button" class="btn ghost sm" data-cv="cancel" data-id="${esc(x.id)}">ยกเลิกคำร้อง</button></div>` : '';
     const fresh = x.by_user === me() && ['approved', 'not_found'].includes(x.status) && !x.seen_at;
     return `<div class="cv-card${fresh ? ' fresh' : ''}" data-id="${esc(x.id)}">
-      <div class="cv-top"><span class="avatar">${initial(x.by_name)}</span><div class="grow"><b>${esc(x.by_name || '')} <span class="muted">(${esc(no(x))})</span></b><div class="muted small">${esc(KIND[x.kind] || '')}</div></div>
+      <div class="cv-top">${UI.staffAvatar(x.by_user, x.by_name)}<div class="grow"><b>${esc(x.by_name || '')} <span class="muted">(${esc(no(x))})</span></b><div class="muted small">${esc(KIND[x.kind] || '')}</div></div>
         ${fresh ? '<span class="badge b-danger">ใหม่</span>' : ''}${badge(x.status)}</div>
       <div class="chips"><span class="chip">วันที่: ${fmtDate(x.req_date)}</span><span class="chip">เวลาประมาณ: ${esc(hm(x.req_time))} น. (±${esc(x.window_min)} นาที → <b>${esc(span(x))}</b>)</span></div>
       <div class="chips">${(x.places || []).map((p) => `<span class="chip">${icon('map-pin', 'i16')}${esc(p)}</span>`).join('')}</div>
@@ -68,7 +67,7 @@
     const u = Store.user() || {};
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     return `<form class="card" id="cv-form"><div class="card-head"><h3>แบบฟอร์มขอภาพวงจรปิด</h3><span class="badge b-navy">ลืมสแกนหน้า</span></div><div class="card-body form-grid">
-      <div class="field full cv-me"><span class="avatar">${initial(u.name)}</span><div><div class="muted small">ผู้ยื่นคำร้อง (ลิงก์บัญชีอัตโนมัติ)</div><b>${esc(u.name || '')}</b></div></div>
+      <div class="field full cv-me">${UI.staffAvatar(u.id, u.name)}<div><div class="muted small">ผู้ยื่นคำร้อง (ลิงก์บัญชีอัตโนมัติ)</div><b>${esc(u.name || '')}</b></div></div>
       <div class="field full"><label>ประเภทการลืมสแกน <span class="req">*</span></label><select class="select" name="kind">${Object.entries(KIND).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
       <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="req_date" required max="${today}" value="${today}"></div>
       <div class="field"><label>เวลาโดยประมาณ (± ไม่เกิน 30 นาที) <span class="req">*</span></label><div class="cv-time"><input class="input" type="time" name="req_time" required value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16)}">
