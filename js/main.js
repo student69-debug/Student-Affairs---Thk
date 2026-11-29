@@ -210,6 +210,7 @@
     'care-room-csv': (el) => Apps.get('care').roomCSV(el.dataset.year),
     'leave-act': (el) => Apps.get('leave').act(el.dataset.id, el.dataset.act),
     'leave-view': (el) => Apps.get('leave').view(el.dataset.id),
+    'leave-phone': (el) => Apps.get('leave').updatePhone(el.dataset.id),
     'leave-del': (el) => UI.deleteDialog({ title: 'ลบคำขอออกนอกโรงเรียน', text: '<p style="margin:0">ต้องการลบคำขอนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('leave', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); render(); } }),

@@ -380,6 +380,12 @@
       check(await sb.from(MAPS[kind].table).update(toRow(kind, patch)).eq('id', id));
       await this.refresh(kind, ...(kind === 'users' && this.isAdmin() ? ['history'] : []));
     },
+    async updateStudentFields(id, patch) {
+      const row = toRow('students', patch);
+      const r = check(await sb.from('students').update(row).eq('id', id).select('id'));
+      if (!r || !r.length) throw new Error('ไม่มีสิทธิ์แก้ไขนักเรียนคนนี้');
+      Object.assign(this.student(id) || {}, patch); // students come from students_list (mine / taught flags), so patch the copy in memory
+    },
     async upsert(kind, list) {
       const rows = list.map((o) => toRow(kind, o));
       for (let i = 0; i < rows.length; i += 500) check(await sb.from(MAPS[kind].table).upsert(rows.slice(i, i + 500)));

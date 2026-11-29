@@ -404,6 +404,24 @@ const tests = {
     assert.ok(!p('visit-photos', '"><script>').includes('<script>'));
     assert.ok(!p('visit-photos', 'javascript:alert(1)').includes('src="javascript'));
   },
+  'leave phone: a pickup number is matched against the registry, new ones offered to own-grade heads only': () => {
+    const L = ctx.LeaveApp;
+    Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, status: 'studying', mine: true, guardianPhone: '081-111-2222', motherPhone: '089-333-4444, 02-123-4567' },
+      { id: '30002', first: 'ค', last: 'ง', grade: 5, room: 1, status: 'studying', mine: false }];
+    const known = { id: 'a', studentId: '30001', pickupPhone: '0893334444', status: 'pending' };
+    const fresh = { id: 'b', studentId: '30001', pickupPhone: '0819998888', status: 'pending', pickupName: 'แม่ <b>', pickupRelation: 'แม่' };
+    const masked = { id: 'c', studentId: '30002', pickupPhone: '0819998888', status: 'pending' };
+    assert.equal(L.phoneCheck(known).who, 'มารดา');
+    assert.equal(L.phoneCheck(fresh).known, false);
+    assert.equal(L.phoneCheck(masked), null);
+    Store.profile = { id: 'h', role: 'grade_head', name: 'x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [{ userId: 'h', grade: 4 }];
+    assert.match(L.phoneHtml(fresh, true), /data-action="leave-phone"/); assert.match(L.phoneHtml(fresh, true), /081-999-8888/);
+    assert.doesNotMatch(L.phoneHtml(known, true), /leave-phone/); assert.match(L.phoneHtml(known, true), /มีในทะเบียน \(มารดา\)/);
+    Store.data.teacherGrades = [{ userId: 'h', grade: 5 }];
+    assert.doesNotMatch(L.phoneHtml(fresh, true), /leave-phone/);
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
+    assert.doesNotMatch(L.phoneHtml(fresh, true), /leave-phone/); assert.match(L.phoneHtml(fresh, true), /เบอร์ใหม่/);
+  },
   'gate TV voice: the spoken sentence spells out the title, class and who picks up': () => {
     const say = ctx.Gate._test.sayText;
     assert.equal(say({ student: { prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 4, room: 2 }, pickup_relation: 'แม่', pickup_name: 'x' }),

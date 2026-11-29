@@ -909,3 +909,6 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 /* gate TV voice hint (28 Nov 2026) */
 .gt-hint{margin:0 24px 12px;padding:10px 16px;border-radius:12px;background:#fff7d6;color:#7a5400;font-size:18px;display:flex;gap:8px;align-items:center}
 .gt-hint[hidden]{display:none}
+/* leave: pickup phone vs registry (29 Nov 2026) */
+.lv-phone{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:4px}
+.lv-phone .badge{white-space:nowrap}

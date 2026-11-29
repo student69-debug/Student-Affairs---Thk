@@ -4,6 +4,10 @@
      โฟลเดอร์ "ขออนุญาตออกนอกโรงเรียน" / ปีการศึกษา / ห้อง */
 (function () {
   const { esc, fmtDate, icon, fullName, klass, empty, dialog, toast } = UI;
+  const PHONE_FIELDS = [['guardianPhone', 'ผู้ปกครอง'], ['motherPhone', 'มารดา'], ['fatherPhone', 'บิดา'], ['studentPhone', 'นักเรียน']];
+  const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? d.replace(/(...)(...)(....)/, '$1-$2-$3') : String(p || ''); };
+  // copying a phone into the registry: admins, and grade heads / deputies of the student's own grade (row level security on students says the same)
+  const canPhone = (s) => !!s && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade))));
   const D = () => Store.data;
   const all = () => D().leave || [];
   const REASONS = { sick: 'ป่วย / ไม่สบาย', doctor: 'ไปพบแพทย์ / ทำฟัน', family: 'ธุระครอบครัว', parent: 'ผู้ปกครองขอรับกลับ', activity: 'กิจกรรม / ภารกิจของโรงเรียน', other: 'อื่น ๆ' };
@@ -104,12 +108,55 @@
     studentTab(sid) {
       return this.table(this.list(sid), false);
     },
+    /* the phone given in a leave request vs the registry (teachers' request via the user, 29 Nov 2026): known number or new one;
+       a grade head of the student's grade (or an admin) may copy a new one into the registry. Students outside the
+       person's scope arrive without numbers (students_list masks them), so nothing is compared for them. */
+    phoneCheck(x) {
+      const s = Store.student(x.studentId), d = String(x.pickupPhone || '').replace(/\D/g, '');
+      if (!s || !s.mine || d.length < 9) return null;
+      const key = (t) => t.replace(/\D/g, '').slice(-9);
+      for (const [f, who] of PHONE_FIELDS) if (String(s[f] || '').split(/[,/;]/).some((t) => key(t) && key(t) === d.slice(-9))) return { known: true, who };
+      return { known: false };
+    },
+    phoneHtml(x, withButton) {
+      if (!x.pickupPhone) return '';
+      const c = this.phoneCheck(x), s = Store.student(x.studentId);
+      const tag = !c ? '' : c.known ? `<span class="badge b-success" title="ตรงกับเบอร์ในทะเบียน">${icon('check', 'i16')}มีในทะเบียน (${esc(c.who)})</span>`
+        : `<span class="badge b-warning" title="ยังไม่มีเบอร์นี้ในทะเบียนนักเรียน">${icon('circle-alert', 'i16')}เบอร์ใหม่ ยังไม่มีในทะเบียน</span>`;
+      const btn = withButton && c && !c.known && canPhone(s) ? ` <button type="button" class="btn ghost sm" data-action="leave-phone" data-id="${esc(x.id)}">${icon('user-pen', 'i16')}อัปเดตทะเบียน</button>` : '';
+      return `<div class="lv-phone">${UI.telLinks(fmtPhone(x.pickupPhone))} ${tag}${btn}</div>`;
+    },
+    updatePhone(id) {
+      const x = all().find((y) => y.id === id), s = x && Store.student(x.studentId);
+      if (!x || !s || !canPhone(s)) return;
+      const ph = fmtPhone(x.pickupPhone), rel = x.pickupRelation || '';
+      const guess = /แม่|มารดา/.test(rel) ? 'motherPhone' : /พ่อ|บิดา/.test(rel) ? 'fatherPhone' : 'guardianPhone';
+      const cur = (f) => esc(s[f] || 'ยังไม่มี');
+      dialog({ title: 'อัปเดตเบอร์โทรในทะเบียนนักเรียน', submitLabel: 'บันทึกลงทะเบียน', submitClass: 'primary',
+        body: `<div>${esc(fullName(s) + ' ' + klass(s))}</div>
+          <div class="notice">${icon('phone', 'i16')}<span>เบอร์จากคำขอออกนอกโรงเรียน${x.docNo ? ' ที่ ' + esc(x.docNo + '/' + x.docYear) : ''}: <b>${esc(ph)}</b> · ${esc(x.pickupName || '')}${rel ? ' (' + esc(rel) + ')' : ''}</span></div>
+          <div class="field"><label>บันทึกเป็นเบอร์ของ</label><select class="select" name="field">${PHONE_FIELDS.map(([f, who]) => `<option value="${f}" ${f === guess ? 'selected' : ''}>${esc(who)} · ตอนนี้: ${cur(f)}</option>`).join('')}</select></div>
+          <div class="field"><label>วิธีบันทึก</label><select class="select" name="mode"><option value="add">เพิ่มต่อจากเบอร์เดิม (เก็บเบอร์เดิมไว้)</option><option value="replace">แทนเบอร์เดิม</option></select></div>
+          <label class="check"><input type="checkbox" name="name" value="1"> ตั้งชื่อ${esc('ผู้ปกครอง / บิดา / มารดา')}ในทะเบียนเป็น <b>${esc(x.pickupName || '—')}</b> ด้วย</label>
+          <div class="muted small">บันทึกลงทะเบียนนักเรียนและประวัติการแก้ไข · หัวหน้าระดับแก้ได้เฉพาะระดับชั้นที่ดูแล (ฐานข้อมูลตรวจซ้ำ)</div>`,
+        onSubmit: async (v) => {
+          const old = String(s[v.field] || '').trim();
+          const val = v.mode === 'add' && old ? old + ', ' + ph : ph;
+          const nameField = { guardianPhone: 'guardian', fatherPhone: 'father', motherPhone: 'mother' }[v.field];
+          const patch = { [v.field]: val };
+          if (v.name && nameField && x.pickupName) patch[nameField] = x.pickupName + (nameField === 'guardian' && rel ? ` (${rel})` : '');
+          await Store.updateStudentFields(s.id, patch);
+          const who = PHONE_FIELDS.find(([f]) => f === v.field)[1];
+          await Store.log(s.id, 'แก้ไขข้อมูล', `เบอร์โทร${who} ${v.mode === 'add' && old ? 'เพิ่ม' : 'เป็น'} ${ph}${patch[nameField] ? ' · ชื่อ' + who + ' ' + patch[nameField] : ''} (จากคำขอออกนอกโรงเรียน${x.docNo ? ' ที่ ' + x.docNo + '/' + x.docYear : ''})`);
+          toast('บันทึกเบอร์ลงทะเบียนแล้ว'); App.render();
+        } });
+    },
     table(list, withStudent = true) {
       if (!list.length) return empty('ยังไม่มีคำขอ', 'door-open');
       return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th>${withStudent ? '<th>นักเรียน</th>' : ''}<th>เหตุผล</th><th>การรับกลับ</th><th>สถานะ</th><th>ออก / กลับ</th><th class="no-print"></th></tr></thead><tbody>
         ${list.slice(0, 300).map((x) => `<tr><td>${fmtDate(x.leaveDate)}${x.outPlan ? `<div class="muted small">ขอออก ${hhmm(x.outPlan)}</div>` : ''}</td>${withStudent ? `<td>${Apps.sLink(x.studentId)}</td>` : ''}
           <td>${esc(REASONS[x.reason] || x.reason)}${x.detail ? `<div class="muted small">${esc(x.detail)}</div>` : ''}</td>
-          <td class="small">${esc(PICKUP[x.pickup] || '')}${x.pickupName ? `<div class="muted">${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}</td>
+          <td class="small">${esc(PICKUP[x.pickup] || '')}${x.pickupName ? `<div class="muted">${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, true)}</td>
           <td>${badge(x.status)}${(x.photos || []).length ? ` <span class="muted small">${icon('camera', 'i16')}${x.photos.length}</span>` : ''}${signsHtml(x)}</td>
           <td class="small">${x.outAt ? 'ออก ' + time(x.outAt) : '—'}${x.backAt ? '<br>กลับ ' + time(x.backAt) : x.status === 'out' && x.returns === false ? '<br><span class="muted">กลับบ้าน</span>' : ''}</td>
           <td class="no-print" style="text-align:right;white-space:nowrap"><div class="actions" style="justify-content:flex-end">${actions(x)}<button class="icon-btn" title="ดูรายละเอียด / รูปถ่าย" data-action="leave-view" data-id="${esc(x.id)}">${icon('eye', 'i16')}</button>${Apps.reportBtn('leave', 'pass', x.id)}${(Store.isAdmin() || x.byUser === Store.user().id) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="leave-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></td></tr>`).join('')}
@@ -189,7 +236,7 @@
       const sub = standIn(x), many = sub && advisorsOf(s) >= 2;
       const d = dialog({ title: sub ? 'เห็นควรอนุญาต แทนครูที่ปรึกษา' : 'ความเห็นครูที่ปรึกษา · เห็นควรอนุญาต', submitLabel: 'เห็นควรอนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>
-          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}
+          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}
           ${sub ? `<div class="field full"><label>เหตุผลที่อนุญาตแทน ${many ? '<span class="req">*</span>' : ''}</label><input class="input" name="why" maxlength="200" ${many ? 'required' : ''} placeholder="เช่น ครูที่ปรึกษาลาป่วย / ไปราชการ"></div>` : ''}${signField(sub ? 'ผู้อนุญาตแทนครูที่ปรึกษา' : 'ครูที่ปรึกษา')}`,
         onSubmit: async (v) => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
@@ -202,6 +249,7 @@
       const s = Store.student(x.studentId);
       const d = dialog({ title: 'อนุญาต (หัวหน้าระดับ) · เซ็นชื่อ แล้วถ่ายรูปผู้มารับ', submitLabel: 'อนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.pickupName ? ` · ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}` : ''}</div>
+${this.phoneHtml(x, false)}
           ${x.advisorName ? `<div class="muted small">ขั้นที่ 1 โดย ${esc(x.advisorName)} · ขั้นที่ 2 ต้องเป็นคนละคน</div>` : ''}
           <div class="small"><b>1.</b> ลงลายมือชื่อ</div>${signField('หัวหน้าระดับ / ผู้อนุญาต')}
           <div class="small"><b>2.</b> ถ่ายรูปผู้ปกครองที่มารับคู่กับนักเรียน · รูปเก็บในระบบและ Google Drive · ครบทั้ง 2 อย่างจึงอนุญาตสมบูรณ์</div>
