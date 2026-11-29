@@ -358,5 +358,60 @@
   new MutationObserver(queueA11y).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', queueA11y);
 
-  window.UI = { a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
+  /* ---- every table on a page shows a few rows at a time (user, 29 Nov 2026: "แสดงหน้าละ 5 แถว … มีกดหน้าถัดไป … ให้เป็นแบบนี้ทั้งหมด")
+     Rows past the page are only hidden (forms inside still submit, printing shows all). Rows per page: 5 by default,
+     changeable under any table and remembered on this device. Tables in dialogs / report sheets / data-no-page are left alone. */
+  const PAGE_SIZES = [5, 10, 20, 50, 100];
+  const pageSize = () => { const n = Number(localStorage.getItem('sa-page-size')); return PAGE_SIZES.includes(n) ? n : 5; };
+  function pageTable(t) {
+    const body = t.tBodies[0];
+    if (!body) return;
+    const rows = [...body.rows];
+    const old = t.__pager;
+    if (rows.length <= 5) { if (old) old.remove(); t.__pager = null; rows.forEach((r) => r.classList.remove('pg-hide')); return; }
+    const size = pageSize(), pages = Math.ceil(rows.length / size);
+    let page = Math.min(t.__page || 1, pages);
+    const bar = old || document.createElement('div');
+    if (!old) { bar.className = 'pager no-print'; (t.closest('.tbl-wrap') || t).after(bar); t.__pager = bar; }
+    const draw = () => {
+      rows.forEach((r, i) => r.classList.toggle('pg-hide', i < (page - 1) * size || i >= page * size));
+      t.__page = page;
+      const a = (page - 1) * size + 1, b = Math.min(page * size, rows.length);
+      bar.innerHTML = `<span class="pg-info">แสดง ${a}–${b} จาก ${rows.length.toLocaleString()} แถว</span>
+        <span class="pg-nav"><button type="button" class="btn secondary sm" data-pg="prev" ${page <= 1 ? 'disabled' : ''} aria-label="หน้าก่อนหน้า">‹ ก่อนหน้า</button>
+        <span class="pg-num">หน้า ${page} / ${pages}</span>
+        <button type="button" class="btn secondary sm" data-pg="next" ${page >= pages ? 'disabled' : ''} aria-label="หน้าถัดไป">ถัดไป ›</button></span>
+        <label class="pg-size">แถวต่อหน้า <select class="select" data-pg="size">${PAGE_SIZES.map((n) => `<option ${n === size ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    };
+    bar.onclick = (e) => {
+      const b = e.target.closest('[data-pg]');
+      if (!b || b.tagName === 'SELECT') return;
+      page = Math.max(1, Math.min(pages, page + (b.dataset.pg === 'next' ? 1 : -1)));
+      draw();
+      const top = (t.closest('.card') || t).getBoundingClientRect().top;
+      if (top < 0) (t.closest('.card') || t).scrollIntoView({ block: 'start' });
+    };
+    bar.onchange = (e) => {
+      if (e.target.dataset.pg !== 'size') return;
+      try { localStorage.setItem('sa-page-size', e.target.value); } catch (x) { /* private mode */ }
+      t.__page = 1;
+      document.querySelectorAll('table.tbl').forEach((x) => { if (x.__pager) { x.__page = 1; pageTable(x); } });
+    };
+    draw();
+  }
+  function paginate(root = document) {
+    root.querySelectorAll('table.tbl').forEach((t) => {
+      if (t.closest('.dialog, .rp, .rp-preview, #print-sheet, [data-no-page]') || t.hasAttribute('data-no-page')) return;
+      const n = t.tBodies[0] ? t.tBodies[0].rows.length : 0;
+      if (t.__rows === n && (n <= 5 || t.__pager)) return; // already done and unchanged
+      t.__rows = n;
+      pageTable(t);
+    });
+  }
+  // tables drawn later (filters, tabs, lists that refresh) are paged too
+  let pgQueued = false;
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
+    .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
+
+  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
 })();
