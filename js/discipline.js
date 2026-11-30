@@ -63,12 +63,13 @@
       const rs = rooms();
       if (!rs.length) { toast('บัญชีของคุณยังไม่มีห้องที่ปรึกษา — ตรวจได้เฉพาะห้องที่ปรึกษา'); return; }
       const its = items();
+      const ded = Store.canBehave(); // 30 Nov 2026: homeroom teachers record warnings only; deductions are for grade heads / inspectors / admins
       const d = dialog({ title: 'ตรวจระเบียบวินัย', size: 'lg', submitLabel: 'บันทึกผลตรวจ', submitClass: 'accent', accent: true,
         body: `<div class="form-grid">
           <div class="field"><label>ห้อง <span class="req">*</span></label><select class="select" name="room">${rs.map(([g, r]) => `<option value="${g}/${r}">ม.${g}/${r}</option>`).join('')}</select></div>
           <div class="field"><label>วันที่ / เวลา</label><input class="input" type="datetime-local" name="at" value="${localInput(new Date())}"></div>
           <div class="field full"><label>หัวข้อที่ตรวจ</label><div class="checks">${its.map((i) => `<label><input type="checkbox" name="it" value="${esc(i)}" checked> ${esc(label(i))} <span class="muted small">(${signed((rule(i) || {}).points || 0)})</span></label>`).join('')}</div></div>
-          <div class="field full"><label>ผลการตรวจ <span class="muted small">กดช่องของคนที่ผิด: ครั้งแรก = ${badge(MODE.deduct)} กดอีก = ${badge(MODE.warn)} กดอีก = ไม่ผิด · ทรงผมเริ่มที่ตักเตือน</span></label><div id="dc-grid" class="tbl-wrap"></div></div>
+          <div class="field full"><label>ผลการตรวจ <span class="muted small">${ded ? `กดช่องของคนที่ผิด: ครั้งแรก = ${badge(MODE.deduct)} กดอีก = ${badge(MODE.warn)} กดอีก = ไม่ผิด · ทรงผมเริ่มที่ตักเตือน` : `กดช่องของคนที่ผิด = ${badge(MODE.warn)} กดอีก = ไม่ผิด · ครูที่ปรึกษาบันทึกตักเตือนได้อย่างเดียว การตัดคะแนนเป็นของหัวหน้าระดับ / สารวัตร`}</span></label><div id="dc-grid" class="tbl-wrap"></div></div>
           <div class="field full"><label>หมายเหตุ</label><textarea class="textarea" name="note" maxlength="2000" style="min-height:56px"></textarea></div></div>`,
         onSubmit: async (v, form) => {
           const [grade, rm] = v.room.split('/').map(Number);
@@ -93,8 +94,8 @@
       form.addEventListener('click', (e) => {
         const b = e.target.closest('.dc-cell');
         if (!b) return;
-        const order = WARN_FIRST.includes(b.dataset.rule) ? ['', 'warn', 'deduct'] : ['', 'deduct', 'warn'];
-        b.dataset.mode = order[(order.indexOf(b.dataset.mode || '') + 1) % 3];
+        const order = !ded ? ['', 'warn'] : WARN_FIRST.includes(b.dataset.rule) ? ['', 'warn', 'deduct'] : ['', 'deduct', 'warn'];
+        b.dataset.mode = order[(order.indexOf(b.dataset.mode || '') + 1) % order.length];
         b.className = 'dc-cell' + (b.dataset.mode ? ' ' + b.dataset.mode : '');
         b.textContent = b.dataset.mode ? MODE[b.dataset.mode][0] : '—';
       });

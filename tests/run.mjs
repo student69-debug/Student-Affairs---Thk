@@ -372,12 +372,20 @@ const tests = {
     assert.equal(t.repeats(given, ['ยาแก้แพ้'], 'b').length, 0);
     assert.deepEqual(Array.from(t.newDrugs(['พาราเซตามอล', 'ยาแก้แพ้', 'ทำแผล'], ['พาราเซตามอล'])), ['ยาแก้แพ้']);
   },
+  'record rights (30 Nov 2026): behaviour points only grade head / inspector / admin, nurse only nurse-room teacher / admin': () => {
+    const set = (role, apps = {}) => { Store.profile = { id: 'u', role, apps }; };
+    for (const r of ['admin', 'grade_head', 'inspector']) { set(r); assert.ok(Store.canBehave(), r); }
+    for (const r of ['teacher', 'counselor', 'executive', 'pending']) { set(r); assert.ok(!Store.canBehave(), r); }
+    set('admin'); assert.ok(Store.canNurse());
+    set('teacher', { nurse_staff: true }); assert.ok(Store.canNurse());
+    for (const r of ['teacher', 'grade_head', 'counselor', 'inspector']) { set(r); assert.ok(!Store.canNurse(), r); }
+  },
   'nurse health: who may edit, whose data is listed, saved with the version that was opened': async () => {
     const s = Store.data.students[0]; s.mine = false;
     const set = (role, apps, rooms = []) => { Store.profile = { id: 'u', role, apps }; Store.data.teacherRooms = rooms; Store.directory = [s]; };
     set('admin'); assert.ok(Store.canHealth(s));
     set('teacher', {}); assert.ok(!Store.canHealth(s)); assert.equal(Store.healthStudents().length, 0);
-    set('teacher', {}, [{ userId: 'u', grade: 4, room: 12 }]); assert.ok(Store.canHealth(s));
+    set('teacher', {}, [{ userId: 'u', grade: 4, room: 12 }]); assert.ok(!Store.canHealth(s)); // 30 Nov 2026: homeroom teachers read only
     set('teacher', { nurse_staff: true }); assert.ok(Store.canHealth(s)); assert.equal(Store.healthStudents().length, 1);
     for (const r of ['counselor', 'grade_head', 'inspector']) { set(r, {}); assert.ok(!Store.canHealth(s), r); }
     Store.data.nurseHealth = [];

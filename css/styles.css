@@ -1000,3 +1000,13 @@ tr.pg-hide{display:none}
 .g7{grid-template-columns:repeat(7,minmax(0,1fr))}
 @media (max-width:1280px){.g7{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:520px){.g7{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* bell inbox (30 Nov 2026): waiting items + notifications received in the last 30 days */
+.bell-list{max-height:min(70vh,520px);overflow:auto}
+.bell-sub{font-size:12px;color:var(--ink-500,#6b7280);padding:8px 14px 4px;background:var(--ink-50,#f5f6fa)}
+.bell-item.unread{background:#eef2ff}
+.bell-item.unread b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red,#C70E14);margin-left:6px;vertical-align:middle}
+/* 30 Nov 2026: who may record (the database refuses everyone else; this only hides the buttons) */
+body.no-behave [data-action="behavior-record"], body.no-behave [data-action="behavior-restore"],
+body.no-nurse [data-action="nurse-record"], body.no-nurse [data-action="nurse-out"], body.no-nurse [data-action="nurse-vital"],
+body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-edit"], body.no-nurse [data-action="nurse-health"] { display: none !important; }

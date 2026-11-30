@@ -248,6 +248,8 @@
     async pushSubscribe(endpoint, p256dh, auth, ua) { return check(await sb.rpc('push_subscribe', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_ua: ua })); },
     async pushUnsubscribe(endpoint) { return check(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
     async pushTest() { return check(await sb.rpc('push_test')); },
+    async notices() { return check(await sb.from('notices').select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(30)); },
+    async noticesSeen() { return check(await sb.rpc('notices_seen')); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
     async gateBoard() { return check(await sb.rpc('gate_board')) || []; },
@@ -694,7 +696,9 @@
     counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && (!g.length || g.includes(Number(s.grade)))); },
     // whose allergies / chronic illness this person may read, and may edit (both enforced in the database)
     healthStudents() { return this.seesAll() || this.nurseStaff() ? this.nurseStudents() : this.myStudents(); },
-    canHealth(s) { return this.isAdmin() || this.nurseStaff() || this.homeroomOf(s); },
+    canHealth() { return this.isAdmin() || this.nurseStaff(); }, // 30 Nov 2026: allergies only by nurse-room teachers / admins (homeroom teachers read)
+    canNurse() { return this.isAdmin() || this.nurseStaff(); }, // nurse visits written only by them (the database refuses everyone else)
+    canBehave() { return ['admin', 'grade_head', 'inspector'].includes(this.profile && this.profile.role); }, // behaviour points (homeroom teachers read own room)
     activeStudents() { return this.data.students.filter((s) => s.status === 'studying'); },
     // students whose full record the signed-in user may see (all for admin/counselor, own rooms for teachers)
     myStudents() { return this.data.students.filter((s) => s.status === 'studying' && s.mine); },

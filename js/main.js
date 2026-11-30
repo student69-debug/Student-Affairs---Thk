@@ -82,13 +82,28 @@
       const n = (Store.data.nurseFollow || []).filter((f) => f.status === 'scheduled' && String(f.at).slice(0, 10) <= t).length;
       if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
     }
+    if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
   }
+  // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
+  let notices = [], noticeIds = null;
+  async function checkNotices(first) {
+    if (!first && document.hidden) return;
+    let l; try { l = await Store.notices(); } catch (e) { return; }
+    const fresh = noticeIds && !first ? l.filter((x) => !x.read_at && !noticeIds.has(x.id)) : [];
+    noticeIds = new Set(l.map((x) => x.id));
+    notices = l;
+    if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
+    Bell.update();
+    if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชั่วโมงที่แล้ว' : UI.fmtDate(t); };
   const Bell = window.Bell = {
+    load: (first) => checkNotices(first),
     update() {
       const b = document.querySelector('.topbar .bell-btn');
       if (!b) return;
-      const n = bellItems().reduce((a, x) => a + x[3], 0);
+      const n = bellItems().reduce((a, x) => a + x[3], 0) + notices.filter((x) => !x.read_at && !x.seen).length;
       b.hidden = !Store.data;
       b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
       b.setAttribute('aria-label', n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน');
@@ -97,13 +112,20 @@
     },
     fill() {
       const box = document.getElementById('bell-box'), items = bellItems();
-      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map(([ic, t, href]) => `<a class="bell-item" href="${esc(href)}">${icon(ic, 'i16')}<span>${esc(t)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}`;
+      const href = (u) => (/^#\//.test(u || '') ? u : '#/'); // only routes of this site
+      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div><div class="bell-list">${items.length ? `<div class="bell-sub">รอคุณดำเนินการ</div>${items.map(([ic, t, h]) => `<a class="bell-item" href="${esc(h)}">${icon(ic, 'i16')}<span>${esc(t)}</span></a>`).join('')}` : ''}
+        ${notices.length ? `<div class="bell-sub">ที่ได้รับล่าสุด (30 วัน)</div>${notices.map((x) => `<a class="bell-item${x.read_at ? '' : ' unread'}" href="${esc(href(x.url))}">${icon('bell', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? `<br><span class="muted small">${esc(x.body)}</span>` : ''}<br><span class="muted small">${esc(ago(x.at))}</span></span></a>`).join('')}` : ''}
+        ${!items.length && !notices.length ? '<div class="bell-empty muted small">ยังไม่มีการแจ้งเตือน</div>' : ''}</div>`;
       UI.refreshIcons();
     },
     toggle(force) {
       const box = document.getElementById('bell-box');
       box.hidden = force === undefined ? !box.hidden : !force;
-      if (!box.hidden) Bell.fill();
+      if (!box.hidden) {
+        Bell.fill();
+        // opening the bell marks them read (the bold stays until the next look)
+        if (notices.some((x) => !x.read_at && !x.seen)) Store.noticesSeen().then(() => { notices.forEach((x) => { x.seen = true; }); Bell.update(); }).catch(() => {});
+      }
     },
   };
   document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
@@ -133,6 +155,7 @@
     checkOnline(false);
     checkInquiries(false);
     checkCctv(false);
+    checkNotices(false);
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     if (document.hidden) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
@@ -153,6 +176,7 @@
     leaveBadge();
     checkInquiries(true);
     checkCctv(true);
+    checkNotices(true);
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);
     Store.activityPing();
@@ -1107,6 +1131,9 @@
       gateEl.innerHTML = '';
       document.querySelector('.shell').hidden = false;
       document.body.classList.toggle('ro', Store.readOnly()); // ผู้บริหาร: hides the main record buttons (the database refuses writes anyway)
+      // 30 Nov 2026: behaviour points only grade heads / inspectors / admins; nurse records only nurse-room teachers / admins (the database refuses the rest)
+      document.body.classList.toggle('no-behave', !Store.canBehave());
+      document.body.classList.toggle('no-nurse', !Store.canNurse());
       render();
       hideSplash();
       if (window.Feedback) Feedback.mount();

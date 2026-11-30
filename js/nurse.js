@@ -427,7 +427,7 @@
           <input class="input grow" id="nh-q" placeholder="ค้นหาชื่อ / รหัสนักเรียน / สิ่งที่แพ้ / โรค" value="${esc(q.q || '')}">
           <select class="select" id="nh-room" aria-label="ห้อง">${rooms.length > 1 ? '<option value="">ทุกห้อง</option>' : ''}${opt(rooms, q.room)}</select>
           <select class="select" id="nh-state" aria-label="สถานะ">${opt(HEALTH_FILTER, q.hs)}</select></div><div id="nh-list"></div></div>
-        <div class="notice">${icon('shield-check', 'i16')}<span>ข้อมูลสุขภาพเป็นข้อมูลอ่อนไหว: แก้ได้เฉพาะครูห้องพยาบาล ครูที่ปรึกษาของห้อง และผู้ดูแลระบบ · หัวหน้าระดับและครูแนะแนวดูได้ · ผู้ปกครองไม่เห็นในระบบผู้ปกครอง · ครูที่กำลังบันทึกเข้าพักเห็นคำเตือนของนักเรียนคนนั้น</span></div>`;
+        <div class="notice">${icon('shield-check', 'i16')}<span>ข้อมูลสุขภาพเป็นข้อมูลอ่อนไหว: แก้ได้เฉพาะครูห้องพยาบาลและผู้ดูแลระบบ · ครูที่ปรึกษาดูได้เฉพาะห้องตัวเอง · หัวหน้าระดับและครูแนะแนวดูได้ · ผู้ปกครองไม่เห็นในระบบผู้ปกครอง · ครูที่กำลังบันทึกเข้าพักเห็นคำเตือนของนักเรียนคนนั้น</span></div>`;
     },
     bindHealth() {
       const $ = (i) => document.getElementById(i);
