@@ -248,6 +248,7 @@
     async pushSubscribe(endpoint, p256dh, auth, ua) { return check(await sb.rpc('push_subscribe', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_ua: ua })); },
     async pushUnsubscribe(endpoint) { return check(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
     async pushTest() { return check(await sb.rpc('push_test')); },
+    async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
     async gateBoard() { return check(await sb.rpc('gate_board')) || []; },
     async parentLeaveSave(p) { return check(await sb.rpc('parent_leave_save', { p })); },

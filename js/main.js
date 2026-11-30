@@ -430,6 +430,20 @@
           UI.toast(msg); render();
         } });
     },
+    'user-push': (el) => {
+      const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
+      if (!u) return;
+      // admin only: the button is shown to admins, admin_push_send refuses everyone else
+      UI.dialog({ title: 'ส่งการแจ้งเตือนถึงบุคคล', size: 'sm', submitLabel: 'ส่งการแจ้งเตือน',
+        body: `<p style="margin:0 0 10px">ถึง <b>${UI.esc(u.name || '—')}</b> <span class="muted small">${UI.esc(u.email || '')}</span></p>
+          <div class="field"><label>หัวข้อ</label><input name="title" maxlength="80" required value="ทดสอบการแจ้งเตือน"></div>
+          <div class="field"><label>ข้อความ</label><textarea name="body" maxlength="300" rows="3">ถ้าเห็นข้อความนี้ แปลว่าการแจ้งเตือนบนเครื่องของคุณใช้งานได้แล้ว</textarea></div>
+          <div class="help">ส่งเป็นการแจ้งเตือนเด้ง (Web Push) ไปทุกเครื่องที่ครูคนนี้เปิดการแจ้งเตือนไว้ · ห้ามใส่ชื่อหรือข้อมูลนักเรียน</div>`,
+        onSubmit: async (v) => {
+          const n = await Store.adminPush(u.id, v.title, v.body);
+          UI.toast(n > 0 ? `ส่งแล้ว ${n} เครื่อง · ${u.name || ''}` : `${u.name || 'ครูคนนี้'} ยังไม่ได้เปิดการแจ้งเตือนบนเครื่องใด (ให้กด "เปิดการแจ้งเตือน" ที่หน้าแรกก่อน)`);
+        } });
+    },
     'registry-promote': () => Pages.promoteDialog(),
     'registry-import': () => Pages.importDialog(),
     'registry-template': () => Pages.template(),
