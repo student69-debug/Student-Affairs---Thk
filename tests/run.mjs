@@ -372,6 +372,17 @@ const tests = {
     assert.equal(t.repeats(given, ['ยาแก้แพ้'], 'b').length, 0);
     assert.deepEqual(Array.from(t.newDrugs(['พาราเซตามอล', 'ยาแก้แพ้', 'ทำแผล'], ['พาราเซตามอล'])), ['ยาแก้แพ้']);
   },
+  'ทะเบียนครู bulk apps: keep / on / off per app, admins keep every app, teacher-only duties skip other roles': () => {
+    const id = ctx.Apps.all[0].id;
+    const t = { role: 'teacher', apps: { [id]: false, counsel_staff: true, counsel_grades: [3] } };
+    assert.equal(JSON.stringify(Pages.mergeApps(t, {})), JSON.stringify(t.apps));
+    const on = Pages.mergeApps(t, { ['app_' + id]: 'on', nurse_staff: 'on', counsel_staff: 'off' });
+    assert.ok(!(id in on)); assert.equal(on.nurse_staff, true); assert.ok(!('counsel_staff' in on) && !('counsel_grades' in on));
+    assert.equal(Pages.mergeApps({ role: 'teacher', apps: {} }, { ['app_' + id]: 'off' })[id], false);
+    assert.ok(!(id in Pages.mergeApps({ role: 'admin', apps: {} }, { ['app_' + id]: 'off' })));
+    assert.ok(!('nurse_staff' in Pages.mergeApps({ role: 'grade_head', apps: {} }, { nurse_staff: 'on' })));
+    assert.equal(Pages.mergeApps({ role: 'grade_head', apps: {} }, { cctv_staff: 'on' }).cctv_staff, true);
+  },
   'record rights (30 Nov 2026): behaviour points only grade head / inspector / admin, nurse only nurse-room teacher / admin': () => {
     const set = (role, apps = {}) => { Store.profile = { id: 'u', role, apps }; };
     for (const r of ['admin', 'grade_head', 'inspector']) { set(r); assert.ok(Store.canBehave(), r); }

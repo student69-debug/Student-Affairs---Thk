@@ -346,7 +346,7 @@
       const name = el.getAttribute('title') || el.getAttribute('placeholder');
       if (name) el.setAttribute('aria-label', name);
     });
-    root.querySelectorAll('th').forEach((th) => { if (!th.textContent.trim()) th.innerHTML = '<span class="sr-only">จัดการ</span>'; });
+    root.querySelectorAll('th').forEach((th) => { if (!th.textContent.trim() && !th.querySelector('input, button, select')) th.innerHTML = '<span class="sr-only">จัดการ</span>'; });
     root.querySelectorAll('.tbl-wrap').forEach((w) => {
       if (w.scrollWidth > w.clientWidth + 1) {
         if (!w.hasAttribute('tabindex')) { w.tabIndex = 0; w.setAttribute('role', 'region'); w.setAttribute('aria-label', 'ตาราง · เลื่อนซ้าย–ขวาได้'); }

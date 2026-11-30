@@ -1010,3 +1010,8 @@ tr.pg-hide{display:none}
 body.no-behave [data-action="behavior-record"], body.no-behave [data-action="behavior-restore"],
 body.no-nurse [data-action="nurse-record"], body.no-nurse [data-action="nurse-out"], body.no-nurse [data-action="nurse-vital"],
 body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-edit"], body.no-nurse [data-action="nurse-health"] { display: none !important; }
+
+/* ทะเบียนครู bulk (30 Nov 2026): role tabs + bar for the ticked accounts */
+.role-tabs{padding:0 16px;overflow-x:auto;flex-wrap:nowrap}
+.bulk-bar{position:sticky;top:64px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#eef2ff;border-top:1px solid var(--ink-200);border-bottom:1px solid var(--ink-200)}
+.bulk-bar[hidden]{display:none}

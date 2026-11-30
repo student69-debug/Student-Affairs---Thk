@@ -259,11 +259,13 @@
     const n = daysAgo(a.last);
     return `${live}<span class="badge ${n === 0 ? 'b-success' : n < 7 ? 'b-info' : 'b-warning'}">${n === 0 ? 'วันนี้' : n === 1 ? 'เมื่อวาน' : n + ' วันก่อน'}</span><div class="muted small">${a.d7} วันใน 7 วัน · ${a.d30} วันใน 30 วัน</div>`;
   }
-  function usersTable(list, admin) {
+  function usersTable(list, admin, pick) {
     if (!list.length) return empty('ไม่พบครูตามเงื่อนไข', 'search-x');
     const act = admin && Store.activity;
-    return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ชื่อ</th><th>บทบาท</th><th>สิทธิ์</th><th>ห้องที่ปรึกษา</th><th>แอปที่ใช้ได้</th>${act ? '<th>เข้าใช้งาน</th>' : ''}${admin ? '<th></th>' : ''}</tr></thead><tbody>
-        ${list.map((u) => `<tr><td><div class="who-row">${u.role !== 'pending' && u.role !== 'parent' ? UI.staffAvatar(u.id, u.name, 'sm') : ''}<div>${esc(u.name)} ${u.id === Store.user().id ? '<span class="badge b-navy">คุณ</span>' : ''}${u.createdAt && Date.now() - new Date(u.createdAt) < 7 * 864e5 ? ' <span class="badge b-success">ใหม่</span>' : ''}<div class="muted small">${esc(u.email || '')}${u.createdAt ? ' · สมัคร ' + fmtDate(u.createdAt, true) : ''}</div></div></div>
+    const me = Store.user().id;
+    const picks = pick ? list.filter((u) => u.id !== me) : [];
+    return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${pick ? `<th style="width:36px"><input type="checkbox" id="tf-all" aria-label="เลือกทั้งหมด ${picks.length} คนในรายการนี้" ${picks.length && picks.every((u) => pick.has(u.id)) ? 'checked' : ''}></th>` : ''}<th>ชื่อ</th><th>บทบาท</th><th>สิทธิ์</th><th>ห้องที่ปรึกษา</th><th>แอปที่ใช้ได้</th>${act ? '<th>เข้าใช้งาน</th>' : ''}${admin ? '<th></th>' : ''}</tr></thead><tbody>
+        ${list.map((u) => `<tr>${pick ? `<td>${u.id !== me ? `<input type="checkbox" class="tf-pick" data-id="${esc(u.id)}" aria-label="เลือก ${esc(u.name)}" ${pick.has(u.id) ? 'checked' : ''}>` : ''}</td>` : ''}<td><div class="who-row">${u.role !== 'pending' && u.role !== 'parent' ? UI.staffAvatar(u.id, u.name, 'sm') : ''}<div>${esc(u.name)} ${u.id === Store.user().id ? '<span class="badge b-navy">คุณ</span>' : ''}${u.createdAt && Date.now() - new Date(u.createdAt) < 7 * 864e5 ? ' <span class="badge b-success">ใหม่</span>' : ''}<div class="muted small">${esc(u.email || '')}${u.createdAt ? ' · สมัคร ' + fmtDate(u.createdAt, true) : ''}</div></div></div>
           ${admin && u.role === 'pending' ? requestCell(u) + (canApprove(u) ? `<div class="req-line"><button class="btn primary sm" data-action="user-approve" data-id="${u.id}">${icon('user-check', 'i16')}อนุมัติ</button> <span class="muted small">หรือเลือกบทบาทเองในช่องถัดไป</span></div>` : '') : ''}</td>
           <td>${admin && u.id !== Store.user().id ? `<select class="select" style="height:32px;width:auto" data-user-role="${u.id}" aria-label="บทบาทของ ${esc(u.name)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ROLES[u.role]}</td>
           <td class="muted small">${u.role === 'admin' ? 'ทะเบียนกลาง · ตั้งค่า · ทุกแอป · เนื้อหาลับ' : u.role === 'counselor' ? 'ทุกแอป · เนื้อหาลับของการให้คำปรึกษา' : u.role === 'teacher' ? 'ค้นหา ดู และบันทึกได้เฉพาะนักเรียนห้องที่ปรึกษา (และห้องที่สอน)' : u.role === 'grade_head' ? 'ค้นหา/บันทึกพฤติกรรมได้ทุกคน · รายละเอียดทุกห้องในระดับชั้นที่ดูแล (ไม่เห็นเนื้อหาลับ)' : u.role === 'inspector' ? 'ดู/บันทึกพฤติกรรมได้ทั้งโรงเรียน · รายละเอียดอื่นเฉพาะห้องที่ปรึกษา (ถ้ามี)' : 'ยังเข้าถึงข้อมูลไม่ได้'}</td>
@@ -276,6 +278,7 @@
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 
   // ทะเบียนครู: รายชื่อบุคลากร บทบาท ห้อง/ระดับชั้น แอป + ประวัติการเปลี่ยนแปลงของบัญชี
+  const picked = new Set(); // ticked accounts in ทะเบียนครู (bulk role / apps)
   function teachers(q) {
     if (!Store.isAdmin()) return { title: 'ทะเบียนครู', html: `<div class="card lock-box">${icon('lock', 'i28')}<h3>เฉพาะผู้ดูแลระบบ</h3><p class="muted" style="margin:0">ทะเบียนครูดูได้เฉพาะผู้ดูแลระบบ และหัวหน้า/รองหัวหน้าระดับ (เฉพาะระดับชั้นที่ดูแล)</p></div>` };
     const tab = q.tab === 'history' ? 'history' : 'list';
@@ -293,6 +296,7 @@
     const LEAD = ['grade_head', 'inspector', 'counselor', 'admin'];
     const GROUPS = { lead: ['หัวหน้าระดับ / สารวัตร / แนะแนว / ผู้ดูแล', (u) => LEAD.includes(u.role)], noroom: ['ครูที่ปรึกษาที่ยังไม่กำหนดห้อง', (u) => u.role === 'teacher' && !Store.roomsOf(u.id).length],
       online: ['ออนไลน์ตอนนี้', (u) => !!(Store.online && Store.online.has(u.id))],
+      other: ['บทบาทอื่น (ผู้บริหาร / จอทีวี)', (u) => ['executive', 'security'].includes(u.role)],
       idle7: ['ไม่ได้เข้าใช้ใน 7 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d7)], idle30: ['ไม่ได้เข้าใช้ใน 30 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d30)] };
     const inRole = (u, r) => !r || (GROUPS[r] ? GROUPS[r][1](u) : u.role === r);
     const nOf = (r) => staff.filter((u) => inRole(u, r)).length;
@@ -306,11 +310,20 @@
         ${Apps.stat('layers', GROUPS.lead[0], nOf('lead'), 'คน', '', '', href('lead'))}
         ${Apps.stat('user-x', GROUPS.idle7[0], nOf('idle7'), 'คน', 'red', 'นับวันที่เปิดใช้ระบบ เริ่มเก็บ 28 พ.ย. 2569', href('idle7'))}
       </div>
-      <div class="card" id="tf-list"><div class="toolbar" data-stat-sync>
+      <div class="card" id="tf-list">
+      <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ']]
+        .map(([k, l]) => `<button type="button" class="${(q.role || '') === k ? 'on' : ''}" data-rt="${k}">${l} <span class="muted small">${nOf(k)}</span></button>`).join('')}</div>
+      ${matched().length ? `<div class="notice" style="margin:12px 16px 0">${icon('user-check', 'i16')}<span>ครูรออนุมัติที่ชื่อตรงกับรายชื่อ ${matched().length} คน <button type="button" class="btn primary sm" data-action="users-approve-all" style="margin-left:8px">${icon('check-check', 'i16')}อนุมัติทีเดียวทั้งหมด</button></span></div>` : ''}
+      <div class="toolbar" data-stat-sync>
         <input class="input grow" id="tf-q" placeholder="ค้นหาชื่อ / อีเมล" value="${esc(q.q || '')}">
         <select class="select" id="tf-role" aria-label="บทบาท"><option value="">ทุกบทบาท</option>${roleOpts.map(([k, l]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${count(k)})</option>`).join('')}
           <optgroup label="กลุ่ม">${Object.entries(GROUPS).map(([k, [l]]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${nOf(k)})</option>`).join('')}</optgroup></select>
-      </div><div id="tf-out"></div>
+      </div>
+      <div class="bulk-bar" id="tf-bulk" hidden><b id="tf-n"></b>
+        <button type="button" class="btn secondary sm" data-action="users-bulk-role">${icon('user-cog', 'i16')}เปลี่ยนบทบาท</button>
+        <button type="button" class="btn secondary sm" data-action="users-bulk-apps">${icon('layout-grid', 'i16')}แอปที่ใช้ได้ / หน้าที่</button>
+        <button type="button" class="btn ghost sm" id="tf-clear">ล้างที่เลือก</button></div>
+      <div id="tf-out"></div>
       <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">${icon('user-plus', 'i16')} เพิ่มครู: ให้ครูกด "สมัครใช้งาน" ที่หน้าเข้าสู่ระบบ แล้วเลือกบทบาทให้ในตารางนี้ · ทุกการเปลี่ยนแปลงถูกบันทึกในแท็บประวัติ</div></div>`,
       after: () => {
         const $ = (id) => document.getElementById(id);
@@ -318,10 +331,21 @@
           const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value;
           Apps.markStats(href(r));
           const list = staff.filter((u) => inRole(u, r) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
-          $('tf-out').innerHTML = `<div class="card-body muted small" style="padding:10px 20px;border-bottom:1px solid var(--ink-200)">${list.length} คน</div>` + usersTable(list, true);
+          $('tf-out').innerHTML = `<div class="card-body muted small" style="padding:10px 20px;border-bottom:1px solid var(--ink-200)">${list.length} คน · ติ๊กหน้าชื่อเพื่อแก้หลายคนพร้อมกัน</div>` + usersTable(list, true, picked);
+          document.querySelectorAll('#tf-tabs [data-rt]').forEach((b) => b.classList.toggle('on', b.dataset.rt === r));
+          bar();
           UI.refreshIcons();
         };
+        const bar = () => { $('tf-bulk').hidden = !picked.size; $('tf-n').textContent = `เลือก ${picked.size} คน`; };
         ['tf-q', 'tf-role'].forEach((id) => $(id).addEventListener('input', draw));
+        $('tf-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rt]'); if (!b) return; $('tf-role').value = b.dataset.rt; draw(); });
+        $('tf-out').addEventListener('change', (e) => {
+          const t = e.target;
+          if (t.id === 'tf-all') document.querySelectorAll('#tf-out .tf-pick').forEach((c) => { c.checked = t.checked; if (t.checked) picked.add(c.dataset.id); else picked.delete(c.dataset.id); });
+          else if (t.classList.contains('tf-pick')) { if (t.checked) picked.add(t.dataset.id); else picked.delete(t.dataset.id); }
+          bar();
+        });
+        $('tf-clear').addEventListener('click', () => { picked.clear(); draw(); });
         draw();
       } };
   }
@@ -1025,11 +1049,86 @@
     const name = pl.fixedName || u.request.name;
     // a matching name is not proof of identity (anyone can type it): the admin confirms the person
     UI.confirmDialog('อนุมัติ', `อนุมัติ <b>${esc(name)}</b> (<b>${esc(u.email || '')}</b>) เป็น <b>${esc(planText(pl))}</b> ?<br><br>${pl.fixedName ? `ชื่อที่กรอก <b>${esc(u.request.name)}</b> สะกดไม่ตรงกับรายชื่อ (ต่าง ${pl.diff} ตัวอักษร) ระบบจะแก้ชื่อในบัญชีให้ตรงกับรายชื่อ<br><br>` : ''}${schoolMail(u) ? '' : '<b style="color:var(--red-700)">ไม่ใช่อีเมลโรงเรียน</b> · '}ชื่อที่ตรงกันไม่ใช่หลักฐานยืนยันตัว กรุณายืนยันกับครูเจ้าของชื่อก่อนว่าเป็นผู้สมัครเอง`, 'อนุมัติ', async () => {
-      await Store.update('users', u.id, { role: pl.role, ...(pl.fixedName && { name }) });
-      if (pl.rooms.length) await Store.setRooms(u.id, pl.rooms);
-      if (pl.grades.length) await Store.setGrades(u.id, pl.grades);
+      await applyPlan(u, pl);
       UI.toast('อนุมัติแล้ว · ' + name); App.render();
     });
+  }
+  async function applyPlan(u, pl) {
+    await Store.update('users', u.id, { role: pl.role, ...(pl.fixedName && { name: pl.fixedName }) });
+    if (pl.rooms.length) await Store.setRooms(u.id, pl.rooms);
+    if (pl.grades.length) await Store.setGrades(u.id, pl.grades);
+  }
+  // pending accounts whose name matched the school's lists
+  const matched = () => D().users.filter((u) => u.role === 'pending' && canApprove(u));
+  // user, 30 Nov 2026: "ถ้าครูมาสมัครทั้งหมด จะยุ่ง" — approve every matched sign-up in one go, after a look at the list
+  function approveAllDialog() {
+    const l = matched();
+    if (!l.length) { UI.toast('ไม่มีครูรออนุมัติที่ชื่อตรงกับรายชื่อ'); return; }
+    UI.dialog({ title: `อนุมัติทีเดียว ${l.length} คน`, size: 'lg', submitLabel: 'อนุมัติที่ติ๊กไว้',
+      body: `<div class="notice warn">${icon('info', 'i16')}<span>ชื่อที่ตรงกันไม่ใช่หลักฐานยืนยันตัว · คนที่สะกดไม่ตรงหรือไม่ใช้อีเมลโรงเรียนไม่ได้ติ๊กไว้ให้ ตรวจแล้วติ๊กเองได้</span></div>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th style="width:36px"></th><th>ชื่อ / อีเมล</th><th>จะได้รับ</th></tr></thead><tbody>${l.map((u) => {
+          const pl = planFor(u), sure = !pl.fixedName && schoolMail(u);
+          return `<tr><td><input type="checkbox" name="ok_${esc(u.id)}" ${sure ? 'checked' : ''} aria-label="อนุมัติ ${esc(u.request.name)}"></td>
+            <td><b>${esc(pl.fixedName || u.request.name)}</b><div class="muted small">${esc(u.email || '')}</div>${pl.fixedName ? `<span class="badge b-warning">กรอกว่า ${esc(u.request.name)} (ต่าง ${pl.diff} ตัวอักษร)</span>` : ''}${schoolMail(u) ? '' : ' <span class="badge b-danger">ไม่ใช่อีเมลโรงเรียน</span>'}</td>
+            <td>${esc(planText(pl))}</td></tr>`; }).join('')}</tbody></table></div>`,
+      onSubmit: async (v) => {
+        const go = l.filter((u) => v['ok_' + u.id]);
+        if (!go.length) { UI.toast('ยังไม่ได้ติ๊กใคร'); return false; }
+        let n = 0;
+        for (const u of go) { try { await applyPlan(u, planFor(u)); n++; } catch (e) { UI.toast(`อนุมัติ ${u.request.name} ไม่สำเร็จ: ${e.message}`, 'error'); } }
+        UI.toast(`อนุมัติแล้ว ${n} คน`); App.render();
+      } });
+  }
+  const pickedUsers = () => D().users.filter((u) => picked.has(u.id) && u.id !== Store.user().id);
+  function bulkRoleDialog() {
+    const l = pickedUsers();
+    if (!l.length) return;
+    UI.dialog({ title: `เปลี่ยนบทบาท ${l.length} คน`, size: 'sm', submitLabel: 'เปลี่ยนบทบาท',
+      body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
+        <div class="field"><label>บทบาทใหม่</label><select class="select" name="role" required>${Object.entries(ROLES).filter(([k]) => k !== 'parent' && k !== 'pending').map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></div>
+        <div class="help">ครูที่ปรึกษา / หัวหน้าระดับที่ยังไม่มีห้อง / ระดับชั้น ระบบจับคู่จากรายชื่อให้อัตโนมัติ · ทุกการเปลี่ยนบันทึกในแท็บประวัติ</div>`,
+      onSubmit: async (v) => {
+        let n = 0;
+        for (const u of l) {
+          try {
+            if (u.role !== v.role) { await Store.update('users', u.id, { role: v.role }); u.role = v.role; }
+            if ((v.role === 'teacher' && !Store.roomsOf(u.id).length) || (v.role === 'grade_head' && !Store.gradesOf(u.id).length)) await autoRooms(u.id);
+            n++;
+          } catch (e) { UI.toast(`${u.name}: ${e.message}`, 'error'); }
+        }
+        picked.clear(); UI.toast(`เปลี่ยนบทบาทแล้ว ${n} คน`); App.render();
+      } });
+  }
+  // v: app_<id> / nurse_staff / counsel_staff / cctv_staff = '' (keep) | 'on' | 'off'; admins keep every app; teacher-only duties skip other roles
+  function mergeApps(u, v) {
+    const a = { ...(u.apps || {}) };
+    if (u.role !== 'admin') Apps.all.forEach((x) => { if (v['app_' + x.id] === 'on') delete a[x.id]; if (v['app_' + x.id] === 'off') a[x.id] = false; });
+    ['nurse_staff', 'counsel_staff', 'cctv_staff'].forEach((k) => {
+      if (!v[k] || (k !== 'cctv_staff' && u.role !== 'teacher')) return;
+      if (v[k] === 'on') a[k] = true; else { delete a[k]; if (k === 'counsel_staff') delete a.counsel_grades; }
+    });
+    return a;
+  }
+  // each app / duty: leave as is, turn on, turn off — for every ticked account at once
+  function bulkAppsDialog() {
+    const l = pickedUsers();
+    if (!l.length) return;
+    const opt = (name) => `<select class="select" name="${name}" style="height:32px;width:auto"><option value="">ไม่เปลี่ยน</option><option value="on">เปิด</option><option value="off">ปิด</option></select>`;
+    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูให้คำปรึกษา (ทุกระดับชั้น)', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท']];
+    UI.dialog({ title: `แอปที่ใช้ได้ ${l.length} คน`, size: 'sm', submitLabel: 'บันทึก',
+      body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
+        <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div></div>${opt('app_' + a.id)}</div>`).join('')}
+        ${DUTY.map(([k, t, s2]) => `<div class="list-row"><span class="app-ic">${icon('badge-check')}</span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div>${opt(k)}</div>`).join('')}</div>
+        <div class="help">ผู้ดูแลระบบใช้ได้ทุกแอปเสมอ (ไม่เปลี่ยน) · ทุกการเปลี่ยนบันทึกในแท็บประวัติ</div>`,
+      onSubmit: async (v) => {
+        let n = 0;
+        for (const u of l) {
+          const a = mergeApps(u, v);
+          if (JSON.stringify(a) === JSON.stringify(u.apps || {})) continue;
+          try { await Store.update('users', u.id, { apps: a }); n++; } catch (e) { UI.toast(`${u.name}: ${e.message}`, 'error'); }
+        }
+        picked.clear(); UI.toast(`บันทึกแล้ว ${n} คน`); App.render();
+      } });
   }
 
   // auto-assign rooms (homeroom teachers) and grades (grade heads) from the school's lists
@@ -1208,5 +1307,5 @@
     });
   }
 
-  window.Pages = { home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();
