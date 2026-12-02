@@ -770,6 +770,32 @@ const tests = {
     assert.ok(calls.some((c) => c.table === 'drug_cases'), 'an app switched on later loads when opened');
     Store.drop('nurseHealth', 'x'); Store.merge('gradeStaff', []);
   },
+  'app bundle: sign-in asks the database once for every app list, maps the rows, and falls back one by one for lists it did not return': async () => {
+    fresh();
+    const settings = { id: 1, year: 2569, term: 2, apps: {}, terms: {} };
+    answer = (c) => {
+      if (op(c, 'single')) return { data: settings, error: null };
+      if (c.table.startsWith('rpc:app_bundle')) return { data: { records: [{ id: 'r1', student_id: '30001', points: -5, at: '2026-12-01T03:00:00Z' }], incidentPeople: [{ incident_id: 'i1', student_id: '30001', involvement: 'x' }], nurseFollow: [{ id: 'n1', student_id: '30001', follow_at: '2026-12-03', follow_for: 'f', follow_status: 'scheduled' }] }, error: null };
+      return { data: [], error: null, count: 0 };
+    };
+    Store.purgePhotos = async () => {};
+    Store.profile = { id: 'u', role: 'teacher', name: 'x', apps: {} };
+    await Store.load();
+    const bundle = calls.filter((c) => c.table.startsWith('rpc:app_bundle'));
+    assert.equal(bundle.length, 1, 'one bundle call');
+    const asked = JSON.parse(bundle[0].table.slice('rpc:app_bundle:'.length)).p_kinds;
+    assert.ok(asked.includes('records') && asked.includes('leave') && !asked.includes('cases'), 'cases are counsellors / admins only');
+    assert.ok(!asked.includes('students') && !asked.includes('nurseNow'), 'students and lazy lists are not in it');
+    assert.equal(Store.data.behavior.records[0].studentId, '30001', 'table rows mapped like a direct select');
+    assert.equal(Store.data.behavior.people[0].incidentId, 'i1');
+    assert.equal(Store.data.nurseFollow[0].what, 'f');
+    assert.ok(!calls.some((c) => c.table === 'behavior_records'), 'no second request for a list the bundle returned');
+    assert.ok(calls.some((c) => c.table === 'leave_requests'), 'a list the bundle left out is fetched on its own');
+    assert.equal((Store.data.cases || []).length, 0, 'not a counsellor: no cases');
+    calls = [];
+    await Store.refresh('leave');
+    assert.deepEqual(calls.map((c) => c.table), ['leave_requests'], 'a single list keeps its own request');
+  },
   'discipline edit: fetches only the check and the records it touched, drops removed deductions': async () => {
     fresh();
     Store.data.behavior.records = [{ id: 'r1', points: -5 }, { id: 'r2', points: -5 }, { id: 'r9', points: 3 }];

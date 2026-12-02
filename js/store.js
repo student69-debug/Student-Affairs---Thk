@@ -84,6 +84,13 @@
     caseId: r.case_id, studentId: r.student_id, openDate: r.open_date, plan: r.plan, nextAppt: r.next_appt || '', nextTime: (r.next_appt_time || '').slice(0, 5), owner: r.owner_email || '',
     ownerName: r.owner_name || '', sessions: r.sessions, lastSession: r.last_session || '', sessionDates: r.session_dates || [], closed: r.closed,
   });
+  // row → app object of the kinds that are not plain MAPS tables (used by CUSTOM and by app_bundle)
+  const FROM = {
+    cases: caseFrom, progress: progressFrom, counsellors: (r) => r,
+    apptLog: (r) => ({ id: r.id, caseId: r.case_id, at: r.at, action: r.action, from: r.appt_from || '', timeFrom: (r.time_from || '').slice(0, 5), to: r.appt_to || '', timeTo: (r.time_to || '').slice(0, 5), note: r.note || '', by: r.by_name || '' }),
+    nurseFollow: (r) => ({ id: r.id, studentId: r.student_id, at: r.follow_at, what: r.follow_for || '', status: r.follow_status, by: r.follow_by || '', missed: r.missed, moved: r.moved }),
+    incidentPeople: (r) => ({ incidentId: r.incident_id, studentId: r.student_id, involvement: r.involvement }),
+  };
   const CUSTOM = {
     async cases() {
       if (!Store.readsAll()) return [];
@@ -94,16 +101,27 @@
     // moved / missed appointments of counselling cases (counsellors and admins)
     async apptLog() {
       if (!Store.readsAll()) return [];
-      return (await paged((a, b) => sb.from('counsel_appt_log').select('id,case_id,at,action,appt_from,time_from,appt_to,time_to,note,by_name').order('at', { ascending: false }).range(a, b)))
-        .map((r) => ({ id: r.id, caseId: r.case_id, at: r.at, action: r.action, from: r.appt_from || '', timeFrom: (r.time_from || '').slice(0, 5), to: r.appt_to || '', timeTo: (r.time_to || '').slice(0, 5), note: r.note || '', by: r.by_name || '' }));
+      return (await paged((a, b) => sb.from('counsel_appt_log').select('id,case_id,at,action,appt_from,time_from,appt_to,time_to,note,by_name').order('at', { ascending: false }).range(a, b))).map(FROM.apptLog);
     },
     // students resting in the nurse room right now (every staff member; no symptoms)
     async nurseNow() { return (check(await sb.rpc('nurse_now')) || []).map((r) => ({ id: r.id, studentId: r.student_id, at: r.at, period: r.period || '', by: r.by_name || '' })); },
     // open follow-up appointments of the nurse room (purpose only, no symptoms)
-    async nurseFollow() { return (await paged((a, b) => sb.rpc('nurse_follow_list').range(a, b))).map((r) => ({ id: r.id, studentId: r.student_id, at: r.follow_at, what: r.follow_for || '', status: r.follow_status, by: r.follow_by || '', missed: r.missed, moved: r.moved })); },
+    async nurseFollow() { return (await paged((a, b) => sb.rpc('nurse_follow_list').range(a, b))).map(FROM.nurseFollow); },
     // everyone involved in each incident (directory info only, so it works across rooms)
-    async incidentPeople() { return (await paged((a, b) => sb.rpc('incident_people').range(a, b))).map((r) => ({ incidentId: r.incident_id, studentId: r.student_id, involvement: r.involvement })); },
+    async incidentPeople() { return (await paged((a, b) => sb.rpc('incident_people').range(a, b))).map(FROM.incidentPeople); },
   };
+  // app_bundle (2 Dec 2026, perf): many lists in ONE database call (security invoker = the same RLS as one request per list).
+  // Kinds it does not return (function missing, error) are fetched one by one as before.
+  const BUNDLE = new Set(['users', 'teacherRooms', 'teacherGrades', 'rules', 'records', 'incidents', 'screenings', 'visits', 'needs', 'referrals', 'health', 'drugs', 'discipline', 'leave', 'nurse', 'cases', 'apptLog', 'progress', 'counsellors', 'incidentPeople', 'nurseFollow']);
+  async function fetchBundle(kinds) {
+    const out = {}, want = [];
+    kinds.forEach((k) => ((k === 'cases' || k === 'apptLog') && !Store.readsAll() ? (out[k] = []) : want.push(k))); // like CUSTOM: counsellors / admins only
+    if (!want.length) return out;
+    const { data, error } = await sb.rpc('app_bundle', { p_kinds: want });
+    if (error || !data) return out;
+    want.forEach((k) => { if (Array.isArray(data[k])) out[k] = data[k].map(FROM[k] || ((r) => fromRow(k, r))); });
+    return out;
+  }
 
   // students_list_compact (2 Dec 2026): rows as value lists (≈half the bytes); back to the named-field rows students_list gives.
   // a: room → advisor (a row's number 0 = the room's advisor), photo 1 = '<id>.jpg', status null = studying, 0/1 = false/true
@@ -176,7 +194,11 @@
   const gen = {};
   async function fetchFresh(kinds) {
     const mine = kinds.map((k) => (gen[k] = (gen[k] || 0) + 1));
-    const lists = await Promise.all(kinds.map(fetchAll));
+    // two or more bundle kinds → one app_bundle call (in parallel with the rest, e.g. the student list); a single kind → its own request
+    const viaB = kinds.filter((k) => BUNDLE.has(k));
+    const useB = viaB.length > 1;
+    const [b, rest] = await Promise.all([useB ? fetchBundle(viaB) : {}, Promise.all(kinds.map((k) => (useB && BUNDLE.has(k) ? null : fetchAll(k))))]);
+    const lists = await Promise.all(kinds.map((k, i) => (rest[i] || (k in b ? b[k] : fetchAll(k)))));
     kinds.forEach((k, i) => { if (gen[k] === mine[i]) { setSlot(k, lists[i]); Store.loaded.add(k); } });
   }
   // which data each app reads (2 Dec 2026, lazy app data). Kinds an app needs only on its own pages are LAZY: they load when
@@ -425,11 +447,7 @@
       const kinds = [...new Set(CORE.concat(Object.keys(APP_KINDS).filter(appOn).flatMap((id) => APP_KINDS[id].filter((k) => !LAZY.has(k)))))];
       // history (registry / staff changes) is NOT loaded here: ensureHistory() when a history tab opens (main.js render)
       this.histLoaded = false;
-      if (this.isAdmin()) {
-        const { count } = await sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'parent');
-        this.data.parentCount = count || 0;
-      }
-      await fetchFresh(kinds);
+      await Promise.all([fetchFresh(kinds), this.isAdmin() && sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'parent').then(({ count }) => { this.data.parentCount = count || 0; })]);
       // 30-day bins are NOT loaded here: ensureBin() fetches one when its tab opens (main.js render)
       this.data.trash = [];
       this.data.appTrash = {};
