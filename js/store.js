@@ -57,8 +57,12 @@
   // fetch every page of a query, a few pages at a time in parallel; stop at the first short page
   const PAGE = 1000, PARALLEL = 4;
   async function paged(makeQuery) {
-    const out = [];
-    for (let start = 0; ; start += PAGE * PARALLEL) {
+    // perf (2 Dec 2026): most tables are far below 1000 rows, so ask for the first page alone;
+    // before, every table sent 4 page requests at once (≈100 requests at sign-in instead of ≈30)
+    const first = check(await makeQuery(0, PAGE - 1));
+    if (first.length < PAGE) return first;
+    const out = [...first];
+    for (let start = PAGE; ; start += PAGE * PARALLEL) {
       const pages = await Promise.all(Array.from({ length: PARALLEL }, (_, i) => makeQuery(start + i * PAGE, start + i * PAGE + PAGE - 1).then(check)));
       for (const rows of pages) {
         out.push(...rows);
@@ -126,6 +130,13 @@
     teacherRooms: ['teacherRooms'], teacherGrades: ['teacherGrades'], gradeStaff: ['gradeStaff'], rules: ['behavior', 'rules'], records: ['behavior', 'records'],
     screenings: ['care', 'screenings'], visits: ['care', 'visits'], visitRooms: ['care', 'visitRooms'], needs: ['care', 'needs'], referrals: ['care', 'referrals'], drugs: ['drugs'], discipline: ['discipline'], leave: ['leave'], surveyRounds: ['surveyRounds'], surveyResponses: ['surveyResponses'], nurse: ['nurse'], nurseNow: ['nurseNow'], nurseFollow: ['nurseFollow'], nurseHealth: ['nurseHealth'],
   };
+  // perf / race guard (2 Dec 2026): every fetch of a kind gets a number; only the newest one may write the slot
+  const gen = {};
+  async function fetchFresh(kinds) {
+    const mine = kinds.map((k) => (gen[k] = (gen[k] || 0) + 1));
+    const lists = await Promise.all(kinds.map(fetchAll));
+    kinds.forEach((k, i) => { if (gen[k] === mine[i]) setSlot(k, lists[i]); });
+  }
   function setSlot(kind, list) {
     const p = SLOT[kind];
     if (p.length === 1) Store.data[p[0]] = list; else Store.data[p[0]][p[1]] = list;
@@ -341,14 +352,14 @@
       this.data.gradeStaff = [];
       this.data.subjects = [];
       const kinds = ['students', 'users', 'teacherRooms', 'teacherGrades', 'rules', 'records', 'incidents', 'incidentPeople', 'cases', 'apptLog', 'progress', 'counsellors', 'screenings', 'visits', 'visitRooms', 'needs', 'referrals', 'health', 'drugs', 'discipline', 'leave', 'surveyRounds', 'surveyResponses', 'nurse', 'nurseNow', 'nurseHealth', 'nurseFollow'];
-      if (!this.isAdmin() && ['grade_head', 'executive'].includes(this.profile.role)) kinds.push('history'); // own grades only (row level security)
+      // history (registry / staff changes) is NOT loaded here: ensureHistory() when a history tab opens (main.js render)
+      this.histLoaded = false;
       if (this.isAdmin()) {
-        kinds.push('history', 'gradeStaff', 'subjects');
+        kinds.push('gradeStaff', 'subjects');
         const { count } = await sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'parent');
         this.data.parentCount = count || 0;
       }
-      const lists = await Promise.all(kinds.map(fetchAll));
-      kinds.forEach((k, i) => setSlot(k, lists[i]));
+      await fetchFresh(kinds);
       // 30-day bins are NOT loaded here: ensureBin() fetches one when its tab opens (main.js render)
       this.data.trash = [];
       this.data.appTrash = {};
@@ -366,7 +377,14 @@
     },
     async pull(kind, id) { const m = MAPS[kind]; this.merge(kind, check(await sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')).eq('id', id))); },
     drop(kind, id) { const p = SLOT[kind], old = p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]]; setSlot(kind, old.filter((o) => o.id !== id)); },
-    async refresh(...kinds) { const lists = await Promise.all(kinds.map(fetchAll)); kinds.forEach((k, i) => setSlot(k, lists[i])); },
+    // history is loaded only when a history tab is opened (ensureHistory); until then refreshing it is skipped
+    async refresh(...kinds) { await fetchFresh([...new Set(kinds)].filter((k) => k !== 'history' || this.histLoaded)); },
+    // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
+    ensureHistory(fresh) {
+      if (this.histLoaded && !fresh) return null;
+      return fetchFresh(['history']).then(() => { this.histLoaded = true; })
+        .catch((e) => { if (window.UI) UI.toast('โหลดประวัติไม่สำเร็จ: ' + e.message); });
+    },
 
     /* ---- writes ---- */
     async add(kind, obj) {

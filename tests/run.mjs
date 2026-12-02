@@ -372,6 +372,38 @@ const tests = {
     assert.equal(t.repeats(given, ['ยาแก้แพ้'], 'b').length, 0);
     assert.deepEqual(Array.from(t.newDrugs(['พาราเซตามอล', 'ยาแก้แพ้', 'ทำแผล'], ['พาราเซตามอล'])), ['ยาแก้แพ้']);
   },
+  'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
+    fresh();
+    await Store.refresh('rules');
+    assert.equal(calls.length, 1, 'small table = 1 request');
+    calls = [];
+    answer = (c) => { const r = op(c, 'range'); return { data: r && r[1] === 0 ? Array.from({ length: 1000 }, (_, i) => ({ id: 'r' + i })) : r && r[1] === 1000 ? [{ id: 'last' }] : [], error: null }; };
+    await Store.refresh('rules');
+    assert.equal(Store.data.behavior.rules.length, 1001);
+    calls = [];
+    // two refreshes of the same list: the first answers late with old rows, the second answers at once
+    let n = 0;
+    answer = () => { const mine = ++n; const data = [{ id: mine === 1 ? 'old' : 'new' }]; return mine === 1 ? new Promise((r) => setTimeout(() => r({ data, error: null }), 20)) : { data, error: null }; };
+    await Promise.all([Store.refresh('rules'), Store.refresh('rules')]);
+    assert.equal(Store.data.behavior.rules[0].id, 'new');
+  },
+  'perf: sign-in loads no change history; it comes when a history tab asks, and refresh skips it until then': async () => {
+    fresh();
+    answer = (c) => ({ data: op(c, 'single') ? { id: 1, year: 2569, term: 2, apps: {}, terms: {} } : [], error: null, count: 0 });
+    Store.purgePhotos = async () => {};
+    await Store.load();
+    assert.ok(!calls.some((c) => c.table === 'registry_history'), 'no history at sign-in');
+    assert.ok(calls.length <= 35, 'start-up requests: ' + calls.length);
+    calls = [];
+    await Store.refresh('users', 'history');
+    assert.ok(!calls.some((c) => c.table === 'registry_history'), 'refresh skips history until loaded');
+    await Store.ensureHistory(true);
+    assert.ok(calls.some((c) => c.table === 'registry_history'));
+    assert.equal(Store.ensureHistory(false), null, 'loaded once: no second fetch on redraw');
+    calls = [];
+    await Store.refresh('history');
+    assert.equal(calls.filter((c) => c.table === 'registry_history').length, 1);
+  },
   'ทะเบียนครู room cover: a room counts only with an approved homeroom account, studying students only': () => {
     const d = Store.data, keep = [d.users, d.teacherRooms, d.students];
     d.students = [{ id: '1', grade: 1, room: 1, status: 'studying', advisor: 'ก' }, { id: '2', grade: 1, room: 2, status: 'studying', advisor: 'ข' }, { id: '3', grade: 1, room: 3, status: 'moved' }, { id: '4', grade: 2, room: 1, status: 'studying' }];

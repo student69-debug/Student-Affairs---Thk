@@ -96,6 +96,7 @@
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
+    return fresh.length > 0;
   }
   const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชั่วโมงที่แล้ว' : UI.fmtDate(t); };
   const Bell = window.Bell = {
@@ -149,15 +150,20 @@
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (before !== now && onPage && !typing && !document.getElementById('dialog-root').innerHTML) render();
   }
-  async function checkReminders() {
+  let tick = 0;
+  async function checkReminders(force) {
+    if (document.hidden) return; // perf (2 Dec 2026): a hidden tab sends nothing; visibilitychange runs a check on return
     Store.activityPing(); // once a Bangkok day: a tab left open overnight counts the next day too
     Store.presencePing();
     checkOnline(false);
-    checkInquiries(false);
-    checkCctv(false);
-    checkNotices(false);
+    // perf (2 Dec 2026): the inbox is read every minute (1 request); the leave / ปค.03 / CCTV lists are re-read
+    // only when a new notification arrived, on their own page or home, or every 5 minutes (was 3 extra requests every minute)
+    const news = await checkNotices(false);
+    const h = curHash(), due = force === true || news || ++tick % 5 === 0;
+    if (due || /^#\/apps\/behavior/.test(h)) checkInquiries(false);
+    if (due || /^#\/apps\/cctv/.test(h)) checkCctv(false);
+    if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
-    if (document.hidden) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
     const ids = LeaveApp.forMe().map((x) => x.id + ':' + x.status);
     const fresh = remindSeen ? ids.filter((k) => !remindSeen.has(k)) : [];
@@ -182,7 +188,7 @@
     Store.activityPing();
     Store.presencePing();
     checkOnline(true);
-    if (!startReminders.on) { startReminders.on = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); }); }
+    if (!startReminders.on) { startReminders.on = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(true); }); /* back on the tab: everything once */ }
   }
 
   /* clean address bar (user, 29 Nov 2026: "ล็อกลิงก์ที่แสดงบนแท็บ ให้แสดงแค่ลิงก์หลัก"): links and code still navigate with #/…,
@@ -257,7 +263,7 @@
     }, true));
   }
 
-  let lastPath = null, lastBin = null, insIn = false, actIn = false;
+  let lastPath = null, lastBin = null, lastHist = null, insIn = false, actIn = false;
   function render() {
     if (!Store.data) return;
     const { path, q } = parse();
@@ -273,6 +279,12 @@
         return;
       }
     } else lastBin = null;
+    // change history: fetched when the history tab of ทะเบียนครู / ทะเบียนนักเรียน is entered (fresh each time it is entered)
+    if (q.tab === 'history' && (path === 'teachers' || path === 'registry')) {
+      const wait = Store.ensureHistory(lastHist !== path);
+      lastHist = path;
+      if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลดประวัติ…</div>`; UI.refreshIcons(); wait.then(render); return; }
+    } else lastHist = null;
     // accident insurance list: fetched when the nurse app is entered (fresh each time it is entered, not on redraws)
     if (path !== 'apps/nurse') insIn = false;
     else {
@@ -1141,6 +1153,8 @@
       hideSplash();
       if (window.Feedback) Feedback.mount();
       startReminders();
+      // signed out in another tab / session ended: drop everything held in memory at once (no stale data after a sign-out)
+      Store.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
       if (window.Push) Push.register();
     } catch (err) {
       gate(`<div class="card rule login">${BRAND}${icon('wifi-off', 'i28')}<h2>เชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted" style="margin:0">${esc(err.message)}</p><button class="btn primary" id="gate-reload">ลองอีกครั้ง</button></div>`);
