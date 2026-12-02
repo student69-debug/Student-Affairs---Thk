@@ -1141,7 +1141,8 @@
       }
       if (/^#\/?gate/.test(curHash()) && ['admin', 'inspector', 'executive'].includes(p.role)) return Gate.render((h) => gate(h, true), true);
       splashText('กำลังโหลดข้อมูลนักเรียน');
-      await Store.load();
+      const t0 = performance.now();
+      try { await Store.load(); } catch (e) { Store.perfReport(performance.now() - t0, false); throw e; }
       gateEl.hidden = true;
       gateEl.innerHTML = '';
       document.querySelector('.shell').hidden = false;
@@ -1150,6 +1151,7 @@
       document.body.classList.toggle('no-behave', !Store.canBehave());
       document.body.classList.toggle('no-nurse', !Store.canNurse());
       render();
+      Store.perfReport(performance.now() - t0, true); // usage report: data-loading time of this page load (counts only)
       hideSplash();
       if (window.Feedback) Feedback.mount();
       startReminders();

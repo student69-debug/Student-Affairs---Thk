@@ -282,6 +282,16 @@
     async pushSubscribe(endpoint, p256dh, auth, ua) { return check(await sb.rpc('push_subscribe', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_ua: ua })); },
     async pushUnsubscribe(endpoint) { return check(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
     async pushTest() { return check(await sb.rpc('push_test')); },
+    // usage report (2 Dec 2026): each staff page load reports how long the data took (counts only, no name); never blocks the page
+    perfReport(ms, ok) { if (this.profile && !['parent', 'pending', 'security', 'none'].includes(this.profile.role)) sb.rpc('perf_report', { p_ms: Math.round(ms), p_ok: ok }).then(() => {}, () => {}); },
+    async usageData(days = 30) {
+      const since = new Date(Date.now() - days * 864e5);
+      const hours = check(await sb.from('usage_hourly').select('*').gte('hour', since.toISOString()).order('hour'));
+      const act = await paged((a, b) => sb.from('staff_activity').select('day').gte('day', since.toISOString().slice(0, 10)).order('day').range(a, b));
+      const perDay = {};
+      act.forEach((r) => { perDay[r.day] = (perDay[r.day] || 0) + 1; });
+      return { hours, perDay };
+    },
     async notices() { return check(await sb.from('notices').select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(30)); },
     async noticesSeen() { return check(await sb.rpc('notices_seen')); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },

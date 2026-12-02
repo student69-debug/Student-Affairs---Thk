@@ -297,6 +297,56 @@
         <td>${x.missing.length ? `<details><summary class="small" style="cursor:pointer">${x.missing.length} ห้อง: ${x.missing.map((r) => 'ม.' + x.grade + '/' + r.room).join(', ')}</summary>
           <div class="small" style="margin-top:6px">${x.missing.map((r) => `<div>ม.${x.grade}/${r.room} · ${r.advisor ? esc(r.advisor) : '<span class="muted">ยังไม่มีชื่อครูที่ปรึกษาในทะเบียน</span>'}</div>`).join('')}</div></details>` : '<span class="badge b-success">ครบทุกห้อง</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
+  // usage report (user, 2 Dec 2026: "เก็บรายงานการใช้แต่ละวัน … ช่วงเวลาไหนพีค ทำให้เว็บช้า และหาวิธีแก้"): counts per hour only
+  const bkk = (iso) => new Date(new Date(iso).getTime() + 7 * 36e5); // read with getUTC* = Bangkok wall clock
+  const secs = (ms) => (ms / 1000).toFixed(1);
+  function usageReport(hours, perDay, now = new Date()) {
+    const days = {};
+    hours.forEach((h) => {
+      const t = bkk(h.hour), d = t.toISOString().slice(0, 10), hr = t.getUTCHours();
+      const x = days[d] || (days[d] = { peak: 0, peakHr: null, loads: 0, ms: 0, max: 0, slow: 0, failed: 0, db: 0, byHr: {} });
+      if (h.peak_online > x.peak) { x.peak = h.peak_online; x.peakHr = hr; }
+      x.loads += h.loads; x.ms += Number(h.load_ms_sum); x.max = Math.max(x.max, h.load_ms_max); x.slow += h.slow_loads; x.failed += h.failed_loads; x.db = Math.max(x.db, h.max_active_db);
+      x.byHr[hr] = h;
+    });
+    const today = bkk(now.toISOString()).toISOString().slice(0, 10), td = days[today] || { peak: 0, peakHr: null, loads: 0, ms: 0, slow: 0, failed: 0 };
+    // hour of day across the period: average of each day's peak online, average load time
+    const hod = Array.from({ length: 24 }, () => ({ peak: 0, n: 0, loads: 0, ms: 0, slow: 0, failed: 0, db: 0 }));
+    hours.forEach((h) => { const o = hod[bkk(h.hour).getUTCHours()]; if (h.samples) { o.peak += h.peak_online; o.n++; } o.loads += h.loads; o.ms += Number(h.load_ms_sum); o.slow += h.slow_loads; o.failed += h.failed_loads; o.db = Math.max(o.db, h.max_active_db); });
+    const span = [...Array(24).keys()].filter((i) => hod[i].n || hod[i].loads);
+    const from = span.length ? Math.min(...span) : 6, to = span.length ? Math.max(...span) : 20;
+    const hrs = [...Array(to - from + 1).keys()].map((i) => i + from);
+    const avgPeak = (i) => (hod[i].n ? Math.round(hod[i].peak / hod[i].n) : 0), avgLoad = (i) => (hod[i].loads ? hod[i].ms / hod[i].loads : 0);
+    // suggestions from the numbers (rules, not a diagnosis)
+    const tips = [];
+    const slowHrs = hrs.filter((i) => hod[i].loads >= 5 && avgLoad(i) > 3000).sort((a, b) => avgLoad(b) - avgLoad(a));
+    slowHrs.slice(0, 3).forEach((i) => tips.push(['warn', `ช่วง ${String(i).padStart(2, '0')}:00–${String(i).padStart(2, '0')}:59 เว็บโหลดเฉลี่ย ${secs(avgLoad(i))} วินาที (ออนไลน์พร้อมกันเฉลี่ยสูงสุด ${avgPeak(i)} คน, เปิดเว็บ ${hod[i].loads} ครั้ง)`,
+      'เลี่ยงงานหนักในช่วงนี้: นำเข้าไฟล์ Excel ทั้งโรงเรียน นำเข้ารูป ส่งออก / สำรองข้อมูล · แจ้งครูว่าเมื่อช้าให้รอ ไม่ต้องกดรีเฟรชซ้ำ (การรีเฟรชคือการโหลดใหม่ทั้งหมด)']));
+    const failed = Object.entries(days).filter(([, x]) => x.failed).map(([d, x]) => `${UI.fmtDate(d)} (${x.failed} ครั้ง)`);
+    if (failed.length) tips.push(['warn', `มีการเปิดเว็บที่โหลดไม่สำเร็จ: ${failed.slice(-5).join(', ')}`, 'มักเกิดจากฐานข้อมูลรับคำขอพร้อมกันไม่ทัน (connection pool เต็ม) ในช่วงที่มีคนเปิดเว็บพร้อมกันมาก · ถ้าเกิดบ่อยแจ้งผู้พัฒนาพร้อมวันเวลา']);
+    const dbMax = Math.max(0, ...hod.map((o) => o.db));
+    if (dbMax >= 15) tips.push(['warn', `ฐานข้อมูลมีงานค้างพร้อมกันสูงสุด ${dbMax} งาน`, 'ใกล้ขีดจำกัดของแพ็กเกจฟรี ถ้าช้าซ้ำในช่วงเดิมหลายวัน ทางเลือกคือเพิ่มขนาดเครื่อง Supabase (Compute add-on มีค่าใช้จ่าย) — ตัดสินใจจากตัวเลขหลายสัปดาห์ ไม่ใช่วันเดียว']);
+    if (!tips.length) tips.push(['success', hours.length ? 'ยังไม่พบช่วงที่เว็บช้าผิดปกติ' : 'ยังไม่มีข้อมูล ระบบเริ่มเก็บทุก 5 นาที', 'ตัวเลขชัดขึ้นเมื่อเก็บครบหลายวัน (โดยเฉพาะวันเปิดเรียนช่วงเช้าและบ่าย)']);
+    const rows = Object.keys(days).sort().reverse().map((d) => { const x = days[d]; return `<tr><td>${UI.fmtDate(d)}</td><td class="num">${perDay[d] || 0}</td>
+      <td class="num">${x.peak}${x.peakHr !== null ? ` <span class="muted small">(${String(x.peakHr).padStart(2, '0')}:00)</span>` : ''}</td><td class="num">${x.loads}</td>
+      <td class="num">${x.loads ? secs(x.ms / x.loads) + ' วิ' : '—'}</td><td class="num">${x.loads ? secs(x.max) + ' วิ' : '—'}</td>
+      <td class="num">${x.slow ? `<span class="badge b-warning">${x.slow}</span>` : 0}</td><td class="num">${x.failed ? `<span class="badge b-danger">${x.failed}</span>` : 0}</td></tr>`; }).join('');
+    const hrLbl = (i) => String(i).padStart(2, '0');
+    return `<div class="grid g4">
+        ${Apps.stat('users', 'ครูเข้าใช้วันนี้', perDay[today] || 0, 'คน', 'green', 'นับคนละ 1 ครั้งต่อวัน')}
+        ${Apps.stat('activity', 'ออนไลน์พร้อมกันสูงสุดวันนี้', td.peak, 'คน', '', td.peakHr !== null ? `ช่วง ${hrLbl(td.peakHr)}:00` : 'สุ่มนับทุก 5 นาที')}
+        ${Apps.stat('timer', 'เวลาโหลดเฉลี่ยวันนี้', td.loads ? secs(td.ms / td.loads) : '—', 'วินาที', td.loads && td.ms / td.loads > 3000 ? 'amber' : '', `เปิดเว็บ ${td.loads} ครั้ง`)}
+        ${Apps.stat('alert-triangle', 'ช้าเกิน 5 วิ / ไม่สำเร็จ วันนี้', (td.slow || 0) + ' / ' + (td.failed || 0), 'ครั้ง', td.slow || td.failed ? 'red' : '', '')}
+      </div>
+      <div class="card"><div class="card-head"><h3>ข้อสังเกตและวิธีแก้</h3><span class="muted small">คำนวณจากตัวเลข 30 วันล่าสุด</span></div><div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+        ${tips.map(([tone, t, a]) => `<div class="notice ${tone}">${icon(tone === 'success' ? 'check-circle' : 'lightbulb', 'i16')}<span><b>${esc(t)}</b><br>${esc(a)}</span></div>`).join('')}</div></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><h3>ออนไลน์พร้อมกัน ตามช่วงเวลา</h3><span class="muted small">ค่าเฉลี่ยของยอดสูงสุดแต่ละวัน (คน)</span></div><div class="card-body">${Charts.vbars(hrs.map((i) => ({ k: hrLbl(i), v: avgPeak(i) })), { unit: 'คน' })}</div></div>
+        <div class="card"><div class="card-head"><h3>เวลาโหลดเฉลี่ย ตามช่วงเวลา</h3><span class="muted small">วินาที × 10 (เช่น 25 = 2.5 วินาที)</span></div><div class="card-body">${Charts.vbars(hrs.map((i) => ({ k: hrLbl(i), v: Math.round(avgLoad(i) / 100) })), { unit: '×0.1 วินาที', color: 'var(--red-700, #C70E14)' })}</div></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>รายวัน (30 วันล่าสุด)</h3><span class="muted small">เก็บตั้งแต่ 2 ธ.ค. 2569 · นับเฉพาะบุคลากร (ไม่รวมนักเรียน / ผู้ปกครอง) · เก็บเป็นตัวเลขรวม ไม่มีชื่อ</span></div>
+        ${rows ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th class="num">ครูเข้าใช้</th><th class="num">ออนไลน์สูงสุด</th><th class="num">เปิดเว็บ</th><th class="num">โหลดเฉลี่ย</th><th class="num">โหลดนานสุด</th><th class="num">ช้า &gt; 5 วิ</th><th class="num">ไม่สำเร็จ</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('ยังไม่มีข้อมูล', 'bar-chart-3')}</div>`;
+  }
   const picked = new Set(); // ticked accounts in ทะเบียนครู (bulk role / apps)
   function teachers(q) {
     if (!Store.isAdmin()) return { title: 'ทะเบียนครู', html: `<div class="card lock-box">${icon('lock', 'i28')}<h3>เฉพาะผู้ดูแลระบบ</h3><p class="muted" style="margin:0">ทะเบียนครูดูได้เฉพาะผู้ดูแลระบบ และหัวหน้า/รองหัวหน้าระดับ (เฉพาะระดับชั้นที่ดูแล)</p></div>` };
@@ -1257,7 +1307,7 @@
   }
   function settings(q) {
     const tab = q.tab || 'users';
-    const tabs = `<div class="tabs">${[['users', 'ผู้ใช้และสิทธิ์']].concat(Store.isAdmin() ? [['feedback', 'ข้อเสนอแนะ'], ['help', 'ถาม-ตอบ / LINE'], ['tv', 'จอทีวีป้อมยาม']] : [], [['term', 'ปีการศึกษา / ภาคเรียน'], ['apps', 'จัดการแอป'], ['parents', 'ผู้ปกครอง']]).concat(Store.isAdmin() ? [['subjects', 'ครูประจำวิชา'], ['api', 'การเชื่อมต่อ API']] : [], [['data', 'ข้อมูลระบบ']]).map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="go" data-href="#/settings?tab=${k}">${l}</button>`).join('')}</div>`;
+    const tabs = `<div class="tabs">${[['users', 'ผู้ใช้และสิทธิ์']].concat(Store.isAdmin() ? [['feedback', 'ข้อเสนอแนะ'], ['help', 'ถาม-ตอบ / LINE'], ['tv', 'จอทีวีป้อมยาม'], ['usage', 'การใช้งานระบบ']] : [], [['term', 'ปีการศึกษา / ภาคเรียน'], ['apps', 'จัดการแอป'], ['parents', 'ผู้ปกครอง']]).concat(Store.isAdmin() ? [['subjects', 'ครูประจำวิชา'], ['api', 'การเชื่อมต่อ API']] : [], [['data', 'ข้อมูลระบบ']]).map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="go" data-href="#/settings?tab=${k}">${l}</button>`).join('')}</div>`;
     const admin = Store.isAdmin();
     const lock = admin ? '' : `<div class="notice warn">${icon('lock', 'i16')}<span>เฉพาะผู้ดูแลระบบที่แก้ไขการตั้งค่าได้ </span></div>`;
     let body = '';
@@ -1275,6 +1325,11 @@
       return { title: 'ตั้งค่า', html: tabs + subjectsHtml(), after: bindSubjects };
     } else if (tab === 'help' && admin && window.Help) {
       return { title: 'ตั้งค่า', html: tabs + Help.html(), after: Help.after };
+    } else if (tab === 'usage' && admin) {
+      return { title: 'ตั้งค่า', html: tabs + '<div id="usage-out"><div class="card card-body muted">กำลังโหลดสถิติการใช้งาน…</div></div>', after: () => {
+        Store.usageData(30).then((d) => { const el = document.getElementById('usage-out'); if (el) { el.innerHTML = usageReport(d.hours, d.perDay); UI.refreshIcons(); } },
+          (e) => { const el = document.getElementById('usage-out'); if (el) el.innerHTML = `<div class="notice warn">${icon('alert-triangle', 'i16')}<span>โหลดสถิติไม่สำเร็จ: ${esc(e.message)}</span></div>`; });
+      } };
     } else if (tab === 'tv' && admin) {
       return { title: 'ตั้งค่า', html: tabs + tvHtml(), after: bindTv };
     } else if (tab === 'feedback' && admin) {
@@ -1327,5 +1382,5 @@
     });
   }
 
-  window.Pages = { roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { usageReport, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

@@ -386,6 +386,19 @@ const tests = {
     assert.ok(calls.some((c) => c.table.startsWith('rpc:students_list_json')), 'fallback used');
     assert.equal(Store.data.students[0].id, '30001');
   },
+  'usage report: Bangkok hours, daily peak, slow hours and failed loads become suggestions, empty data says so': () => {
+    const row = (iso, o) => ({ hour: iso, peak_online: 0, online_sum: 0, samples: 0, max_active_db: 0, loads: 0, load_ms_sum: 0, load_ms_max: 0, slow_loads: 0, failed_loads: 0, ...o });
+    // 07:00 UTC = 14:00 Bangkok on 2 Dec
+    const hours = [row('2026-12-02T07:00:00Z', { peak_online: 60, samples: 12, loads: 10, load_ms_sum: 60000, load_ms_max: 9000, slow_loads: 4, failed_loads: 2 }),
+      row('2026-12-02T02:00:00Z', { peak_online: 20, samples: 12, loads: 6, load_ms_sum: 6000, load_ms_max: 1500 })];
+    const h = Pages.usageReport(hours, { '2026-12-02': 45 }, new Date('2026-12-02T09:00:00Z'));
+    assert.match(h, /ช่วง 14:00–14:59 เว็บโหลดเฉลี่ย 6\.0 วินาที/);
+    assert.ok(!/ช่วง 09:00–09:59/.test(h), 'a fast hour is not flagged');
+    assert.match(h, /โหลดไม่สำเร็จ/);
+    assert.match(h, /\(14:00\)/, 'daily peak hour in Bangkok time');
+    assert.match(h, />45</);
+    assert.match(Pages.usageReport([], {}, new Date()), /ยังไม่มีข้อมูล/);
+  },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();
     await Store.refresh('rules');
