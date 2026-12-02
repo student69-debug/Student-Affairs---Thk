@@ -42,7 +42,7 @@
     surveyRounds: { table: 'survey_rounds', order: 'opens_at', desc: true, cols: [['id', 'id'], ['code', 'code'], ['grade', 'grade'], ['room', 'room'], ['opensAt', 'opens_at'], ['closesAt', 'closes_at'], ['closed', 'closed'], ['by', 'by_name'], ['byUser', 'by_user']] },
     surveyResponses: { table: 'survey_responses', order: 'at', desc: true, cols: [['id', 'id'], ['roundId', 'round_id'], ['studentId', 'student_id'], ['at', 'at'], ['score', 'score'], ['result', 'result'], ['urgent', 'urgent'], ['wantsHelp', 'wants_help'], ['message', 'message']] },
     drugs: { table: 'drug_cases', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['term', 'term'], ['category', 'category'], ['substance', 'substance'], ['act', 'act'], ['foundBy', 'found_by'], ['place', 'place'], ['items', 'items'], ['level', 'level'], ['actions', 'actions'], ['points', 'points'], ['recordId', 'behavior_record_id'], ['status', 'status'], ['followUp', 'follow_up'], ['note', 'note'], ['photos', 'photos'], ['by', 'by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at']] },
-    nurse: { table: 'nurse_visits', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['outAt', 'out_at'], ['term', 'term'], ['period', 'period'], ['symptomGroup', 'symptom_group'], ['symptom', 'symptom'], ['temp', 'temp'], ['care', 'care'], ['medicine', 'medicine'], ['outcome', 'outcome'], ['parentNotified', 'parent_notified'], ['note', 'note'], ['by', 'by_name'], ['outBy', 'out_by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at'], ['vitals', 'vitals'], ['followAt', 'follow_at'], ['followFor', 'follow_for'], ['followStatus', 'follow_status']] },
+    nurse: { table: 'nurse_visits', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['outAt', 'out_at'], ['term', 'term'], ['period', 'period'], ['symptomGroup', 'symptom_group'], ['symptom', 'symptom'], ['temp', 'temp'], ['care', 'care'], ['medicine', 'medicine'], ['outcome', 'outcome'], ['parentNotified', 'parent_notified'], ['note', 'note'], ['by', 'by_name'], ['outBy', 'out_by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at'], ['vitals', 'vitals'], ['followAt', 'follow_at'], ['followFor', 'follow_for'], ['followStatus', 'follow_status'], ['ackBy', 'ack_by'], ['ackName', 'ack_name'], ['ackAt', 'ack_at'], ['ackSign', 'ack_sign']] },
     nurseHealth: { table: 'nurse_health', order: 'student_id', cols: [['id', 'student_id'], ['allergyStatus', 'allergy_status'], ['allergies', 'allergies'], ['conditionStatus', 'condition_status'], ['conditions', 'conditions'], ['careNote', 'care_note'], ['source', 'source'], ['consentAt', 'consent_at'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
     users: { table: 'profiles', order: 'created_at', desc: true, cols: [['id', 'id'], ['name', 'name'], ['email', 'email'], ['role', 'role'], ['apps', 'app_access'], ['request', 'request'], ['createdAt', 'created_at']] }, // newest sign-ups first (user, 24 Nov 2026)
   };
@@ -518,6 +518,15 @@
       const ok = await this.driveSync('documents', path);
       if (ok) await sb.storage.from('documents').remove([path]);
       return ok;
+    },
+    // nurse room (2 Dec 2026): the homeroom teacher signs that they know a student went home / to hospital
+    async nurseAck(id, blob) {
+      const path = `${id}/ack-${Date.now().toString(36)}.jpg`;
+      check(await sb.storage.from('nurse-signs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' }));
+      const r = check(await sb.rpc('nurse_ack', { p_id: id, p_sign: path }));
+      this.driveSync('nurse-signs', path); // Drive copy: ห้องพยาบาล › year › room
+      await this.pull('nurse', id);
+      return r;
     },
     async leavePhotoUpload(id, blob, kind = 'pickup') {
       const path = `${id}/${kind}-${Date.now().toString(36)}.jpg`;

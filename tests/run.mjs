@@ -425,6 +425,20 @@ const tests = {
       assert.equal(signs, 6, 'a failed request is not cached as "no file"');
     } finally { Store.sb.storage.from = real; }
   },
+  'nurse acknowledgement: only home / hospital visits of my own homeroom wait on me, until signed': () => {
+    fresh();
+    Store.profile = { id: 'u', role: 'teacher', apps: {} };
+    Store.data.teacherRooms = [{ userId: 'u', grade: 4, room: 12 }];
+    Store.data.students.push({ id: '30009', first: 'ค', last: 'ง', grade: 5, room: 1, status: 'studying' });
+    const v = (id, sid, outcome, ackAt = null) => ({ id, studentId: sid, at: '2026-12-02T03:00:00Z', outcome, ackAt, term: Store.termKey() });
+    Store.data.nurse = [v('a', '30001', 'home'), v('b', '30001', 'hospital', '2026-12-02T04:00:00Z'), v('c', '30001', 'class'), v('d', '30009', 'home')];
+    const n = ctx.Apps.get('nurse');
+    assert.deepEqual(Array.from(n.pendingAck(), (x) => x.id), ['a']);
+    const html = n.ackHtml({});
+    assert.match(html, /data-action="nurse-ack" data-id="a"/);
+    assert.ok(!/data-action="nurse-ack" data-id="d"/.test(html), 'another room: no button');
+    assert.match(html, /ครูที่ปรึกษารับทราบแล้ว/);
+  },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();
     await Store.refresh('rules');

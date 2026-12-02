@@ -323,5 +323,6 @@ ${this.phoneHtml(x, false)}
     },
   };
   Apps.all.push(app);
+  app.signPad = signPad; app.signField = signField; // reused by the nurse acknowledgement
   window.LeaveApp = app;
 })();

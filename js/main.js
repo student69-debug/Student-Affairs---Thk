@@ -82,6 +82,7 @@
       const n = (Store.data.nurseFollow || []).filter((f) => f.status === 'scheduled' && String(f.at).slice(0, 10) <= t).length;
       if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
     }
+    if (on('nurse') && Apps.get('nurse')) { const n = Apps.get('nurse').pendingAck().length; if (n) out.push(['signature', `ห้องพยาบาล: รอคุณรับทราบ (กลับบ้าน / ส่ง รพ.) ${n} คน`, '#/apps/nurse?tab=ack', n]); }
     if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
   }
@@ -383,6 +384,7 @@
       run: (pw) => Store.deleteItem('discipline', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้" ของแอปตรวจระเบียบวินัย' : 'ไม่พบรายการนี้'); render(); } }),
     'nurse-record': (el) => Apps.get('nurse').openRecord(S(el)),
+    'nurse-ack': (el) => Apps.get('nurse').openAck(el.dataset.id),
     'nurse-out': (el) => Apps.get('nurse').openOut(el.dataset.id),
     'nurse-health': (el) => Apps.get('nurse').openHealth(el.dataset.id),
     'nurse-ins-import': () => Apps.get('nurse').openInsuranceImport(),

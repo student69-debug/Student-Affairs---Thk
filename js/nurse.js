@@ -43,6 +43,12 @@
   const byDate = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   const badge = ([l, c]) => `<span class="badge ${c}">${esc(l)}</span>`;
   const outBadge = (k) => badge(OUTCOMES[k] || OUTCOMES.other);
+  // home / hospital: the homeroom teacher acknowledges with a signature (user, 2 Dec 2026)
+  const needsAck = (x) => (x.outcome === 'home' || x.outcome === 'hospital');
+  const ackHtml = (x) => (!needsAck(x) ? '' : x.ackAt
+    ? `<div class="small" style="margin-top:4px"><span class="badge b-success">ครูที่ปรึกษารับทราบแล้ว</span> <span class="muted">${esc(x.ackName)} · ${fmtDate(x.ackAt, true)}</span>${x.ackSign ? `<div>${UI.picImg('nurse-signs', x.ackSign, 'class="sign-thumb" alt="ลายเซ็นครูที่ปรึกษา" style="height:34px;max-width:110px;object-fit:contain;background:#fff;border:1px solid var(--ink-200);border-radius:4px;margin-top:2px"')}</div>` : ''}</div>`
+    : `<div class="small" style="margin-top:4px"><span class="badge b-warning">รอครูที่ปรึกษารับทราบ</span></div>`);
+  const ackMine = (x) => { const s = Store.student(x.studentId); return needsAck(x) && !x.ackAt && !!s && Store.homeroomOf(s); };
   const sLink = (id) => Apps.sLink(id);
   const today = () => localInput().slice(0, 10);
   const dayOf = (iso) => (iso ? localInput(iso).slice(0, 10) : '');
@@ -204,9 +210,34 @@
       return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่ / เวลา</th>${withStudent ? '<th>นักเรียน</th>' : ''}<th>อาการ</th><th>การดูแล / ยา</th><th>ผล</th><th>ผู้บันทึก</th><th></th></tr></thead><tbody>
         ${list.slice(0, 300).map((x) => `<tr><td>${fmtDate(x.at)}<div class="muted small">${timeOf(x.at)}–${x.outAt ? timeOf(x.outAt) : 'ยังพักอยู่'} · ${dur(mins(x.at, x.outAt))}${x.period ? ' · ' + esc(x.period) : ''}</div></td>${withStudent ? `<td>${sLink(x.studentId)}</td>` : ''}
           <td>${what(x)}<div>${vitalsHtml(x)}</div></td><td class="small">${esc(x.care) || '—'}${x.medicine ? `<div class="muted">ยา: ${esc(x.medicine)}</div>` : ''}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ''}</td>
-          <td>${outBadge(x.outcome)}${x.parentNotified ? '<div class="muted small">แจ้งผู้ปกครองแล้ว</div>' : ''}${x.followStatus ? `<div class="small" style="margin-top:4px">${badge(FOLLOW[x.followStatus])} <span class="muted">${fmtDate(x.followAt)} ${esc(x.followFor || '')}</span></div>` : ''}</td><td>${esc(x.by)}${x.outBy && x.outBy !== x.by ? `<div class="muted small">ออก: ${esc(x.outBy)}</div>` : ''}</td>
-          <td style="text-align:right;min-width:100px">${Apps.reportBtn('nurse', 'visit', x.id)}${x.outcome === 'resting' ? `<button class="btn secondary sm" data-action="nurse-out" data-id="${esc(x.id)}">${icon('log-out', 'i16')}ให้ออก</button>` : ''}<button class="icon-btn" title="วัดสัญญาณชีพ" aria-label="วัดสัญญาณชีพ" data-action="nurse-vital" data-id="${esc(x.id)}">${icon('activity', 'i16')}</button><button class="icon-btn" title="นัดติดตาม" aria-label="นัดติดตาม" data-action="nurse-follow" data-id="${esc(x.id)}">${icon('calendar-plus', 'i16')}</button><button class="icon-btn" title="แก้ไข" data-action="nurse-edit" data-id="${esc(x.id)}">${icon('pencil', 'i16')}</button>${canDel(x) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="nurse-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`).join('')}
+          <td>${outBadge(x.outcome)}${ackHtml(x)}${x.parentNotified ? '<div class="muted small">แจ้งผู้ปกครองแล้ว</div>' : ''}${x.followStatus ? `<div class="small" style="margin-top:4px">${badge(FOLLOW[x.followStatus])} <span class="muted">${fmtDate(x.followAt)} ${esc(x.followFor || '')}</span></div>` : ''}</td><td>${esc(x.by)}${x.outBy && x.outBy !== x.by ? `<div class="muted small">ออก: ${esc(x.outBy)}</div>` : ''}</td>
+          <td style="text-align:right;min-width:100px">${ackMine(x) ? `<button class="btn primary sm" data-action="nurse-ack" data-id="${esc(x.id)}">${icon('signature', 'i16')}รับทราบ</button>` : ''}${Apps.reportBtn('nurse', 'visit', x.id)}${x.outcome === 'resting' ? `<button class="btn secondary sm" data-action="nurse-out" data-id="${esc(x.id)}">${icon('log-out', 'i16')}ให้ออก</button>` : ''}<button class="icon-btn" title="วัดสัญญาณชีพ" aria-label="วัดสัญญาณชีพ" data-action="nurse-vital" data-id="${esc(x.id)}">${icon('activity', 'i16')}</button><button class="icon-btn" title="นัดติดตาม" aria-label="นัดติดตาม" data-action="nurse-follow" data-id="${esc(x.id)}">${icon('calendar-plus', 'i16')}</button><button class="icon-btn" title="แก้ไข" data-action="nurse-edit" data-id="${esc(x.id)}">${icon('pencil', 'i16')}</button>${canDel(x) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="nurse-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>${list.length > 300 ? `<div class="card-body muted small" style="border-top:1px solid var(--ink-200)">แสดง 300 จาก ${list.length.toLocaleString()} รายการ — ใช้ตัวกรองเพื่อดูเพิ่ม</div>` : ''}`;
+    },
+    // visits waiting on this homeroom teacher's acknowledgement (bell + card)
+    pendingAck() { return all().filter(ackMine); },
+    ackHtml(q) {
+      const t = Store.termKey(), list = all().filter((x) => needsAck(x) && (q.ack === 'all' || x.term === t || !x.ackAt)).sort(byDate);
+      const mine = list.filter(ackMine);
+      return `<div class="card"><div class="card-head"><div><h3>กลับบ้าน / ส่งโรงพยาบาล · การรับทราบของครูที่ปรึกษา</h3><div class="muted small">ทุกครั้งที่ห้องพยาบาลบันทึกว่าผู้ปกครองรับกลับบ้านหรือส่งโรงพยาบาล ครูที่ปรึกษาได้รับแจ้งเตือน และต้องกดรับทราบพร้อมเซ็นชื่อ</div></div>
+          ${mine.length ? `<span class="badge b-danger">รอคุณรับทราบ ${mine.length}</span>` : ''}</div>${this.table(list)}</div>`;
+    },
+    openAck(id) {
+      const x = all().find((y) => y.id === id), s = x && Store.student(x.studentId);
+      if (!x || !ackMine(x)) { toast('รายการนี้รับทราบแล้ว หรือคุณไม่ใช่ครูที่ปรึกษาของนักเรียนคนนี้'); return; }
+      let pad;
+      const d = UI.dialog({ title: 'รับทราบ · ' + (x.outcome === 'home' ? 'ผู้ปกครองรับกลับบ้าน' : 'ส่งโรงพยาบาล'), submitLabel: 'รับทราบ', submitClass: 'primary',
+        body: `<div><b>${esc(s ? fullName(s) : x.studentId)}</b> <span class="muted">${s ? esc(klass(s)) : ''}</span></div>
+          <div class="muted small">${fmtDate(x.at)} เข้า ${timeOf(x.at)}${x.outAt ? ' · ออก ' + timeOf(x.outAt) : ''} · ${what(x)}${x.by ? ' · บันทึกโดย ' + esc(x.by) : ''}</div>
+          ${x.care ? `<div class="small">การดูแล: ${esc(x.care)}</div>` : ''}${x.note ? `<div class="small">หมายเหตุ: ${esc(x.note)}</div>` : ''}
+          ${LeaveApp.signField('ครูที่ปรึกษา')}
+          <div class="help">ลายเซ็นเก็บในระบบและสำเนาใน Google Drive ของโรงเรียน (ห้องพยาบาล) · ครูห้องพยาบาลเห็นว่าคุณรับทราบแล้ว</div>`,
+        onSubmit: async () => {
+          if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
+          const r = await Store.nurseAck(x.id, await pad.blob());
+          toast(r === 'done' ? 'รายการนี้รับทราบไปแล้ว' : 'รับทราบแล้ว'); App.render();
+        } });
+      pad = LeaveApp.signPad(d.form);
     },
     studentTab(sid) {
       return `<div class="card-body no-print" style="border-bottom:1px solid var(--ink-200)"><div class="actions"><button class="btn accent sm" data-action="nurse-record" data-student="${sid}">${icon('plus', 'i16')}บันทึกเข้าห้องพยาบาล</button></div></div>${this.table(this.list(sid), false)}`;
@@ -367,8 +398,9 @@
     page(q) {
       const tab = q.tab || 'overview', base = '#/apps/nurse';
       const hs = Store.healthStudents(), hm = healthMap(), states = hs.map((s) => healthState(hm.get(s.id))), due = follows().filter(isDue);
-      const tabs = Apps.tabsBar([['overview', 'ภาพรวม'], ['records', 'รายการบันทึก'], ['follow', 'นัดติดตาม'], ...(hs.length ? [['health', 'แพ้ยา / โรคประจำตัว']] : []), ['insurance', 'ประกันอุบัติเหตุ'], ['report', 'รายงาน']], tab, base);
-      const iy = D().settings.year, ist = Store.nurseStudents(), paid = ist.filter((s) => Store.insurance.has(s.id)).length;
+      const tabs = Apps.tabsBar([['overview', 'ภาพรวม'], ['records', 'รายการบันทึก'], ['follow', 'นัดติดตาม'], ...(hs.length ? [['health', 'แพ้ยา / โรคประจำตัว']] : []), ['ack', 'รับทราบ (กลับบ้าน / ส่ง รพ.)'], ['insurance', 'ประกันอุบัติเหตุ'], ['report', 'รายงาน']], tab, base);
+      const iy = D().settings.year, ist = Store.profile.role === 'teacher' && !Store.nurseStaff() ? Store.myStudents() : Store.nurseStudents(), // 2 Dec 2026: a homeroom teacher sees insurance of own advisees only
+        mineAck = this.pendingAck(), paid = ist.filter((s) => Store.insurance.has(s.id)).length;
       const actions = `<button class="btn accent" data-action="nurse-record">${icon('plus')}บันทึกเข้าห้องพยาบาล</button>`;
       // summary cards stay on top of every tab (app standard, like the care app); each opens its list below
       const t = Store.termKey(), cur = all().filter((x) => x.term === t), td = all().filter((x) => dayOf(x.at) === today());
@@ -381,6 +413,7 @@
           ${Apps.stat('calendar-clock', 'ถึงวันนัดติดตาม', due.length, 'คน', due.length ? 'amber' : '', `เลยนัด ${due.filter((f) => f.status === 'scheduled' && f.at < today()).length} · ไม่มา ${due.filter((f) => f.status === 'missed').length} · ที่จะถึง ${follows().length - due.length}`, '#/apps/nurse?tab=follow&fs=due')}
           ${hs.length ? Apps.stat('triangle-alert', 'มีประวัติแพ้', states.filter((x) => x.allergy).length, 'คน', 'red', 'แพ้ยา อาหาร หรืออื่น ๆ', '#/apps/nurse?tab=health&hs=allergy')
             + Apps.stat('circle-help', 'ยังไม่มีข้อมูลสุขภาพ', states.filter((x) => x.missing).length, 'คน', 'amber', `จาก ${hs.length.toLocaleString()} คนที่คุณดูแล`, '#/apps/nurse?tab=health&hs=missing') : ''}
+          ${mineAck.length ? Apps.stat('signature', 'รอคุณรับทราบ', mineAck.length, 'คน', 'red', 'นักเรียนในที่ปรึกษากลับบ้าน / ส่งโรงพยาบาล', '#/apps/nurse?tab=ack') : ''}
           ${Apps.stat('shield-check', 'จ่ายประกันแล้ว', paid, 'คน', '', `ประกันอุบัติเหตุ ปีการศึกษา ${esc(iy)}`, '#/apps/nurse?tab=insurance&ins=paid')}
           ${Apps.stat('shield-off', 'ยังไม่จ่ายประกัน', ist.length - paid, 'คน', ist.length - paid ? 'amber' : '', `จาก ${ist.length.toLocaleString()} คนที่กำลังศึกษา`, '#/apps/nurse?tab=insurance&ins=unpaid')}</div>`;
       // app standard: search → summary cards → tabs → content, on every tab
@@ -391,6 +424,7 @@
       if (tab === 'records') return out(this.recordsHtml(q), () => this.bindRecords());
       if (tab === 'follow') return out(this.followHtml(q), () => document.getElementById('nf-state').addEventListener('input', (e) => { location.hash = Apps.hashOf('#/apps/nurse', { tab: 'follow', fs: e.target.value }); }));
       if (tab === 'health' && hs.length) return out(this.healthHtml(q, hs), () => this.bindHealth());
+      if (tab === 'ack') return out(this.ackHtml(q));
       if (tab === 'insurance') return out(this.insuranceHtml(q, ist), () => this.bindInsurance(ist));
       if (tab === 'report') return out(this.reportHtml(q), () => this.bindReport());
       return out(this.boardHtml() + `
