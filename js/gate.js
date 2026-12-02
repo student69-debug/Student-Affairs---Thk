@@ -130,8 +130,10 @@
     if (!root) return;
     root.querySelectorAll('.gt-doc .pk22').forEach((el) => {
       el.style.zoom = '';
-      const box = el.parentElement.clientWidth - 18, w = el.scrollWidth;
-      if (w && box > 0) el.style.zoom = Math.min(1.6, Math.max(0.35, box / w)).toFixed(3);
+      // also fit the screen height: a TV cannot scroll, so the whole form must show beside the pictures (user, 2 Dec 2026)
+      const box = el.parentElement.clientWidth - 18, w = el.scrollWidth, h = el.scrollHeight;
+      const tall = window.innerHeight - el.parentElement.getBoundingClientRect().top - 28;
+      if (w && box > 0) el.style.zoom = Math.min(1.6, Math.max(0.3, Math.min(box / w, tall > 120 && h ? tall / h : 9))).toFixed(3);
     });
   }
   function stop() { clearInterval(timer); clearInterval(clock); timer = clock = null; }
