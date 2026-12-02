@@ -620,6 +620,11 @@ body.printing-sheet #print-sheet:has(.pk22){padding:0}
 }
 /* discipline check grid */
 .dc-grid td,.dc-grid th{padding:6px 8px;text-align:center}
+/* teachers' request via the user, 2 Dec 2026: keep the item names in view while scrolling a long room — the grid scrolls in its own box, the header row stays on top */
+#dc-grid{max-height:60vh;overflow:auto}
+.dc-grid thead th{position:sticky;top:0;z-index:2;background:var(--white,#fff);box-shadow:0 1px 0 var(--ink-200)}
+.dc-grid td:nth-child(2),.dc-grid th:nth-child(2){position:sticky;left:0;z-index:1;background:var(--white,#fff);box-shadow:1px 0 0 var(--ink-200)} /* the name stays when scrolling sideways (phones) */
+.dc-grid thead th:nth-child(2){z-index:3}
 .dc-grid td:nth-child(2),.dc-grid th:nth-child(2){text-align:left;min-width:160px}
 .dc-cell{min-width:72px;height:32px;border:1px solid var(--ink-200);border-radius:var(--radius-md);background:var(--white);font:500 13px var(--font-body);color:var(--ink-500);cursor:pointer}
 .dc-cell.deduct{background:var(--red-50,#fdecec);border-color:var(--red-700);color:var(--red-700)}
