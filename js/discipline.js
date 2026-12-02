@@ -18,6 +18,8 @@
   // every finding as its own row (student, rule, mode, points) with its check
   const findings = (list = all()) => list.flatMap((c) => (c.findings || []).map((f) => ({ ...f, studentId: f.student_id, ruleId: f.rule_id, at: c.at, term: c.term, check: c })));
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
+  // 2 Dec 2026: grade heads / deputies of the check's grade and admins may edit it (discipline_update checks the same)
+  const canEdit = (x) => Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade)));
   // rooms this person may inspect: homeroom teachers their own rooms, everyone else every room
   function rooms() {
     const own = Store.myRooms().map((t) => [Number(t.grade), Number(t.room)]);
@@ -59,24 +61,35 @@
         signs: [[c.by, 'ผู้ตรวจ'], [head ? head.advisor : '', 'ครูที่ปรึกษา'], ['', 'หัวหน้าระดับ / ฝ่ายปกครอง']] };
     },
 
-    openCheck() {
-      const rs = rooms();
+    openCheck(editId) {
+      const c = editId ? all().find((x) => x.id === editId) : null;
+      if (editId && (!c || !canEdit(c))) { toast('แก้ไขผลตรวจได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนั้น หรือผู้ดูแล'); return; }
+      const rs = c ? [[c.grade, c.room]] : rooms();
       if (!rs.length) { toast('บัญชีของคุณยังไม่มีห้องที่ปรึกษา — ตรวจได้เฉพาะห้องที่ปรึกษา'); return; }
-      const its = items();
+      const its = c ? [...new Set([...items(), ...(c.items || [])])].filter((i) => rule(i)) : items();
       const ded = Store.canBehave(); // 30 Nov 2026: homeroom teachers record warnings only; deductions are for grade heads / inspectors / admins
-      const d = dialog({ title: 'ตรวจระเบียบวินัย', size: 'lg', submitLabel: 'บันทึกผลตรวจ', submitClass: 'accent', accent: true,
+      const old = new Map((c ? c.findings || [] : []).map((f) => [f.student_id + '|' + f.rule_id, f.mode]));
+      const d = dialog({ title: c ? `แก้ไขผลตรวจระเบียบวินัย ${room(c)}` : 'ตรวจระเบียบวินัย', size: 'lg', submitLabel: c ? 'บันทึกการแก้ไข' : 'บันทึกผลตรวจ', submitClass: 'accent', accent: true,
         body: `<div class="form-grid">
-          <div class="field"><label>ห้อง <span class="req">*</span></label><select class="select" name="room">${rs.map(([g, r]) => `<option value="${g}/${r}">ม.${g}/${r}</option>`).join('')}</select></div>
-          <div class="field"><label>วันที่ / เวลา</label><input class="input" type="datetime-local" name="at" value="${localInput(new Date())}"></div>
-          <div class="field full"><label>หัวข้อที่ตรวจ</label><div class="checks">${its.map((i) => `<label><input type="checkbox" name="it" value="${esc(i)}" checked> ${esc(label(i))} <span class="muted small">(${signed((rule(i) || {}).points || 0)})</span></label>`).join('')}</div></div>
+          ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>ตรวจเมื่อ ${fmtDate(c.at, true)} โดย ${esc(c.by)} · ห้องและเวลาแก้ไม่ได้ · เปลี่ยน ตัดคะแนน / ตักเตือน / ไม่ผิด ได้ คะแนนในแอปพฤติกรรมเปลี่ยนตามทันที (เอาออก = คืนคะแนน)</span></div></div>` : ''}
+          <div class="field"><label>ห้อง <span class="req">*</span></label><select class="select" name="room" ${c ? 'disabled' : ''}>${rs.map(([g, r]) => `<option value="${g}/${r}">ม.${g}/${r}</option>`).join('')}</select></div>
+          <div class="field"><label>วันที่ / เวลา</label><input class="input" type="datetime-local" name="at" value="${localInput(c ? new Date(c.at) : new Date())}" ${c ? 'disabled' : ''}></div>
+          <div class="field full"><label>หัวข้อที่ตรวจ</label><div class="checks">${its.map((i) => `<label><input type="checkbox" name="it" value="${esc(i)}" ${!c || (c.items || []).includes(i) ? 'checked' : ''}> ${esc(label(i))} <span class="muted small">(${signed((rule(i) || {}).points || 0)})</span></label>`).join('')}</div></div>
           <div class="field full"><label>ผลการตรวจ <span class="muted small">${ded ? `กดช่องของคนที่ผิด: ครั้งแรก = ${badge(MODE.deduct)} กดอีก = ${badge(MODE.warn)} กดอีก = ไม่ผิด · ทรงผมเริ่มที่ตักเตือน` : `กดช่องของคนที่ผิด = ${badge(MODE.warn)} กดอีก = ไม่ผิด · ครูที่ปรึกษาบันทึกตักเตือนได้อย่างเดียว การตัดคะแนนเป็นของหัวหน้าระดับ / สารวัตร`}</span></label><div id="dc-grid" class="tbl-wrap"></div></div>
-          <div class="field full"><label>หมายเหตุ</label><textarea class="textarea" name="note" maxlength="2000" style="min-height:56px"></textarea></div></div>`,
+          <div class="field full"><label>หมายเหตุ</label><textarea class="textarea" name="note" maxlength="2000" style="min-height:56px">${c ? esc(c.note || '') : ''}</textarea></div></div>`,
         onSubmit: async (v, form) => {
-          const [grade, rm] = v.room.split('/').map(Number);
+          const [grade, rm] = form.room.value.split('/').map(Number);
           const it = [...form.querySelectorAll('[name=it]:checked')].map((x) => x.value);
           if (!it.length) { toast('เลือกหัวข้อที่ตรวจอย่างน้อย 1 หัวข้อ'); return false; }
           const fs = [...form.querySelectorAll('[data-f]')].filter((b) => b.dataset.mode && it.includes(b.dataset.rule)).map((b) => ({ student_id: b.dataset.f, rule_id: b.dataset.rule, mode: b.dataset.mode }));
           const n = fs.filter((x) => x.mode === 'deduct').length;
+          if (c) {
+            if (!confirm(`บันทึกการแก้ไขผลตรวจ ม.${grade}/${rm}: ผิดระเบียบ ${new Set(fs.map((x) => x.student_id)).size} คน · ตัดคะแนน ${n} รายการ · ตักเตือน ${fs.length - n} รายการ?`)) return false;
+            await Store.updateDiscipline(c.id, { items: it, note: v.note.trim(), findings: fs, seen: c.updatedAt });
+            toast(`แก้ไขผลตรวจ ม.${grade}/${rm} แล้ว`);
+            App.render();
+            return;
+          }
           if (fs.length && !confirm(`บันทึกผลตรวจ ม.${grade}/${rm}: ผิดระเบียบ ${new Set(fs.map((x) => x.student_id)).size} คน · ตัดคะแนน ${n} รายการ · ตักเตือน ${fs.length - n} รายการ?`)) return false;
           await Store.saveDiscipline({ grade, room: rm, at: v.at ? new Date(v.at).toISOString() : undefined, items: it, checked: form.querySelectorAll('#dc-grid tbody tr').length, note: v.note.trim(), findings: fs });
           toast(`บันทึกผลตรวจ ม.${grade}/${rm} แล้ว${n ? ` · ตัดคะแนน ${n} รายการในแอปพฤติกรรม` : ''}`);
@@ -86,18 +99,20 @@
       const draw = () => {
         const [g, r] = form.room.value.split('/').map(Number);
         const it = [...form.querySelectorAll('[name=it]:checked')].map((x) => x.value);
-        const st = Store.activeStudents().filter((s) => s.grade === g && s.room === r).sort((a, b) => a.no - b.no);
+        const st = Store.activeStudents().filter((s) => s.grade === g && s.room === r);
+        if (c) (c.findings || []).forEach((f) => { const s = Store.student(f.student_id); if (s && !st.includes(s)) st.push(s); }); // left the room since: keep their rows
+        st.sort((a, b) => a.no - b.no);
         form.querySelector('#dc-grid').innerHTML = st.length ? `<table class="tbl dc-grid"><thead><tr><th>เลขที่</th><th>นักเรียน</th>${it.map((i) => `<th>${esc(label(i))}</th>`).join('')}</tr></thead><tbody>
           ${st.map((s) => `<tr><td class="num">${esc(s.no)}</td><td>${esc(fullName(s))}</td>${it.map((i) => `<td><button type="button" class="dc-cell" data-f="${esc(s.id)}" data-rule="${esc(i)}" aria-label="${esc(fullName(s))} ${esc(label(i))}">—</button></td>`).join('')}</tr>`).join('')}</tbody></table>`
           : empty('ไม่พบนักเรียนในห้องนี้', 'users');
+        form.querySelectorAll('.dc-cell').forEach((b) => { const m = old.get(b.dataset.f + '|' + b.dataset.rule); if (m && MODE[m]) setCell(b, m); });
       };
+      const setCell = (b, m) => { b.dataset.mode = m; b.className = 'dc-cell' + (m ? ' ' + m : ''); b.textContent = m ? MODE[m][0] : '—'; };
       form.addEventListener('click', (e) => {
         const b = e.target.closest('.dc-cell');
         if (!b) return;
         const order = !ded ? ['', 'warn'] : WARN_FIRST.includes(b.dataset.rule) ? ['', 'warn', 'deduct'] : ['', 'deduct', 'warn'];
-        b.dataset.mode = order[(order.indexOf(b.dataset.mode || '') + 1) % order.length];
-        b.className = 'dc-cell' + (b.dataset.mode ? ' ' + b.dataset.mode : '');
-        b.textContent = b.dataset.mode ? MODE[b.dataset.mode][0] : '—';
+        setCell(b, order[(order.indexOf(b.dataset.mode || '') + 1) % order.length]);
       });
       form.room.addEventListener('change', draw);
       form.querySelectorAll('[name=it]').forEach((x) => x.addEventListener('change', draw));
@@ -109,8 +124,8 @@
       return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>ห้อง</th><th>หัวข้อ</th><th class="num">ตรวจ</th><th class="num">ผิด (คน)</th><th class="num">ตัดคะแนน</th><th class="num">ตักเตือน</th><th>ผู้ตรวจ</th><th class="no-print"></th></tr></thead><tbody>
         ${list.slice(0, 300).map((c) => { const f = c.findings || [];
           return `<tr><td>${fmtDate(c.at, true)}</td><td>${room(c)}</td><td class="small">${(c.items || []).map((i) => esc(label(i))).join(', ')}</td><td class="num">${c.checked || '—'}</td><td class="num">${new Set(f.map((x) => x.student_id)).size}</td>
-            <td class="num">${f.filter((x) => x.mode === 'deduct').length}</td><td class="num">${f.filter((x) => x.mode === 'warn').length}</td><td>${esc(c.by)}</td>
-            <td style="text-align:right;white-space:nowrap" class="no-print">${Apps.reportBtn('discipline', 'check', c.id)}${canDel(c) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="discipline-del" data-id="${esc(c.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
+            <td class="num">${f.filter((x) => x.mode === 'deduct').length}</td><td class="num">${f.filter((x) => x.mode === 'warn').length}</td><td>${esc(c.by)}${c.editedAt ? `<div class="muted small">แก้ไขโดย ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}</div>` : ''}</td>
+            <td style="text-align:right;white-space:nowrap" class="no-print">${Apps.reportBtn('discipline', 'check', c.id)}${canEdit(c) ? `<button class="icon-btn" title="แก้ไขผลตรวจ" data-action="discipline-edit" data-id="${esc(c.id)}">${icon('pencil', 'i16')}</button>` : ''}${canDel(c) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="discipline-del" data-id="${esc(c.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
         </tbody></table></div>${list.length > 300 ? `<div class="card-body muted small">แสดง 300 จาก ${list.length.toLocaleString()} รายการ — ใช้ตัวกรอง</div>` : ''}`;
     },
     peopleTable(list) {

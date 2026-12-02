@@ -739,6 +739,21 @@ const tests = {
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },
+  'discipline edit: button only for admins and grade heads of that grade; editor shown and escaped': () => {
+    const A = ctx.DisciplineApp;
+    const c = { id: 'c1', grade: 4, room: 2, at: '2026-12-02T02:00:00Z', items: [], findings: [], by: 'ครู ก', editedAt: '2026-12-02T03:00:00Z', editedName: '<b>x</b>' };
+    Store.data.teacherGrades = [{ userId: 'g', grade: 4 }];
+    Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
+    let h = A.checksTable([c]);
+    assert.match(h, /data-action="discipline-edit"/); assert.match(h, /แก้ไขโดย/); assert.ok(!h.includes('<b>x</b>'));
+    assert.doesNotMatch(A.checksTable([{ ...c, grade: 5 }]), /discipline-edit/);
+    Store.profile = { id: 't', role: 'teacher', name: 'x' };
+    assert.doesNotMatch(A.checksTable([c]), /discipline-edit/);
+    Store.profile = { id: 'i', role: 'inspector', name: 'x' };
+    assert.doesNotMatch(A.checksTable([c]), /discipline-edit/);
+    Store.profile = { id: 'a', role: 'admin', name: 'x' };
+    assert.match(A.checksTable([c]), /discipline-edit/);
+  },
   'search card: none for homeroom teachers in any app, kept for nurse-room / counselling teachers and other roles': () => {
     const card = (id) => ctx.Apps.searchCard({ id, title: 't', typeLabel: 'x', typeHtml: '' });
     Store.profile = { id: 't', role: 'teacher', name: 'x' };

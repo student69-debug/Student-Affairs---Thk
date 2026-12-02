@@ -383,6 +383,7 @@
     'bell': () => Bell.toggle(),
     'my-photo': () => myPhotoDialog(),
     'discipline-check': () => Apps.get('discipline').openCheck(),
+    'discipline-edit': (el) => Apps.get('discipline').openCheck(el.dataset.id),
     'discipline-del': (el) => UI.deleteDialog({ title: 'ลบผลตรวจระเบียบวินัย', text: `<p style="margin:0 0 10px">ต้องการลบผลตรวจครั้งนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· คะแนนที่ตัดจากการตรวจครั้งนี้จะถูกคืนด้วย<br>· เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</span></div>`,
       run: (pw) => Store.deleteItem('discipline', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้" ของแอปตรวจระเบียบวินัย' : 'ไม่พบรายการนี้'); render(); } }),
