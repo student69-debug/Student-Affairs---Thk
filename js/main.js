@@ -380,6 +380,14 @@
     'leave-del': (el) => UI.deleteDialog({ title: 'ลบคำขอออกนอกโรงเรียน', text: '<p style="margin:0">ต้องการลบคำขอนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('leave', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); render(); } }),
+    'leave-bulk-del': () => {
+      const ids = [...Apps.get('leave').picked];
+      if (!ids.length) return UI.toast('ยังไม่ได้เลือกรายการ');
+      UI.deleteDialog({ title: `ลบคำขอออกนอกโรงเรียน ${ids.length} รายการ`, label: `ลบ ${ids.length} รายการ`,
+        text: `<p style="margin:0 0 10px">ต้องการลบคำขอที่เลือก <b>${ids.length} รายการ</b> ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· รายการจะหายจากรายการทันที<br>· ระบบ<b>เก็บไว้ 30 วัน</b> กู้คืนทีละรายการได้ที่แท็บ "ที่ลบไว้ (30 วัน)"<br>· การลบถูกบันทึกพร้อมชื่อคุณ</span></div>`,
+        run: (pw) => Store.deleteLeaves(ids, pw),
+        onDone: (r) => { if (r === 'ok') { Apps.get('leave').picked.clear(); UI.toast(`ลบแล้ว ${ids.length} รายการ · เก็บไว้ 30 วัน`); } else UI.toast('ลบไม่สำเร็จ'); render(); } });
+    },
     'cctv-delete': (el) => UI.deleteDialog({ title: 'ลบคำร้องขอภาพวงจรปิด', text: '<p style="margin:0">ต้องการลบคำร้องนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('cctv', el.dataset.id, pw),
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),

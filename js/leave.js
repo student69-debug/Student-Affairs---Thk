@@ -10,6 +10,7 @@
   const canPhone = (s) => !!s && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade))));
   const D = () => Store.data;
   const all = () => D().leave || [];
+  const picked = new Set(); // ticked requests (admin: delete many at once, 2 Dec 2026)
   const REASONS = { sick: 'ป่วย / ไม่สบาย', doctor: 'ไปพบแพทย์ / ทำฟัน', family: 'ธุระครอบครัว', parent: 'ผู้ปกครองขอรับกลับ', activity: 'กิจกรรม / ภารกิจของโรงเรียน', other: 'อื่น ๆ' };
   const PICKUP = { parent: 'ผู้ปกครองมารับ', self: 'กลับเอง (ผู้ปกครองยินยอมแล้ว)', teacher: 'ไปกับครู', other: 'อื่น ๆ' };
   const STATUS = { pending: ['รอครูที่ปรึกษา', 'b-warning'], advisor_ok: ['รอหัวหน้าระดับ', 'b-info'], approved: ['อนุญาตแล้ว รอออก', 'b-success'], out: ['ออกไปแล้ว', 'b-navy'],
@@ -151,10 +152,11 @@
           toast('บันทึกเบอร์ลงทะเบียนแล้ว'); App.render();
         } });
     },
-    table(list, withStudent = true) {
+    table(list, withStudent = true, pick = false) {
       if (!list.length) return empty('ยังไม่มีคำขอ', 'door-open');
-      return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th>${withStudent ? '<th>นักเรียน</th>' : ''}<th>เหตุผล</th><th>การรับกลับ</th><th>สถานะ</th><th>ออก / กลับ</th><th class="no-print"></th></tr></thead><tbody>
-        ${list.slice(0, 300).map((x) => `<tr><td>${fmtDate(x.leaveDate)}${x.outPlan ? `<div class="muted small">ขอออก ${hhmm(x.outPlan)}</div>` : ''}</td>${withStudent ? `<td>${Apps.sLink(x.studentId)}</td>` : ''}
+      const rows = list.slice(0, 300);
+      return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${pick ? `<th class="no-print"><input type="checkbox" id="lv-all" aria-label="เลือกทั้งหมดในรายการนี้" ${rows.every((x) => picked.has(x.id)) ? 'checked' : ''}></th>` : ''}<th>วันที่</th>${withStudent ? '<th>นักเรียน</th>' : ''}<th>เหตุผล</th><th>การรับกลับ</th><th>สถานะ</th><th>ออก / กลับ</th><th class="no-print"></th></tr></thead><tbody>
+        ${rows.map((x) => `<tr>${pick ? `<td class="no-print"><input type="checkbox" class="lv-pick" data-id="${esc(x.id)}" aria-label="เลือกรายการนี้" ${picked.has(x.id) ? 'checked' : ''}></td>` : ''}<td>${fmtDate(x.leaveDate)}${x.outPlan ? `<div class="muted small">ขอออก ${hhmm(x.outPlan)}</div>` : ''}</td>${withStudent ? `<td>${Apps.sLink(x.studentId)}</td>` : ''}
           <td>${esc(REASONS[x.reason] || x.reason)}${x.detail ? `<div class="muted small">${esc(x.detail)}</div>` : ''}</td>
           <td class="small">${esc(PICKUP[x.pickup] || '')}${x.pickupName ? `<div class="muted">${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, true)}</td>
           <td>${badge(x.status)}${(x.photos || []).length ? ` <span class="muted small">${icon('camera', 'i16')}${x.photos.length}</span>` : ''}${signsHtml(x)}</td>
@@ -300,7 +302,7 @@ ${this.phoneHtml(x, false)}
       const tabs = Apps.tabsBar([['list', 'รายการคำขอ'], ['done', 'เสร็จสิ้นแล้ว'], ['overview', 'ภาพรวม'], ['guide', 'ขั้นตอน']], tab, base);
       // the gate TV (opens in its own tab; the TV itself signs in with a security account)
       const tv = ['admin', 'inspector', 'executive'].includes(Store.user().role) ? `<a class="btn secondary" href="#/gate" target="_blank" rel="noopener">${icon('tv', 'i16')}จอทีวีป้อมยาม</a>` : '';
-      const out = (html) => ({ title: this.name, actions: tv, html: search + cards + tabs + html, after: bindS });
+      const out = (html, after) => ({ title: this.name, actions: tv, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('leave', 'คำขอออกนอกโรงเรียน'));
       if (tab === 'guide') return out(`<div class="card"><div class="card-body"><ol style="margin:0;padding-left:20px;line-height:2">
         <li><b>ยื่นคำขอ</b> — นักเรียน / ผู้ปกครองยื่นจากหน้าผู้ปกครองเท่านั้น · ครูไม่ต้องยื่น รอแจ้งเตือนเพื่ออนุมัติ</li>
@@ -317,7 +319,26 @@ ${this.phoneHtml(x, false)}
           && (!q.grade || String((Store.student(x.studentId) || {}).grade) === String(q.grade)) && (!q.grade || !q.room || String((Store.student(x.studentId) || {}).room) === String(q.room))).sort(byDate);
         const done = tab === 'done', list = found.filter((x) => active(x) !== done), other = found.length - list.length;
         const hint = other ? `<div class="card-body" style="padding-top:0"><a class="small" href="${Apps.hashOf(base, { ...q, tab: done ? 'list' : 'done' })}">${done ? 'ยังไม่เสร็จ' : 'เสร็จสิ้นแล้ว'}อีก ${other} รายการ ดูในแท็บ "${done ? 'รายการคำขอ' : 'เสร็จสิ้นแล้ว'}"</a></div>` : '';
-        return out(`<div class="card" id="lv-list"><div class="card-head"><h3>${done ? 'เสร็จสิ้นแล้ว' : 'รายการคำขอที่ยังไม่เสร็จ'}</h3><span class="muted small">${list.length} รายการ${done ? ' · ออกไปแล้วไม่กลับ / กลับแล้ว / ไม่อนุญาต / ยกเลิก' : ''}</span></div>${this.table(list)}${hint}</div>`);
+        // admin: tick boxes + one delete for many (leave_delete_many: admin only, one password, 30-day bin)
+        const pick = Store.isAdmin();
+        if (pick) { const shown = new Set(list.map((x) => x.id)); [...picked].forEach((id) => { if (!shown.has(id)) picked.delete(id); }); }
+        const bulk = pick ? `<div class="bulk-bar" id="lv-bulk" ${picked.size ? '' : 'hidden'}><b id="lv-n">เลือก ${picked.size} รายการ</b>
+          <button type="button" class="btn accent sm" data-action="leave-bulk-del">${icon('trash-2', 'i16')}ลบที่เลือก</button>
+          <button type="button" class="btn ghost sm" id="lv-clear">ล้างที่เลือก</button></div>` : '';
+        const bindPick = () => {
+          const card = document.getElementById('lv-list');
+          if (!pick || !card) return;
+          const bar = () => { document.getElementById('lv-bulk').hidden = !picked.size; document.getElementById('lv-n').textContent = `เลือก ${picked.size} รายการ`; };
+          card.addEventListener('change', (e) => {
+            const t = e.target;
+            if (t.id === 'lv-all') card.querySelectorAll('.lv-pick').forEach((c) => { c.checked = t.checked; if (t.checked) picked.add(c.dataset.id); else picked.delete(c.dataset.id); });
+            else if (t.classList.contains('lv-pick')) { if (t.checked) picked.add(t.dataset.id); else picked.delete(t.dataset.id); }
+            else return;
+            bar();
+          });
+          document.getElementById('lv-clear').addEventListener('click', () => { picked.clear(); card.querySelectorAll('.lv-pick, #lv-all').forEach((c) => { c.checked = false; }); bar(); });
+        };
+        return out(`<div class="card" id="lv-list"><div class="card-head"><h3>${done ? 'เสร็จสิ้นแล้ว' : 'รายการคำขอที่ยังไม่เสร็จ'}</h3><span class="muted small">${list.length} รายการ${done ? ' · ออกไปแล้วไม่กลับ / กลับแล้ว / ไม่อนุญาต / ยกเลิก' : ''}${pick && list.length ? ' · ติ๊กเพื่อลบหลายรายการ' : ''}</span></div>${bulk}${this.table(list, true, pick)}${hint}</div>`, bindPick);
       }
       return out(`<div class="card"><div class="card-head"><h3>รอดำเนินการ</h3><span class="muted small">${mine.length ? 'รายการที่คุณอนุมัติหรือบันทึกได้' : 'ไม่มีรายการที่รอคุณ'}</span></div>${this.table(mine.length ? mine : open.slice(0, 20))}</div>
         <div class="notice">${icon('shield-check', 'i16')}<span>ขั้นที่ 1 ครูที่ปรึกษา · ขั้นที่ 2 หัวหน้าระดับ / หัวหน้ากลุ่มบริหารกิจการนักเรียน (คนละคน) · ฝ่ายปกครองบันทึกออก-กลับ · ตรวจสิทธิ์ในฐานข้อมูลทุกขั้นตอน</span></div>`);
@@ -325,5 +346,6 @@ ${this.phoneHtml(x, false)}
   };
   Apps.all.push(app);
   app.signPad = signPad; app.signField = signField; // reused by the nurse acknowledgement
+  app.picked = picked;
   window.LeaveApp = app;
 })();

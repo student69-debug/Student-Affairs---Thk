@@ -218,6 +218,23 @@ const tests = {
     const h = ctx.LeaveApp.table(Store.data.leave);
     assert.match(h, /data-lv-sign="r\/sign1-a.jpg"/); assert.match(h, /data-lv-sign="r\/sign2-b.jpg"/); assert.match(h, />แทนครูที่ปรึกษา</); assert.doesNotMatch(h, /<b>x<\/b>/);
   },
+  'leave bulk delete: tick boxes only when asked (admin list), ticked rows stay ticked, ids escaped; one call deletes many and drops them from the list': async () => {
+    Store.data.leave = [{ id: 'a"1', studentId: '30001', status: 'pending', at: '2' }, { id: 'b2', studentId: '30001', status: 'pending', at: '1' }];
+    assert.doesNotMatch(ctx.LeaveApp.table(Store.data.leave), /lv-pick/, 'no boxes by default (student page, non-admins)');
+    ctx.LeaveApp.picked.clear(); ctx.LeaveApp.picked.add('b2');
+    const h = ctx.LeaveApp.table(Store.data.leave, true, true);
+    assert.equal((h.match(/class="lv-pick"/g) || []).length, 2); assert.match(h, /id="lv-all"/);
+    assert.match(h, /data-id="b2" aria-label="เลือกรายการนี้" checked/); assert.doesNotMatch(h, /data-id="a"1"/);
+    fresh();
+    answer = (c) => ({ data: c.table.startsWith('rpc:leave_delete_many') ? { result: 'ok', deleted: 2 } : [], error: null });
+    assert.equal(await Store.deleteLeaves(['a"1', 'b2'], 'pw'), 'ok');
+    assert.equal(calls.filter((c) => c.table.startsWith('rpc:leave_delete_many')).length, 1, 'one request for all');
+    assert.equal(Store.data.leave.length, 0);
+    answer = (c) => ({ data: c.table.startsWith('rpc:leave_delete_many') ? { result: 'bad_password', deleted: 0 } : [], error: null });
+    Store.data.leave = [{ id: 'c3', studentId: '30001', status: 'pending', at: '1' }];
+    assert.equal(await Store.deleteLeaves(['c3'], 'x'), 'bad_password'); assert.equal(Store.data.leave.length, 1, 'wrong password keeps the list');
+    ctx.LeaveApp.picked.clear();
+  },
   'student page: phone numbers are tap-to-call links, other text stays escaped text': () => {
     const h = ctx.UI.telLinks('092-193-8989, 081-111-2222');
     assert.match(h, /href="tel:0921938989"/); assert.match(h, /href="tel:0811112222"/);

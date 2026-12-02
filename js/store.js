@@ -515,6 +515,16 @@
       if (r === 'ok') await this.refresh('users', 'teacherRooms', 'teacherGrades', 'history');
       return r;
     },
+    // many leave requests at once (admin; one password; each goes to the 30-day bin). returns ok | bad_password | locked
+    async deleteLeaves(ids, password) {
+      const r = check(await sb.rpc('leave_delete_many', { p_ids: ids, p_password: password })) || {};
+      if (r.result === 'ok') {
+        const gone = new Set(ids);
+        setSlot('leave', (this.data.leave || []).filter((x) => !gone.has(x.id)));
+        await Promise.all([this.loadAppTrash('leave'), this.refresh('history')]);
+      }
+      return r.result === 'ok' ? 'ok' : r.result;
+    },
     async deleteItem(kind, id, password) {
       const r = check(await sb.rpc('delete_item', { p_kind: kind, p_id: String(id), p_password: password }));
       const slots = { nurse: ['nurseNow', 'nurseFollow'], case: ['cases', 'progress'], subjects: ['subjects'], discipline: ['records'], inquiry: ['records'] }[kind];
