@@ -717,6 +717,15 @@ const tests = {
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },
+  'search card: none for homeroom teachers in any app, kept for nurse-room / counselling teachers and other roles': () => {
+    const card = (id) => ctx.Apps.searchCard({ id, title: 't', typeLabel: 'x', typeHtml: '' });
+    Store.profile = { id: 't', role: 'teacher', name: 'x' };
+    for (const id of ['behavior', 'care', 'counsel', 'drugs', 'nurse', 'discipline', 'leave']) assert.equal(card(id), '', id);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { nurse_staff: true } };
+    assert.match(card('nurse'), /data-search="nurse"/); assert.equal(card('drugs'), '');
+    Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
+    assert.match(card('nurse'), /data-search="nurse"/);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

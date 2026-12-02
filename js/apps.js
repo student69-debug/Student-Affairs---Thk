@@ -52,6 +52,8 @@
     return rooms.map((r) => 'ม.' + grades[0] + '/' + r).join(', ');
   };
   function searchCard({ id, title, hint = 'ดูว่ามีกี่ราย ใครบ้าง', typeLabel, typeHtml, q = {} }) {
+    // homeroom teachers see only their own rooms: no search card in any app (user, 2 Dec 2026); nurse-room / counselling teachers keep theirs
+    if (Store.user().role === 'teacher' && !(id === 'nurse' && Store.nurseStaff()) && !(id === 'counsel' && Store.counselStaff())) return '';
     const lock = gradeLock(id);
     return `<form class="card bsearch no-print" data-search="${id}"><div class="card-head"><h3>${icon('search', 'i16')} ${esc(title)}</h3><span class="muted small">${esc(hint)}</span></div>
       <div class="card-body bsearch-row">
