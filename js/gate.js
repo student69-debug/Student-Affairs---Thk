@@ -115,7 +115,7 @@
     try { rows = await Store.gateBoard(); } catch (e) { rows = null; err = e.message; }
     const list = root.querySelector('[data-gt-list]');
     if (!rows) { list.innerHTML = `<div class="gt-empty">${icon('wifi-off', 'i28')}<div>เชื่อมต่อไม่ได้ · ลองใหม่อัตโนมัติ<div class="muted">${esc(err)}</div></div></div>`; UI.refreshIcons(); return; }
-    const wait = rows.filter((x) => x.status === 'approved'), gone = rows.filter((x) => x.status !== 'approved');
+    const wait = rows.filter((x) => x.status === 'approved'), gone = rows.filter((x) => x.status !== 'approved').sort((a, b) => String(b.out_at || '').localeCompare(String(a.out_at || ''))); // newest first: a short TV screen shows the latest pickup
     if (seen) announce(wait.filter((x) => !seen.has(x.id)));
     seen = new Set(wait.map((x) => x.id).concat(seen ? [...seen] : []));
     root.querySelector('[data-gt-count]').textContent = `รอออก ${wait.length} คน · ออกแล้ว ${gone.length} คน (30 นาทีล่าสุด)`;

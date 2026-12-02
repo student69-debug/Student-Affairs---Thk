@@ -1020,3 +1020,22 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .role-tabs{padding:0 16px;overflow-x:auto;flex-wrap:nowrap}
 .bulk-bar{position:sticky;top:64px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#eef2ff;border-top:1px solid var(--ink-200);border-bottom:1px solid var(--ink-200)}
 .bulk-bar[hidden]{display:none}
+/* gate TV on a real TV (user, 2 Dec 2026, Xiaomi TV Stick ≈ 960×540 CSS px: "มองไม่เห็นคนที่มารับก่อนหน้านี้" — the gone list sat below the screen):
+   gone cards = pictures beside the text (lines are blocks, so no letter-by-letter squeeze), compact header / empty state on short screens */
+.gt-card.gone .gt-who { grid-template-columns: auto auto minmax(0, 1fr); }
+.gt-card.gone .gt-info { grid-column: auto; }
+.gt-card.gone .gt-pic, .gt-card.gone .gt-pic img, .gt-card.gone .gt-pic svg { width: 90px; }
+.gt-card.gone .gt-pic img, .gt-card.gone .gt-pic svg { height: 115px; }
+.gt-card.gone .gt-info h2 { font-size: 24px; margin-top: 4px; }
+.gt-card.gone .gt-class { font-size: 18px; margin-bottom: 2px; }
+.gt-card.gone .gt-line { font-size: 16px; margin: 2px 0; }
+@media (max-height: 760px) {
+  .gt-head { padding: 8px 18px; gap: 4px 16px; }
+  .gt-head img { width: 40px; height: 40px; }
+  .gt-head b { font-size: 22px; }
+  .gt-clock b { font-size: 26px; }
+  .gt-hint { margin: 8px 18px 0; padding: 6px 12px; font-size: 16px; }
+  .gt main { padding: 10px 18px 16px; gap: 10px; }
+  .gt-empty { padding: 14px; font-size: 20px; }
+  .gt-sub { margin: 0; }
+}
