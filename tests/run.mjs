@@ -563,9 +563,31 @@ const tests = {
     assert.equal(T.staff(), false);
     Store.profile.apps = { cctv_staff: true };
     assert.equal(T.staff(), true); assert.match(T.card(x, true), /data-cv="approve"/);
-    const done = T.card({ ...x, status: 'not_found', result_note: '<i>n</i>' }, true);
+    const done = T.card({ ...x, by_user: 'u9', status: 'not_found', result_note: '<i>n</i>' }, true);
     assert.doesNotMatch(done, /data-cv=/); assert.ok(!done.includes('<i>n'));
     const a = ctx.Apps.get('cctv'); assert.ok(a.staffOnly); assert.equal(a.events('30001').length, 0);
+  },
+  'cctv: requester confirms or sends back until confirmed; checker may replace until then; return note escaped': () => {
+    const T = ctx.CctvApp._test;
+    Store.profile = { id: 'u1', role: 'teacher', name: 'ครู ก', apps: {} };
+    const x = { id: '11111111-2222-3333-4444-555555555555', by_user: 'u1', by_name: 'ก', kind: 'out', req_date: '2026-12-02', req_time: '16:40:00', window_min: 15,
+      places: ['ประตู 1'], status: 'approved', result_photo: '11111111-2222-3333-4444-555555555555/1.jpg', at: '2026-12-02T09:00:00Z' };
+    let h = T.card(x, false);
+    assert.match(h, /data-cv="confirm"/); assert.match(h, /data-cv="return"/); assert.doesNotMatch(h, /data-cv="replace"/);
+    h = T.card({ ...x, confirmed_at: '2026-12-02T10:00:00Z' }, false);
+    assert.doesNotMatch(h, /data-cv="(confirm|return|replace)"/); assert.match(h, /ครูยืนยันแล้ว/);
+    h = T.card({ ...x, status: 'not_found' }, false);
+    assert.match(h, /data-cv="return"/); assert.doesNotMatch(h, /data-cv="confirm"/);
+    h = T.card({ ...x, by_user: 'u2' }, false);
+    assert.doesNotMatch(h, /data-cv="(confirm|return)"/);
+    Store.profile.apps = { cctv_staff: true };
+    assert.match(T.card({ ...x, by_user: 'u2' }, false), /data-cv="replace"/);
+    assert.doesNotMatch(T.card({ ...x, by_user: 'u2', confirmed_at: '2026-12-02T10:00:00Z' }, false), /data-cv="replace"/);
+    h = T.card({ ...x, by_user: 'u2', status: 'pending', returns: 1, return_note: '<img src=x>' }, true);
+    assert.ok(!h.includes('<img src=x>')); assert.match(h, /ครูส่งกลับ ครั้งที่ 1/); assert.match(h, /data-cv="approve"/);
+    T.set([{ ...x, seen_at: '2026-12-02T09:30:00Z' }, { ...x, id: 'b', confirmed_at: 't', seen_at: 't' }]);
+    Store.profile.apps = {};
+    assert.equal(ctx.CctvApp.toConfirm().length, 1);
   },
   'parent bell: decided requests of the last 7 days and finished ปค.03, each once until opened': () => {
     const T = ctx.Parent._test, day = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);

@@ -71,6 +71,8 @@
       const f = CctvApp.forMe().length, u = CctvApp.unseen();
       if (f) out.push(['cctv', `คำร้องขอภาพวงจรปิดรอคุณตรวจสอบ ${f} รายการ`, '#/apps/cctv?tab=review', f]);
       u.forEach((x) => out.push([x.status === 'approved' ? 'image' : 'image-off', x.status === 'approved' ? `ได้รับภาพวงจรปิดแล้ว · คำร้องวันที่ ${UI.fmtDate(x.req_date)}` : `ไม่พบภาพวงจรปิด · คำร้องวันที่ ${UI.fmtDate(x.req_date)}`, '#/apps/cctv?tab=mine', 1]));
+      const c = CctvApp.toConfirm().length;
+      if (c) out.push(['badge-check', `ภาพวงจรปิดรอคุณยืนยัน ${c} รายการ (ตรงไหม?)`, '#/apps/cctv?tab=mine', c]);
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (inqOn()) { const n = Inquiry.forMe().length; if (n) out.push(['file-pen-line', `บันทึกการสอบสวน (ปค.03) รอคุณ ${n} รายการ`, '#/apps/behavior?tab=inquiry', n]); }
