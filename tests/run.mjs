@@ -310,7 +310,8 @@ const tests = {
   },
   'nurse-room teacher: the school list stays inside the nurse app': async () => {
     Store.profile.role = 'teacher';
-    answer = (c) => ({ data: c.table.startsWith('rpc:students_list') ? [{ id: '1', status: 'studying', mine: true }, { id: '2', status: 'studying', mine: false, taught: false }] : [], error: null });
+    // the old one-call list answers (compact function missing); the format itself is tested in 'compact student list'
+    answer = (c) => (c.table.startsWith('rpc:students_list_compact') ? { data: null, error: { message: 'missing' } } : { data: c.table.startsWith('rpc:students_list') ? [{ id: '1', status: 'studying', mine: true }, { id: '2', status: 'studying', mine: false, taught: false }] : [], error: null });
     await Store.refresh('students');
     assert.deepEqual(Array.from(Store.activeStudents(), (s) => s.id), ['1']);
     assert.deepEqual(Array.from(Store.nurseStudents(), (s) => s.id), ['1', '2']);
@@ -371,6 +372,19 @@ const tests = {
     assert.equal(t.repeats(given, ['พาราเซตามอล'], 'a').length, 0);
     assert.equal(t.repeats(given, ['ยาแก้แพ้'], 'b').length, 0);
     assert.deepEqual(Array.from(t.newDrugs(['พาราเซตามอล', 'ยาแก้แพ้', 'ทำแผล'], ['พาราเซตามอล'])), ['ยาแก้แพ้']);
+  },
+  'compact student list: decodes to the same rows students_list gives; falls back to the old list when the function is missing': async () => {
+    const full = { id: '30001', cid: '1234567890123', prefix: 'ด.ช.', first_name: 'ก', last_name: 'ข', nick: '', grade: 4, room: 12, no: 1, advisor: 'ครู ก, ครู ข', guardian: 'แม่', guardian_phone: '081', address: '', status: 'studying', photo_path: '30001.jpg', mine: true, taught: false, student_phone: null, father_name: '', father_phone: '', mother_name: '', mother_phone: '' };
+    const other = { ...full, id: '30002', advisor: '0', status: 'moved', photo_path: null, mine: false, taught: null, cid: '' };
+    const enc = (o, a, p) => [o.id, o.cid, o.prefix, o.first_name, o.last_name, o.nick, o.grade, o.room, o.no, a, o.guardian, o.guardian_phone, o.address, o.status === 'studying' ? null : o.status, p, o.mine === null ? null : +o.mine, o.taught === null ? null : +o.taught, o.student_phone, o.father_name, o.father_phone, o.mother_name, o.mother_phone];
+    const out = Store.decodeStudents({ v: 1, a: { '4/12': 'ครู ก, ครู ข' }, r: [enc(full, 0, 1), enc(other, '0', null)] });
+    assert.equal(JSON.stringify(out[0]), JSON.stringify(full));
+    assert.equal(JSON.stringify(out[1]), JSON.stringify(other), 'an advisor literally "0" stays text, null taught stays null');
+    fresh();
+    answer = (c) => (c.table.startsWith('rpc:students_list_compact') ? { data: null, error: { message: 'Could not find the function' } } : { data: [full], error: null });
+    await Store.refresh('students');
+    assert.ok(calls.some((c) => c.table.startsWith('rpc:students_list_json')), 'fallback used');
+    assert.equal(Store.data.students[0].id, '30001');
   },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();

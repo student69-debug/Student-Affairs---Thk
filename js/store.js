@@ -105,12 +105,34 @@
     async incidentPeople() { return (await paged((a, b) => sb.rpc('incident_people').range(a, b))).map((r) => ({ incidentId: r.incident_id, studentId: r.student_id, involvement: r.involvement })); },
   };
 
+  // students_list_compact (2 Dec 2026): rows as value lists (≈half the bytes); back to the named-field rows students_list gives.
+  // a: room → advisor (a row's number 0 = the room's advisor), photo 1 = '<id>.jpg', status null = studying, 0/1 = false/true
+  const SCOLS = ['id', 'cid', 'prefix', 'first_name', 'last_name', 'nick', 'grade', 'room', 'no', 'advisor', 'guardian', 'guardian_phone', 'address', 'status', 'photo_path', 'mine', 'taught', 'student_phone', 'father_name', 'father_phone', 'mother_name', 'mother_phone'];
+  function decodeStudents(j) {
+    const adv = (j && j.a) || {};
+    return ((j && j.r) || []).map((v) => {
+      const o = {};
+      SCOLS.forEach((c, i) => { o[c] = v[i]; });
+      if (typeof o.advisor === 'number') o.advisor = adv[o.grade + '/' + o.room] ?? null;
+      if (typeof o.photo_path === 'number') o.photo_path = o.id + '.jpg';
+      if (o.status === null) o.status = 'studying';
+      o.mine = o.mine === null ? null : o.mine === 1;
+      o.taught = o.taught === null ? null : o.taught === 1;
+      return o;
+    });
+  }
+  async function studentRows() {
+    const r = await sb.rpc('students_list_compact');
+    if (!r.error) return decodeStudents(r.data);
+    // the database function not installed yet (or an older database): the previous one-call list
+    return check(await sb.rpc('students_list_json')) || [];
+  }
   async function fetchAll(kind) {
     if (CUSTOM[kind]) return CUSTOM[kind]();
     const m = MAPS[kind];
     // students come through students_list(): everyone sees the directory, personal fields only for own scope
     // students: one call (students_list_json) so the list is computed once, not once per 1000-row page
-    const rows = kind === 'students' ? (check(await sb.rpc('students_list_json')) || []) : await paged((a, b) => {
+    const rows = kind === 'students' ? await studentRows() : await paged((a, b) => {
       let q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')).range(a, b);
       if (m.order) q = q.order(m.order, { ascending: !m.desc });
       if (m.order !== 'id' && m.cols.some((c) => c[1] === 'id')) q = q.order('id');
@@ -144,6 +166,7 @@
 
   const Store = {
     sb,
+    decodeStudents,
     data: null,
     profile: null,
     directory: [],
