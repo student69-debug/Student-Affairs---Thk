@@ -190,8 +190,11 @@
     if (!x || !c || !['approved', 'out', 'returned'].includes(x.status)) return;
     const pass = { studentId: x.student_id, leaveDate: x.leave_date, docNo: x.doc_no, docYear: x.doc_year, outPlan: x.out_plan, backPlan: x.back_plan, returns: x.returns, reason: x.reason, detail: x.detail,
       pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at,
-      approveName: x.approve_name, approveAt: x.approve_at, outAt: x.out_at, backAt: x.back_at, log: x.log || [] };
-    Apps.showReport({ title: `ใบขออนุญาตออกนอกบริเวณโรงเรียน (ปค.22)${x.doc ? ' ที่ ' + x.doc : ''}`, studentId: x.student_id, html: L().pk22(pass, c) });
+      approveName: x.approve_name, approveAt: x.approve_at, outAt: x.out_at, backAt: x.back_at, log: x.log || [], advisorSign: x.advisor_sign, approveSign: x.approve_sign };
+    Apps.showReport({ title: `ใบขออนุญาตออกนอกบริเวณโรงเรียน (ปค.22)${x.doc ? ' ที่ ' + x.doc : ''}`, studentId: x.student_id, html: L().pk22(pass, c),
+      // the two approval signatures (the database lets a parent open only these files of a finished pass); a failed link leaves the name line
+      after: async (root) => { const p = [pass.advisorSign, pass.approveSign].filter(Boolean); if (!p.length) return; const m = await Store.leaveUrls(p).catch(() => new Map());
+        root.querySelectorAll('img[data-lv]').forEach((img) => { const v = m.get(img.dataset.lv); if (v) img.src = v; else img.style.visibility = 'hidden'; }); } });
   }
   function bindLeave(root, gate) {
     root.querySelectorAll('[data-pv-doc]').forEach((b) => b.addEventListener('click', () => showDoc(b.dataset.pvDoc)));
