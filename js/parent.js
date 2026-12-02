@@ -174,10 +174,12 @@
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
         <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div>
         ${L().signField('ผู้ปกครอง')}</div>
-        <div class="notice">${icon('info', 'i16')}<span>คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
+        <div class="notice">${icon('info', 'i16')}<span>ยื่นได้วันละ 1 ครั้งต่อนักเรียน (ยื่นผิดให้ยกเลิกคำขอเดิมก่อน) · คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
       onSubmit: async (v) => {
         // the parent signs on screen; the file goes in first under a new request id, the database checks it is theirs (user, 2 Dec 2026)
         if (pad.empty()) { UI.toast('ผู้ปกครองลงลายมือชื่อก่อน'); return false; }
+        // one request per student per day (user, 2 Dec 2026; the database refuses too) — told before the signature is uploaded
+        if (leaves.some((x) => x.student_id === sid && x.leave_date === v.leaveDate && x.status !== 'cancelled')) { UI.toast('นักเรียนคนนี้มีคำขอของวันที่นี้แล้ว (ยื่นได้วันละ 1 ครั้ง ถ้ายื่นผิดให้ยกเลิกคำขอเดิมก่อน)'); return false; }
         const id = crypto.randomUUID(), sign = `${id}/parent-sign-${Date.now().toString(36)}.jpg`;
         const up = await Store.sb.storage.from('leave-photos').upload(sign, await pad.blob(), { contentType: 'image/jpeg', cacheControl: '3600' });
         if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
