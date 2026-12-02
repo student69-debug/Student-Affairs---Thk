@@ -192,6 +192,15 @@
   };
   // perf / race guard (2 Dec 2026): every fetch of a kind gets a number; only the newest one may write the slot
   const gen = {};
+  // one running load per key (2 Dec 2026): a redraw while it runs gets the same promise instead of a second request;
+  // fresh = asked after a write → waits for the running one, then loads again (so an older reply never wins)
+  const running = {};
+  function share(key, fresh, make) {
+    const cur = running[key];
+    if (cur && !fresh) return cur;
+    const p = (cur ? cur.catch(() => {}).then(make) : make()).finally(() => { if (running[key] === p) delete running[key]; });
+    return (running[key] = p);
+  }
   async function fetchFresh(kinds) {
     const mine = kinds.map((k) => (gen[k] = (gen[k] || 0) + 1));
     // two or more bundle kinds → one app_bundle call (in parallel with the rest, e.g. the student list); a single kind → its own request
@@ -475,19 +484,15 @@
       if (!need.length) return null;
       // two renders overlapping must share one fetch: a second fetch would make the first one's reply "old", and each new
       // render would start another, so the page stayed on "กำลังโหลด…" forever (2 Dec 2026)
-      const key = need.join(',');
-      this._pending = this._pending || {};
-      if (this._pending[key]) return this._pending[key];
-      return (this._pending[key] = fetchFresh(need)
+      return share('page:' + need.join(','), false, () => fetchFresh(need)
         .then(() => need.forEach((k) => this.loaded.add(k)))
-        .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); })
-        .finally(() => { delete this._pending[key]; }));
+        .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); }));
     },
     // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
     ensureHistory(fresh) {
       if (this.histLoaded && !fresh) return null;
-      return fetchFresh(['history']).then(() => { this.histLoaded = true; })
-        .catch((e) => { if (window.UI) UI.toast('โหลดประวัติไม่สำเร็จ: ' + e.message); });
+      return share('history', fresh, () => fetchFresh(['history']).then(() => { this.histLoaded = true; })
+        .catch((e) => { if (window.UI) UI.toast('โหลดประวัติไม่สำเร็จ: ' + e.message); }));
     },
 
     /* ---- writes ---- */
@@ -552,8 +557,8 @@
     ensureBin(bin, fresh) {
       this.binLoaded = this.binLoaded || {};
       if (!this.binOk(bin) || (this.binLoaded[bin] && !fresh)) return null;
-      const load = bin === 'registry' ? this.loadTrash() : bin === 'counsel' ? this.loadCaseTrash() : this.loadAppTrash(bin);
-      return load.catch((e) => { if (window.UI) UI.toast('โหลดรายการที่ลบไว้ไม่สำเร็จ: ' + e.message); }).finally(() => { this.binLoaded[bin] = true; });
+      return share('bin:' + bin, fresh, () => (bin === 'registry' ? this.loadTrash() : bin === 'counsel' ? this.loadCaseTrash() : this.loadAppTrash(bin))
+        .catch((e) => { if (window.UI) UI.toast('โหลดรายการที่ลบไว้ไม่สำเร็จ: ' + e.message); }).finally(() => { this.binLoaded[bin] = true; }));
     },
     async loadCaseTrash() {
       this.data.caseTrash = (check(await sb.rpc('case_trash_list')) || []).map((r) => ({ id: r.id, studentId: r.student_id, openDate: r.open_date, sessions: r.sessions_n, deletedAt: r.deleted_at, by: r.deleted_by_name || '', purgeAt: r.purge_at }));
@@ -685,11 +690,10 @@
     insurance: new Map(),
     ensureInsurance(fresh) {
       if (!this.appOk('nurse') || (this.insLoaded && !fresh)) return null;
-      const y = this.data.settings.year;
-      return paged((a, b) => sb.from('student_insurance').select('student_id,year,insurer,source,by_name,updated_at').eq('year', y).order('student_id').range(a, b))
+      return share('insurance', fresh, () => paged((a, b) => sb.from('student_insurance').select('student_id,year,insurer,source,by_name,updated_at').eq('year', this.data.settings.year).order('student_id').range(a, b))
         .then((rows) => { this.insurance = new Map(rows.map((r) => [r.student_id, { insurer: r.insurer, source: r.source, by: r.by_name, updatedAt: r.updated_at }])); })
         .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลประกันไม่สำเร็จ: ' + e.message); })
-        .finally(() => { this.insLoaded = true; });
+        .finally(() => { this.insLoaded = true; }));
     },
     canInsurance() { return this.isAdmin() || this.nurseStaff(); },
     /* ---- days each staff account used the system (only the date): ping once a Bangkok day while the page is open; admin reads a summary ---- */
@@ -717,10 +721,10 @@
     activity: null, // Map user id → { last, d7, d30 } (admin, loaded when ทะเบียนครู opens)
     ensureActivity(fresh) {
       if (!this.isAdmin() || (this.activity && !fresh)) return null;
-      return sb.rpc('admin_activity').then(({ data, error }) => {
+      return share('activity', fresh, () => sb.rpc('admin_activity').then(({ data, error }) => {
         if (error) throw error;
         this.activity = new Map((data || []).map((r) => [r.user_id, { last: r.last_day, d7: r.d7, d30: r.d30 }]));
-      }).catch((e) => { this.activity = new Map(); if (window.UI) UI.toast('โหลดข้อมูลการใช้งานไม่สำเร็จ: ' + e.message); });
+      }).catch((e) => { this.activity = new Map(); if (window.UI) UI.toast('โหลดข้อมูลการใช้งานไม่สำเร็จ: ' + e.message); }));
     },
     async insuranceImport(cids, insurer, replace) { const r = check(await sb.rpc('insurance_import', { p_year: this.data.settings.year, p_insurer: insurer, p_cids: cids, p_replace: replace })); await this.ensureInsurance(true); return r; },
     async insuranceSet(id, paid) { const r = check(await sb.rpc('insurance_set', { p_student: id, p_year: this.data.settings.year, p_paid: paid })); await this.ensureInsurance(true); return r; },

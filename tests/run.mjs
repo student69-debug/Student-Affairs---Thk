@@ -321,6 +321,13 @@ const tests = {
     assert.equal(calls.length, n);
     await Store.ensureBin('behavior', true);                 // tab entered again: fresh
     assert.equal(calls.length, n + 1);
+    Store.binLoaded = {};
+    const a = Store.ensureBin('behavior', true), b = Store.ensureBin('behavior', false); // two redraws while it loads
+    assert.equal(a, b, 'a redraw during the load shares it');
+    await a;
+    assert.equal(calls.length, n + 2, 'one request, not two');
+    await Promise.all([Store.ensureBin('behavior', true), Store.ensureBin('behavior', true)]);
+    assert.equal(calls.length, n + 4, 'asked fresh twice (after a write): waits, then loads again');
     Store.binOk = () => false;
     assert.equal(Store.ensureBin('drugs', true), null);
     Store.binOk = was;
