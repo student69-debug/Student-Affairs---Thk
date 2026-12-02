@@ -556,9 +556,11 @@
     // bin of one app ('registry', 'counsel' or an app id): a promise while it must be fetched (first time, or fresh = tab just entered), else null
     ensureBin(bin, fresh) {
       this.binLoaded = this.binLoaded || {};
-      if (!this.binOk(bin) || (this.binLoaded[bin] && !fresh)) return null;
+      // tab entered again within a minute of the last load: keep that list (own deletes / restores reload the bin themselves)
+      if (!this.binOk(bin) || (this.binLoaded[bin] && (!fresh || Date.now() - this.binLoaded[bin] < 60000))) return null;
       return share('bin:' + bin, fresh, () => (bin === 'registry' ? this.loadTrash() : bin === 'counsel' ? this.loadCaseTrash() : this.loadAppTrash(bin))
-        .catch((e) => { if (window.UI) UI.toast('โหลดรายการที่ลบไว้ไม่สำเร็จ: ' + e.message); }).finally(() => { this.binLoaded[bin] = true; }));
+        .then(() => { this.binLoaded[bin] = Date.now(); })
+        .catch((e) => { this.binLoaded[bin] = Date.now() - 60000; if (window.UI) UI.toast('โหลดรายการที่ลบไว้ไม่สำเร็จ: ' + e.message); }));
     },
     async loadCaseTrash() {
       this.data.caseTrash = (check(await sb.rpc('case_trash_list')) || []).map((r) => ({ id: r.id, studentId: r.student_id, openDate: r.open_date, sessions: r.sessions_n, deletedAt: r.deleted_at, by: r.deleted_by_name || '', purgeAt: r.purge_at }));

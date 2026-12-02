@@ -319,15 +319,18 @@ const tests = {
     const n = calls.length;
     assert.equal(Store.ensureBin('behavior', false), null); // same tab redrawn: no new fetch
     assert.equal(calls.length, n);
-    await Store.ensureBin('behavior', true);                 // tab entered again: fresh
+    assert.equal(Store.ensureBin('behavior', true), null, 'tab entered again within a minute: the list just loaded is kept');
+    Store.binLoaded.behavior -= 61000;
+    await Store.ensureBin('behavior', true);                 // tab entered again after a minute: fresh
     assert.equal(calls.length, n + 1);
     Store.binLoaded = {};
     const a = Store.ensureBin('behavior', true), b = Store.ensureBin('behavior', false); // two redraws while it loads
     assert.equal(a, b, 'a redraw during the load shares it');
     await a;
     assert.equal(calls.length, n + 2, 'one request, not two');
+    Store.binLoaded.behavior -= 61000;
     await Promise.all([Store.ensureBin('behavior', true), Store.ensureBin('behavior', true)]);
-    assert.equal(calls.length, n + 4, 'asked fresh twice (after a write): waits, then loads again');
+    assert.equal(calls.length, n + 4, 'asked fresh twice at once: waits, then loads again');
     Store.binOk = () => false;
     assert.equal(Store.ensureBin('drugs', true), null);
     Store.binOk = was;
