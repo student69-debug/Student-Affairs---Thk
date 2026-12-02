@@ -537,6 +537,9 @@ details.card>summary::-webkit-details-marker{display:none}
 .bf-bar{flex-wrap:wrap}
 .bf-dates{display:flex;align-items:center;gap:6px}
 .bf-dates .input{width:150px}
+@media (max-width:640px){.bf-dates{flex:1 1 100%;min-width:0}.bf-dates .input{width:auto;flex:1 1 0;min-width:0}}
+/* phones: tables already scroll sideways; stop columns shrinking to one word per line */
+@media (max-width:640px){.tbl-wrap>.tbl td:not(:has(>input[type=checkbox])),.tbl-wrap>.tbl th:not(:has(>input[type=checkbox])){min-width:96px}}
 .bf-sum{padding:10px 20px;font-size:14px;color:var(--ink-700);border-bottom:1px solid var(--ink-200)}
 .signup-done ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}
 .signup-done .mail{font-weight:600;color:var(--navy-800);word-break:break-all}
