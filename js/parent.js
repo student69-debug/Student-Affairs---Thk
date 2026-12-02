@@ -160,13 +160,14 @@
   }
   function openLeave(sid, gate) {
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const d = new Date(), now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); // device clock, user 2 Dec 2026
     UI.dialog({ title: 'ยื่นขออนุญาตออกนอกโรงเรียน', submitLabel: 'ยื่นคำขอ',
       body: `<div class="form-grid">
         <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="leaveDate" value="${today}" min="${today}" required></div>
-        <div class="field"><label>เวลาที่ขอออก</label><input class="input" type="time" name="outPlan"></div>
-        <div class="field"><label>เหตุผล <span class="req">*</span></label><select class="select" name="reason">${Object.entries(L().REASONS).filter(([k]) => k !== 'activity').map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+        <div class="field"><label>เวลาที่ขอออก</label><input class="input" type="time" name="outPlan" value="${now}"></div>
         <div class="field"><label>หลังออกจากโรงเรียน</label><select class="select" name="returns">${L().RETURNS_OPTS}</select></div>
         <div class="field"><label>เวลาที่จะกลับ (ถ้ากลับมาเรียนต่อ)</label><input class="input" type="time" name="backPlan"></div>
+        <div class="field"><label>เหตุผล <span class="req">*</span></label><select class="select" name="reason">${Object.entries(L().REASONS).filter(([k]) => k !== 'activity').map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
         <div class="field full"><label>กิจธุระ / รายละเอียด <span class="req">*</span></label><textarea class="textarea" name="detail" maxlength="1000" required placeholder="เช่น ไปพบแพทย์ตามนัด" style="min-height:56px"></textarea></div>
         <div class="field"><label>ชื่อผู้ปกครองที่มารับ <span class="req">*</span></label><input class="input" name="pickupName" maxlength="200" required></div>
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
