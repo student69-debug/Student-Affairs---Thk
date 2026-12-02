@@ -166,19 +166,23 @@
         <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="leaveDate" value="${today}" min="${today}" required></div>
         <div class="field"><label>เวลาที่ขอออก</label><input class="input" type="time" name="outPlan" value="${now}"></div>
         <div class="field"><label>หลังออกจากโรงเรียน</label><select class="select" name="returns">${L().RETURNS_OPTS}</select></div>
-        <div class="field"><label>เวลาที่จะกลับ (ถ้ากลับมาเรียนต่อ)</label><input class="input" type="time" name="backPlan"></div>
-        <div class="field"><label>เหตุผล <span class="req">*</span></label><select class="select" name="reason">${Object.entries(L().REASONS).filter(([k]) => k !== 'activity').map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
-        <div class="field full"><label>กิจธุระ / รายละเอียด <span class="req">*</span></label><textarea class="textarea" name="detail" maxlength="1000" required placeholder="เช่น ไปพบแพทย์ตามนัด" style="min-height:56px"></textarea></div>
+        <div class="field" id="pv-back"><label>เวลาที่จะกลับ (ถ้ากลับมาเรียนต่อ)</label><input class="input" type="time" name="backPlan"></div>
+        <div class="field"><label>ประเภทการขออนุญาตกิจธุระ <span class="req">*</span></label><select class="select" name="reason">${Object.entries(L().REASONS).filter(([k]) => k !== 'activity').map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+        <div class="field full"><label>รายละเอียด (ระบุเหตุผลสั้น ๆ) <span class="req">*</span></label><textarea class="textarea" name="detail" maxlength="1000" required placeholder="เช่น ไปพบแพทย์ตามนัด" style="min-height:56px"></textarea></div>
         <div class="field"><label>ชื่อผู้ปกครองที่มารับ <span class="req">*</span></label><input class="input" name="pickupName" maxlength="200" required></div>
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
         <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div></div>
         <div class="notice">${icon('info', 'i16')}<span>คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
       onSubmit: async (v) => {
-        await Store.parentLeaveSave({ student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
+        await Store.parentLeaveSave({ student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
           detail: v.detail.trim(), pickup_name: v.pickupName.trim(), pickup_relation: v.pickupRelation.trim(), pickup_phone: v.pickupPhone.trim() });
         UI.toast('ยื่นคำขอแล้ว · รอครูที่ปรึกษาให้ความเห็น');
         render(gate);
       } });
+    // going home = no time back (user, 2 Dec 2026)
+    const ret = document.querySelector('#dialog-root [name="returns"]'), back = document.getElementById('pv-back');
+    const sync = () => { back.hidden = ret.value === 'false'; if (back.hidden) back.querySelector('input').value = ''; };
+    ret.addEventListener('change', sync); sync();
   }
   // the finished form ปค.22, only after both steps are given (the database lists only this parent's own child)
   function showDoc(id) {
