@@ -67,7 +67,16 @@
       });
     } catch (e) { /* no sound device */ }
   }
+  // Android TV / Fully Kiosk (user, 2 Dec 2026: the TV did not read names): Android WebView has no speechSynthesis, so use
+  // Fully's own Android text-to-speech (Fully settings: Advanced Web Settings → Enable JavaScript Interface; Thai TTS voice on the device)
+  const fullyTts = () => !!(window.fully && typeof fully.textToSpeech === 'function');
+  function fullySay(text) {
+    for (const args of [[text, 'th_TH', '', true], [text, 'th_TH'], [text]]) {
+      try { fully.textToSpeech(...args); return; } catch (e) { /* older Fully: fewer arguments */ }
+    }
+  }
   function speak(text) {
+    if (fullyTts()) return fullySay(text);
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'th-TH'; u.rate = 0.9;
@@ -97,7 +106,13 @@
       hint.innerHTML = `${icon('hand', 'i16')} แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียงเรียกชื่อ`;
     }
     const nv = root.querySelector('[data-gt-novoice]');
-    if (nv) nv.hidden = !soundOn || !window.speechSynthesis || !!thaiVoice();
+    if (nv) {
+      const none = !fullyTts() && !window.speechSynthesis;
+      nv.hidden = !soundOn || fullyTts() || (!none && !!thaiVoice());
+      nv.innerHTML = `${icon('info', 'i16')} ${none
+        ? 'เบราว์เซอร์นี้อ่านชื่อไม่ได้ มีแค่เสียงกริ่ง · ถ้าใช้ Fully Kiosk: Settings → Advanced Web Settings → เปิด Enable JavaScript Interface แล้วเปิดแอปใหม่'
+        : 'เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะมีแค่เสียงกริ่ง (ติดตั้งเสียงภาษาไทยในการตั้งค่าเครื่อง: Text-to-speech / Google TTS)'}`;
+    }
     UI.refreshIcons();
   }
 
@@ -169,5 +184,5 @@
     UI.refreshIcons();
     draw();
   }
-  window.Gate = { render, _test: { toPass, card, sayText } };
+  window.Gate = { render, _test: { toPass, card, sayText, speak } };
 })();

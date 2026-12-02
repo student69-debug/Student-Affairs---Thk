@@ -624,6 +624,12 @@ const tests = {
     assert.match(say({ student: { prefix: 'น.ส.', first: 'ค', last: 'ง', grade: 6, room: 1 }, pickup_name: 'y' }), /^ประกาศ นางสาวค ง .* ผู้ปกครองมารับ$/);
     assert.match(say({ student: { prefix: 'นาย', first: 'จ', last: 'ฉ', grade: 5, room: 3 } }), /^ประกาศ นายจ ฉ .*ออกนอกโรงเรียน$/);
   },
+  'gate TV voice on Android TV: uses Fully Kiosk text-to-speech in Thai when it is there, falling back to fewer arguments': () => {
+    const said = [];
+    ctx.fully = { textToSpeech: (...a) => { if (a.length > 2) throw new Error('old Fully'); said.push(a); } };
+    try { ctx.Gate._test.speak('ทดสอบ'); } finally { delete ctx.fully; }
+    assert.deepEqual(said, [['ทดสอบ', 'th_TH']]);
+  },
   'gate TV: approved pass shows the form and the pickup photo, a pass that left is small, every value escaped': () => {
     const t = ctx.Gate._test;
     const row = { id: 'a', student_id: '40166', status: 'approved', doc_no: 3, doc_year: 2569, leave_date: '2026-11-28', out_plan: '10:30:00', returns: false, reason: 'doctor',
