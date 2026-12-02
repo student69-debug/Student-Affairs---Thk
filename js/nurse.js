@@ -406,7 +406,7 @@
       const t = Store.termKey(), cur = all().filter((x) => x.term === t), td = all().filter((x) => dayOf(x.at) === today());
       const sent = cur.filter((x) => x.outcome === 'home' || x.outcome === 'hospital');
       const cards = `<div class="grid nurse-cards">
-          ${Apps.stat('bed', 'กำลังพักอยู่', now().length, 'คน', '', 'ครูทุกคนเห็นบอร์ดนี้', '#/apps/nurse?tab=overview&go=nurse-board')}
+          ${Apps.stat('bed', 'กำลังพักอยู่', now().length, 'คน', '', (Store.user().role === 'teacher' && !Store.canNurse() ? 'เฉพาะนักเรียนในที่ปรึกษา' : 'ครูทุกคนเห็นบอร์ดนี้'), '#/apps/nurse?tab=overview&go=nurse-board')}
           ${Apps.stat('calendar-check', 'วันนี้', td.length, 'ครั้ง', '', `${new Set(td.map((x) => x.studentId)).size} คน`, '#/apps/nurse?tab=records&from=' + today() + '&to=' + today())}
           ${Apps.stat('file-text', 'ภาคเรียนนี้', cur.length, 'ครั้ง', '', `${new Set(cur.map((x) => x.studentId)).size} คน · ภาคเรียน ${t}`, '#/apps/nurse?tab=records')}
           ${Apps.stat('ambulance', 'กลับบ้าน / ส่ง รพ.', sent.length, 'ครั้ง', 'red', `กลับบ้าน ${sent.filter((x) => x.outcome === 'home').length} · ส่ง รพ. ${sent.filter((x) => x.outcome === 'hospital').length}`, '#/apps/nurse?tab=records&outcome=home,hospital')}
@@ -451,7 +451,8 @@
       const r = Store.user().role;
       if (Store.isAdmin() || r === 'counselor' || r === 'inspector') return 'คุณเห็นบันทึกห้องพยาบาลของนักเรียนทั้งโรงเรียน';
       if (r === 'grade_head') return 'คุณเห็นรายละเอียดของนักเรียนทุกระดับชั้น · แก้ไขได้เฉพาะระดับชั้นที่ดูแลและรายการที่คุณบันทึกเอง · บอร์ด "กำลังพักอยู่" ครูทุกคนเห็น (ไม่มีอาการ)';
-      return 'คุณเห็นรายละเอียดของนักเรียนในห้องที่ปรึกษา และรายการที่คุณบันทึกเอง — ครูทุกคนบันทึกนักเรียนคนใดก็ได้ · บอร์ด "กำลังพักอยู่" ครูทุกคนเห็น (ไม่มีอาการ)';
+      if (Store.nurseStaff()) return 'คุณเป็นครูห้องพยาบาล: บันทึกและดูบันทึกของนักเรียนทุกห้องได้';
+      return 'คุณเห็นเฉพาะนักเรียนในห้องที่ปรึกษา (การเข้าพัก ประกันอุบัติเหตุ แพ้ยา / โรคประจำตัว) · ครูห้องพยาบาลเป็นผู้บันทึก · ได้รับแจ้งเตือนเมื่อนักเรียนในที่ปรึกษาเข้าห้องพยาบาล';
     },
 
     /* ---- แท็บ แพ้ยา / โรคประจำตัว ---- */
