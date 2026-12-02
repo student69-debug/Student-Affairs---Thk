@@ -456,6 +456,23 @@ const tests = {
     await fire('message', { data: { badge: 0 } });
     assert.equal(badges.at(-1), 0, '0 clears the badge');
   },
+  'program-file cache: versioned js/css/pictures of this site come from the cache after the first time, an older version is deleted; pages, unversioned files, other sites and writes are not touched': async () => {
+    const on = {}, net = [], store = new Map();
+    const sw = { addEventListener: (t, f) => { on[t] = f; }, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://site.test', hostname: 'site.test' }, registration: {}, navigator: {} };
+    const cache = { match: async (r) => store.get(r.url), put: async (r, res) => { store.set(r.url, res); }, keys: async () => [...store.keys()].map((url) => ({ url })), delete: async (k) => store.delete(k.url) };
+    const fetchFn = async (r) => { net.push(r.url); return { ok: true, type: 'basic', body: r.url, clone() { return { ...this, cached: true }; } }; };
+    const c2 = vm.createContext({ self: sw, caches: { open: async () => cache }, fetch: fetchFn, URL, Response: class {}, Promise, Number, Math });
+    vm.runInContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), c2);
+    const get = async (url, method = 'GET') => { let res, wait = []; on.fetch({ request: { url, method }, respondWith: (p) => { res = p; }, waitUntil: (p) => wait.push(p) }); if (!res) return 'network'; const out = await res; await Promise.all(wait); return out; };
+    await get('https://site.test/js/main.js?v=1');
+    assert.equal((await get('https://site.test/js/main.js?v=1')).cached, true, 'second time from the cache');
+    assert.equal(net.length, 1);
+    await get('https://site.test/js/main.js?v=2');
+    assert.deepEqual([...store.keys()], ['https://site.test/js/main.js?v=2'], 'old version removed');
+    for (const u of ['https://site.test/index.html', 'https://site.test/', 'https://site.test/js/main.js', 'https://x.supabase.co/rest/v1/rpc/app_bundle?v=1', 'https://site.test/survey.html?v=1'])
+      assert.equal(await get(u), 'network', 'not touched: ' + u);
+    assert.equal(await get('https://site.test/js/main.js?v=3', 'POST'), 'network');
+  },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();
     await Store.refresh('rules');
