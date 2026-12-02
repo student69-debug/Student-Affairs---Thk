@@ -473,7 +473,15 @@
     ensurePage(path) {
       const need = (pageKinds(path) || []).filter((k) => !this.loaded.has(k));
       if (!need.length) return null;
-      return fetchFresh(need).catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); });
+      // two renders overlapping must share one fetch: a second fetch would make the first one's reply "old", and each new
+      // render would start another, so the page stayed on "กำลังโหลด…" forever (2 Dec 2026)
+      const key = need.join(',');
+      this._pending = this._pending || {};
+      if (this._pending[key]) return this._pending[key];
+      return (this._pending[key] = fetchFresh(need)
+        .then(() => need.forEach((k) => this.loaded.add(k)))
+        .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); })
+        .finally(() => { delete this._pending[key]; }));
     },
     // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
     ensureHistory(fresh) {

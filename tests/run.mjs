@@ -802,6 +802,10 @@ const tests = {
     Store.profile.apps = {};
     await Store.ensurePage('apps/drugs');
     assert.ok(calls.some((c) => c.table === 'drug_cases'), 'an app switched on later loads when opened');
+    const a = Store.ensurePage('apps/nurse'), b = Store.ensurePage('apps/nurse');
+    assert.ok(a && a === b, 'two renders at once share one fetch');
+    await a;
+    assert.equal(Store.ensurePage('apps/nurse'), null, 'overlapping renders still end loaded (no endless "loading")');
     Store.drop('nurseHealth', 'x'); Store.merge('gradeStaff', []);
   },
   'app bundle: sign-in asks the database once for every app list, maps the rows, and falls back one by one for lists it did not return': async () => {

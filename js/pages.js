@@ -388,6 +388,7 @@
         <input class="input grow" id="tf-q" placeholder="ค้นหาชื่อ / อีเมล" value="${esc(q.q || '')}">
         <select class="select" id="tf-role" aria-label="บทบาท"><option value="">ทุกบทบาท</option>${roleOpts.map(([k, l]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${count(k)})</option>`).join('')}
           <optgroup label="กลุ่ม">${Object.entries(GROUPS).map(([k, [l]]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${nOf(k)})</option>`).join('')}</optgroup></select>
+        <select class="select" id="tf-grade" aria-label="ระดับชั้น"><option value="">ทุกระดับชั้น</option>${[1, 2, 3, 4, 5, 6].map((g) => `<option value="${g}" ${+q.grade === g ? 'selected' : ''}>ม.${g}</option>`).join('')}</select>
       </div>
       <div class="bulk-bar" id="tf-bulk" hidden><b id="tf-n"></b>
         <button type="button" class="btn secondary sm" data-action="users-bulk-role">${icon('user-cog', 'i16')}เปลี่ยนบทบาท</button>
@@ -398,16 +399,22 @@
       after: () => {
         const $ = (id) => document.getElementById(id);
         const draw = () => {
-          const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value;
+          const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value;
           Apps.markStats(href(r));
           const list = staff.filter((u) => inRole(u, r) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
+          if (g) {
+            // chosen grade: homeroom teachers of that grade by room, then grade heads of it; others are left out
+            const key = (u) => { const rm = Store.roomsOf(u.id).find((x) => x.grade === g); return rm ? rm.room : Store.gradesOf(u.id).includes(g) ? 1000 : null; };
+            const keyed = list.map((u) => [key(u), u]).filter(([k]) => k !== null).sort((a, b) => a[0] - b[0] || (a[1].name || '').localeCompare(b[1].name || '', 'th'));
+            list.length = 0; keyed.forEach(([, u]) => list.push(u));
+          }
           $('tf-out').innerHTML = `<div class="card-body muted small" style="padding:10px 20px;border-bottom:1px solid var(--ink-200)">${list.length} คน · ติ๊กหน้าชื่อเพื่อแก้หลายคนพร้อมกัน</div>` + usersTable(list, true, picked);
           document.querySelectorAll('#tf-tabs [data-rt]').forEach((b) => b.classList.toggle('on', b.dataset.rt === r));
           bar();
           UI.refreshIcons();
         };
         const bar = () => { $('tf-bulk').hidden = !picked.size; $('tf-n').textContent = `เลือก ${picked.size} คน`; };
-        ['tf-q', 'tf-role'].forEach((id) => $(id).addEventListener('input', draw));
+        ['tf-q', 'tf-role', 'tf-grade'].forEach((id) => $(id).addEventListener('input', draw));
         $('tf-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rt]'); if (!b) return; $('tf-role').value = b.dataset.rt; draw(); });
         $('tf-out').addEventListener('change', (e) => {
           const t = e.target;
