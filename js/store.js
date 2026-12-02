@@ -177,7 +177,32 @@
   async function fetchFresh(kinds) {
     const mine = kinds.map((k) => (gen[k] = (gen[k] || 0) + 1));
     const lists = await Promise.all(kinds.map(fetchAll));
-    kinds.forEach((k, i) => { if (gen[k] === mine[i]) setSlot(k, lists[i]); });
+    kinds.forEach((k, i) => { if (gen[k] === mine[i]) { setSlot(k, lists[i]); Store.loaded.add(k); } });
+  }
+  // which data each app reads (2 Dec 2026, lazy app data). Kinds an app needs only on its own pages are LAZY: they load when
+  // the app (or the page named in PAGE_KINDS) opens. Everything else feeds the home page, the bell or the student timeline
+  // (events of every app), so it still loads at sign-in — but only for apps that are on for this person.
+  const CORE = ['students', 'users', 'teacherRooms', 'teacherGrades', 'rules'];
+  const APP_KINDS = {
+    behavior: ['records', 'incidents', 'incidentPeople'],
+    care: ['screenings', 'visits', 'needs', 'referrals', 'health', 'visitRooms', 'surveyRounds', 'surveyResponses'],
+    counsel: ['cases', 'apptLog', 'progress', 'counsellors'],
+    drugs: ['drugs', 'records'],
+    discipline: ['discipline', 'records'],
+    leave: ['leave'],
+    nurse: ['nurse', 'nurseFollow', 'nurseNow', 'nurseHealth'],
+  };
+  const LAZY = new Set(['visitRooms', 'surveyRounds', 'surveyResponses', 'nurseNow', 'nurseHealth', 'gradeStaff', 'subjects']);
+  const appOn = (id) => Store.s.apps[id] !== false && Store.appOk(id);
+  // kinds a page needs (main.js render asks before drawing); null = nothing beyond sign-in
+  function pageKinds(path) {
+    const parts = path.split('/');
+    const all = (lazyToo) => Object.keys(APP_KINDS).filter(appOn).flatMap((id) => APP_KINDS[id].filter((k) => lazyToo || !LAZY.has(k)));
+    if (parts[0] === 'apps' && APP_KINDS[parts[1]]) return APP_KINDS[parts[1]];
+    if (path === '' || parts[0] === 'reports') return all(false);
+    if (parts[0] === 'student') return all(false).concat(appOn('nurse') ? ['nurseHealth'] : []); // allergy card on the student page
+    if (['teachers', 'settings', 'registry'].includes(parts[0]) && Store.isAdmin()) return ['gradeStaff', 'subjects'];
+    return null;
   }
   function setSlot(kind, list) {
     const p = SLOT[kind];
@@ -395,13 +420,12 @@
       const s = check(await sb.from('app_settings').select('*').eq('id', 1).single());
       this.data = { settings: { year: s.year, term: s.term, baseScore: s.base_score, warnBelow: s.warn_below, alertBelow: s.alert_below, apps: s.apps || {}, parentView: s.parent_view || {}, restoreRoles: s.restore_roles || {}, drugPoints: s.drug_points || {}, terms: s.terms || {}, disciplineItems: s.discipline_items || [] },
         behavior: {}, care: {}, history: [] };
-      this.data.gradeStaff = [];
-      this.data.subjects = [];
-      const kinds = ['students', 'users', 'teacherRooms', 'teacherGrades', 'rules', 'records', 'incidents', 'incidentPeople', 'cases', 'apptLog', 'progress', 'counsellors', 'screenings', 'visits', 'visitRooms', 'needs', 'referrals', 'health', 'drugs', 'discipline', 'leave', 'surveyRounds', 'surveyResponses', 'nurse', 'nurseNow', 'nurseHealth', 'nurseFollow'];
+      this.loaded = new Set();
+      // sign-in loads the shared lists + the non-lazy data of apps that are on for this person; the rest comes with ensurePage()
+      const kinds = [...new Set(CORE.concat(Object.keys(APP_KINDS).filter(appOn).flatMap((id) => APP_KINDS[id].filter((k) => !LAZY.has(k)))))];
       // history (registry / staff changes) is NOT loaded here: ensureHistory() when a history tab opens (main.js render)
       this.histLoaded = false;
       if (this.isAdmin()) {
-        kinds.push('gradeStaff', 'subjects');
         const { count } = await sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'parent');
         this.data.parentCount = count || 0;
       }
@@ -417,14 +441,22 @@
     // put rows just written (as returned by the database) into the list, newest first / drop a deleted one
     merge(kind, rows) {
       const m = MAPS[kind], list = rows.map((r) => fromRow(kind, r)), ids = new Set(list.map((o) => o.id)), p = SLOT[kind];
-      const old = p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]], k = (m.cols.find((c) => c[1] === m.order) || [])[0];
+      const old = (p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]]) || [], k = (m.cols.find((c) => c[1] === m.order) || [])[0];
       const all = list.concat(old.filter((o) => !ids.has(o.id)));
       setSlot(kind, m.desc ? all.sort((a, b) => new Date(b[k]) - new Date(a[k])) : all);
     },
     async pull(kind, id) { const m = MAPS[kind], q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')); this.merge(kind, check(await (Array.isArray(id) ? q.in('id', id) : q.eq('id', id)))); },
-    drop(kind, id) { const p = SLOT[kind], old = p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]]; setSlot(kind, old.filter((o) => o.id !== id)); },
-    // history is loaded only when a history tab is opened (ensureHistory); until then refreshing it is skipped
-    async refresh(...kinds) { await fetchFresh([...new Set(kinds)].filter((k) => k !== 'history' || this.histLoaded)); },
+    drop(kind, id) { const p = SLOT[kind], old = (p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]]) || []; setSlot(kind, old.filter((o) => o.id !== id)); },
+    // history and the lazy app lists are fetched only once their page asked for them (ensureHistory / ensurePage); until then refresh skips them
+    async refresh(...kinds) { await fetchFresh([...new Set(kinds)].filter((k) => (k !== 'history' || this.histLoaded) && (!LAZY.has(k) || this.loaded.has(k)))); },
+    loaded: new Set(),
+    pageKinds,
+    // data a page needs that is not loaded yet (lazy lists, or an app switched on after sign-in); null = draw at once
+    ensurePage(path) {
+      const need = (pageKinds(path) || []).filter((k) => !this.loaded.has(k));
+      if (!need.length) return null;
+      return fetchFresh(need).catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); });
+    },
     // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
     ensureHistory(fresh) {
       if (this.histLoaded && !fresh) return null;

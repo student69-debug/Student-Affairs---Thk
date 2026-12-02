@@ -739,6 +739,37 @@ const tests = {
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },
+  'lazy app data: sign-in skips one-app lists and apps switched off; a page loads what it needs once; refresh skips unloaded lists': async () => {
+    fresh();
+    const settings = { id: 1, year: 2569, term: 2, apps: { care: true, nurse: true, counsel: true }, terms: {} };
+    answer = (c) => ({ data: op(c, 'single') ? settings : [], error: null, count: 0 });
+    Store.purgePhotos = async () => {};
+    Store.profile = { id: 'u', role: 'teacher', name: 'x', apps: { drugs: false } };
+    await Store.load();
+    const tables = calls.map((c) => c.table);
+    for (const t of ['care_visit_rooms', 'survey_rounds', 'survey_responses', 'nurse_health', 'grade_staff', 'drug_cases']) assert.ok(!tables.includes(t), 'not at sign-in: ' + t);
+    assert.ok(!tables.includes('rpc:nurse_now:null'), 'no resting board at sign-in');
+    for (const t of ['behavior_records', 'care_screenings', 'nurse_visits', 'leave_requests']) assert.ok(tables.includes(t), 'home needs ' + t);
+    assert.equal(Store.data.care.visitRooms, undefined, 'not loaded is not the same as empty');
+    assert.equal(Store.ensurePage(''), null, 'home: nothing more to load');
+    calls = [];
+    await Store.ensurePage('apps/care');
+    assert.deepEqual(calls.map((c) => c.table).sort(), ['care_visit_rooms', 'survey_responses', 'survey_rounds']);
+    assert.equal(Store.ensurePage('apps/care'), null, 'loaded once');
+    assert.ok(Array.isArray(Store.data.care.visitRooms));
+    calls = [];
+    await Store.refresh('nurseNow', 'nurse');
+    assert.deepEqual(calls.map((c) => c.table), ['nurse_visits'], 'refresh skips the board until the nurse app opened');
+    calls = [];
+    await Store.ensurePage('student/30001');
+    assert.deepEqual(calls.map((c) => c.table), ['nurse_health'], 'student page: allergy card list');
+    assert.equal(Store.pageKinds('teachers'), null, 'grade-staff list is admin only');
+    calls = [];
+    Store.profile.apps = {};
+    await Store.ensurePage('apps/drugs');
+    assert.ok(calls.some((c) => c.table === 'drug_cases'), 'an app switched on later loads when opened');
+    Store.drop('nurseHealth', 'x'); Store.merge('gradeStaff', []);
+  },
   'discipline edit: fetches only the check and the records it touched, drops removed deductions': async () => {
     fresh();
     Store.data.behavior.records = [{ id: 'r1', points: -5 }, { id: 'r2', points: -5 }, { id: 'r9', points: 3 }];
