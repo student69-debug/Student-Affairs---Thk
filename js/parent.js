@@ -231,6 +231,7 @@
     const draw = () => {
       const items = pvBellItems();
       btn.querySelector('.bell-n').textContent = items.length > 99 ? '99+' : items.length ? String(items.length) : '';
+      if (window.Push) Push.badge(items.length); // same number on the home-screen icon
       btn.setAttribute('aria-label', items.length ? `การแจ้งเตือน ${items.length} รายการ` : 'การแจ้งเตือน');
       box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
       box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {

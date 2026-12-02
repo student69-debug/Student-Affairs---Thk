@@ -108,6 +108,7 @@
       const n = bellItems().reduce((a, x) => a + x[3], 0) + notices.filter((x) => !x.read_at && !x.seen).length;
       b.hidden = !Store.data;
       b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
+      if (window.Push && Store.data) Push.badge(n); // same number on the home-screen icon
       b.setAttribute('aria-label', n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน');
       const box = document.getElementById('bell-box');
       if (box && !box.hidden) Bell.fill();

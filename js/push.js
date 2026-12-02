@@ -90,5 +90,15 @@
   }
   const fillAll = (root) => (root || document).querySelectorAll('[data-push-slot]').forEach(fill);
 
-  window.Push = { register, state, enable, disable, slot, fill, fillAll };
+  // the red number on the installed app's icon = the bell's count (iOS 16.4+ home-screen apps, Android, desktop); the service worker
+  // keeps the same number so a notification that arrives while the app is closed adds 1 to it
+  let lastBadge = -1;
+  function badge(n) {
+    n = Math.max(0, Number(n) || 0);
+    if (n === lastBadge) return;
+    lastBadge = n;
+    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* not supported */ }
+    try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ badge: n }); } catch (e) { /* no worker */ }
+  }
+  window.Push = { register, state, enable, disable, slot, fill, fillAll, badge };
 })();

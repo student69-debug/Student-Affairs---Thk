@@ -439,6 +439,23 @@ const tests = {
     assert.ok(!/data-action="nurse-ack" data-id="d"/.test(html), 'another room: no button');
     assert.match(html, /ครูที่ปรึกษารับทราบแล้ว/);
   },
+  'app icon badge: each notification adds 1, the open app sets the bell count, 0 clears it': async () => {
+    const store = new Map(), shown = [], badges = [], on = {};
+    const sw = { addEventListener: (t, f) => { on[t] = f; }, skipWaiting() {}, clients: { claim() {} },
+      registration: { showNotification: async (t) => { shown.push(t); } },
+      navigator: { setAppBadge: async (n) => { badges.push(n); }, clearAppBadge: async () => { badges.push(0); } } };
+    const caches = { open: async () => ({ match: async (k) => (store.has(k) ? { text: async () => store.get(k) } : undefined), put: async (k, r) => { store.set(k, await r.text()); } }) };
+    const c2 = vm.createContext({ self: sw, caches, Response: class { constructor(b) { this.b = b; } async text() { return this.b; } }, Promise, Number, Math });
+    vm.runInContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), c2);
+    const fire = async (type, ev) => { let p; on[type]({ ...ev, waitUntil: (x) => { p = x; } }); await p; };
+    const push = (title) => fire('push', { data: { json: () => ({ title, url: '#/' }) } });
+    await push('a'); await push('b');
+    assert.equal(badges.at(-1), 2); assert.equal(shown.length, 2);
+    await fire('message', { data: { badge: 5 } }); await push('c');
+    assert.equal(badges.at(-1), 6);
+    await fire('message', { data: { badge: 0 } });
+    assert.equal(badges.at(-1), 0, '0 clears the badge');
+  },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();
     await Store.refresh('rules');
