@@ -278,6 +278,25 @@
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 
   // ทะเบียนครู: รายชื่อบุคลากร บทบาท ห้อง/ระดับชั้น แอป + ประวัติการเปลี่ยนแปลงของบัญชี
+  // user, 2 Dec 2026: "ครูที่ปรึกษาแต่ละระดับตอนนี้เข้ามาสมัครแล้วมีห้องอะไรบ้าง" — rooms of every grade with / without an approved homeroom account
+  function roomCover() {
+    const tr = new Set((D().teacherRooms || []).filter((t) => (D().users.find((u) => u.id === t.userId) || {}).role === 'teacher').map((t) => t.grade + '/' + t.room));
+    const rooms = new Map();
+    D().students.filter((s) => s.status === 'studying').forEach((s) => {
+      const k = s.grade + '/' + s.room;
+      if (!rooms.has(k)) rooms.set(k, { grade: s.grade, room: s.room, advisor: s.advisor || '' });
+    });
+    const list = [...rooms.values()].sort((a, b) => a.grade - b.grade || a.room - b.room);
+    return [1, 2, 3, 4, 5, 6].map((g) => { const all = list.filter((r) => r.grade === g); return { grade: g, all, missing: all.filter((r) => !tr.has(g + '/' + r.room)) }; }).filter((x) => x.all.length);
+  }
+  function coverHtml() {
+    const c = roomCover(), tot = c.reduce((a, x) => a + x.all.length, 0), miss = c.reduce((a, x) => a + x.missing.length, 0);
+    return `<div class="card" id="tf-cover"><div class="card-head"><div><h3>ห้องที่ปรึกษา ตามระดับชั้น</h3><div class="muted small">ห้องที่มีครูที่ปรึกษาสมัครและได้รับอนุมัติแล้ว ${tot - miss} จาก ${tot} ห้อง · ยังไม่มี ${miss} ห้อง (กดเพื่อดูชื่อครูที่ปรึกษาตามรายชื่อโรงเรียน)</div></div></div>
+      <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ระดับ</th><th class="num">ห้องทั้งหมด</th><th class="num">มีครูสมัครแล้ว</th><th>ห้องที่ยังไม่มีครูสมัคร</th></tr></thead><tbody>
+      ${c.map((x) => `<tr><td>ม.${x.grade}</td><td class="num">${x.all.length}</td><td class="num"><span class="badge ${x.missing.length ? 'b-warning' : 'b-success'}">${x.all.length - x.missing.length}</span></td>
+        <td>${x.missing.length ? `<details><summary class="small" style="cursor:pointer">${x.missing.length} ห้อง: ${x.missing.map((r) => 'ม.' + x.grade + '/' + r.room).join(', ')}</summary>
+          <div class="small" style="margin-top:6px">${x.missing.map((r) => `<div>ม.${x.grade}/${r.room} · ${r.advisor ? esc(r.advisor) : '<span class="muted">ยังไม่มีชื่อครูที่ปรึกษาในทะเบียน</span>'}</div>`).join('')}</div></details>` : '<span class="badge b-success">ครบทุกห้อง</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
   const picked = new Set(); // ticked accounts in ทะเบียนครู (bulk role / apps)
   function teachers(q) {
     if (!Store.isAdmin()) return { title: 'ทะเบียนครู', html: `<div class="card lock-box">${icon('lock', 'i28')}<h3>เฉพาะผู้ดูแลระบบ</h3><p class="muted" style="margin:0">ทะเบียนครูดูได้เฉพาะผู้ดูแลระบบ และหัวหน้า/รองหัวหน้าระดับ (เฉพาะระดับชั้นที่ดูแล)</p></div>` };
@@ -310,6 +329,7 @@
         ${Apps.stat('layers', GROUPS.lead[0], nOf('lead'), 'คน', '', '', href('lead'))}
         ${Apps.stat('user-x', GROUPS.idle7[0], nOf('idle7'), 'คน', 'red', 'นับวันที่เปิดใช้ระบบ เริ่มเก็บ 28 พ.ย. 2569', href('idle7'))}
       </div>
+      ${coverHtml()}
       <div class="card" id="tf-list">
       <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ']]
         .map(([k, l]) => `<button type="button" class="${(q.role || '') === k ? 'on' : ''}" data-rt="${k}">${l} <span class="muted small">${nOf(k)}</span></button>`).join('')}</div>
@@ -1307,5 +1327,5 @@
     });
   }
 
-  window.Pages = { mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

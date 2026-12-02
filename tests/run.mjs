@@ -372,6 +372,17 @@ const tests = {
     assert.equal(t.repeats(given, ['ยาแก้แพ้'], 'b').length, 0);
     assert.deepEqual(Array.from(t.newDrugs(['พาราเซตามอล', 'ยาแก้แพ้', 'ทำแผล'], ['พาราเซตามอล'])), ['ยาแก้แพ้']);
   },
+  'ทะเบียนครู room cover: a room counts only with an approved homeroom account, studying students only': () => {
+    const d = Store.data, keep = [d.users, d.teacherRooms, d.students];
+    d.students = [{ id: '1', grade: 1, room: 1, status: 'studying', advisor: 'ก' }, { id: '2', grade: 1, room: 2, status: 'studying', advisor: 'ข' }, { id: '3', grade: 1, room: 3, status: 'moved' }, { id: '4', grade: 2, room: 1, status: 'studying' }];
+    d.users = [{ id: 'a', role: 'teacher' }, { id: 'b', role: 'pending' }];
+    d.teacherRooms = [{ userId: 'a', grade: 1, room: 1 }, { userId: 'b', grade: 1, room: 2 }];
+    const c = Pages.roomCover();
+    assert.equal(c.length, 2);
+    assert.equal(c[0].all.length, 2); assert.equal(JSON.stringify(c[0].missing.map((r) => r.room)), '[2]');
+    assert.equal(c[1].missing.length, 1);
+    [d.users, d.teacherRooms, d.students] = keep;
+  },
   'ทะเบียนครู bulk apps: keep / on / off per app, admins keep every app, teacher-only duties skip other roles': () => {
     const id = ctx.Apps.all[0].id;
     const t = { role: 'teacher', apps: { [id]: false, counsel_staff: true, counsel_grades: [3] } };
