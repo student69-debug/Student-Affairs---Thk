@@ -52,7 +52,7 @@
     const sub = (x.log || []).some((l) => l.action === 'approve1' && /^แทนครูที่ปรึกษา/.test(l.note || ''));
     const one = (path, name, who) => (path ? `<div class="lv-sign" title="${esc(who + ' · ' + (name || ''))}"><img data-lv-sign="${esc(path)}" alt="ลายมือชื่อ ${esc(name || '')}"><span>${esc(who)}</span></div>` : '');
     const ins = (x.log || []).some((l) => l.action === 'approve2' && l.role === 'inspector');
-    const h = one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : 'หัวหน้าระดับ');
+    const h = one(x.parentSign, x.pickupName, 'ผู้ปกครอง') + one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : 'หัวหน้าระดับ');
     return h ? `<div class="lv-signs">${h}</div>` : '';
   }
   /* signature pad (finger, stylus or mouse): white JPEG so it prints and fits the photo bucket */
@@ -186,8 +186,8 @@
         <p>เบอร์โทรศัพท์ผู้ปกครอง ${u(x.pickupPhone)} เกี่ยวข้องเป็น ${u(x.pickupRelation)}</p>
         <p>เป็นผู้ดูแลในการนำข้าพเจ้าออกนอกบริเวณโรงเรียน</p>
         <p class="i">จึงเรียนมาเพื่อโปรดทราบและพิจารณาอนุญาต</p>
-        <div class="sg">ลงชื่อ ${u('', 'w')} นักเรียน<br>( ${u(fullName(s), 'w')} )</div>
-        <div class="sg">ลงชื่อ ${u('', 'w')} ผู้ปกครอง<br>( ${u(x.pickupName, 'w')} )</div>
+        <div class="sg">ลงชื่อ ${u(fullName(s), 'w')} นักเรียน<br>( ${u(fullName(s), 'w')} )</div>
+        <div class="sg">ลงชื่อ ${sig(x.parentSign, '')} ผู้ปกครอง<br>( ${u(x.pickupName, 'w')} )</div>
         <p><b>ความเห็นของครูที่ปรึกษา</b></p>
         <p class="ck">${box(ok1)} เห็นควรอนุญาต</p>
         <p class="ck">${box(no1)} ไม่ควรอนุญาต เนื่องจาก ${u(no1 ? no1.note : '', 'w')}</p>
@@ -203,7 +203,7 @@
       const x = all().find((y) => y.id === id);
       if (!x) return null;
       if (kind === 'pass') return { title: `แบบขออนุญาตออกนอกบริเวณโรงเรียน (ปค.22)${x.docNo ? ' ที่ ' + x.docNo + '/' + x.docYear : ''}`, studentId: x.studentId, html: this.pk22(x),
-        after: async (root) => { const p = [x.advisorSign, x.approveSign].filter(Boolean); if (!p.length) return; const m = await Store.leaveUrls(p);
+        after: async (root) => { const p = [x.parentSign, x.advisorSign, x.approveSign].filter(Boolean); if (!p.length) return; const m = await Store.leaveUrls(p);
           root.querySelectorAll('img[data-lv]').forEach((img) => { const v = m.get(img.dataset.lv); if (v) img.src = v; }); } };
       const log = (x.log || []).map((l) => `<tr><td>${fmtDate(l.at, true)}</td><td>${esc(ACT[l.action] || l.action)}${l.note ? ' · ' + esc(l.note) : ''}</td><td>${esc(l.by)}</td></tr>`).join('');
       return { title: 'ใบขออนุญาตออกนอกโรงเรียน', studentId: x.studentId, by: x.by,
@@ -238,14 +238,14 @@
       const sub = standIn(x), many = sub && advisorsOf(s) >= 2;
       const d = dialog({ title: sub ? 'เห็นควรอนุญาต แทนครูที่ปรึกษา' : 'ความเห็นครูที่ปรึกษา · เห็นควรอนุญาต', submitLabel: 'เห็นควรอนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>
-          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}
+          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}${signsHtml(x)}
           ${sub ? `<div class="field full"><label>เหตุผลที่อนุญาตแทน ${many ? '<span class="req">*</span>' : ''}</label><input class="input" name="why" maxlength="200" ${many ? 'required' : ''} placeholder="เช่น ครูที่ปรึกษาลาป่วย / ไปราชการ"></div>` : ''}${signField(sub ? 'ผู้อนุญาตแทนครูที่ปรึกษา' : 'ครูที่ปรึกษา')}`,
         onSubmit: async (v) => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
           await Store.leaveAction(x.id, 'approve1', sub && v.why ? 'แทนครูที่ปรึกษา: ' + v.why.trim() : '', null, await upSign(x, pad, 1));
           toast('เห็นควรอนุญาตแล้ว · ส่งต่อหัวหน้าระดับ'); App.render();
         } });
-      pad = signPad(d.form);
+      pad = signPad(d.form); UI.hydratePhotos(d.form); // the parent's signature
     },
     approveWithPhoto(x) {
       const s = Store.student(x.studentId);

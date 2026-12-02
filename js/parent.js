@@ -161,7 +161,8 @@
   function openLeave(sid, gate) {
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     const d = new Date(), now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); // device clock, user 2 Dec 2026
-    UI.dialog({ title: 'ยื่นขออนุญาตออกนอกโรงเรียน', submitLabel: 'ยื่นคำขอ',
+    let pad;
+    const dlg = UI.dialog({ title: 'ยื่นขออนุญาตออกนอกโรงเรียน', submitLabel: 'ยื่นคำขอ',
       body: `<div class="form-grid">
         <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="leaveDate" value="${today}" min="${today}" required></div>
         <div class="field"><label>เวลาที่ขอออก</label><input class="input" type="time" name="outPlan" value="${now}"></div>
@@ -171,14 +172,22 @@
         <div class="field full"><label>รายละเอียด (ระบุเหตุผลสั้น ๆ) <span class="req">*</span></label><textarea class="textarea" name="detail" maxlength="1000" required placeholder="เช่น ไปพบแพทย์ตามนัด" style="min-height:56px"></textarea></div>
         <div class="field"><label>ชื่อผู้ปกครองที่มารับ <span class="req">*</span></label><input class="input" name="pickupName" maxlength="200" required></div>
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
-        <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div></div>
+        <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div>
+        ${L().signField('ผู้ปกครอง')}</div>
         <div class="notice">${icon('info', 'i16')}<span>คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
       onSubmit: async (v) => {
-        await Store.parentLeaveSave({ student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
+        // the parent signs on screen; the file goes in first under a new request id, the database checks it is theirs (user, 2 Dec 2026)
+        if (pad.empty()) { UI.toast('ผู้ปกครองลงลายมือชื่อก่อน'); return false; }
+        const id = crypto.randomUUID(), sign = `${id}/parent-sign-${Date.now().toString(36)}.jpg`;
+        const up = await Store.sb.storage.from('leave-photos').upload(sign, await pad.blob(), { contentType: 'image/jpeg', cacheControl: '3600' });
+        if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
+        await Store.parentLeaveSave({ id, parent_sign: sign, student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
           detail: v.detail.trim(), pickup_name: v.pickupName.trim(), pickup_relation: v.pickupRelation.trim(), pickup_phone: v.pickupPhone.trim() });
+        Store.driveSync('leave-photos', sign); // Drive copy, like every picture
         UI.toast('ยื่นคำขอแล้ว · รอครูที่ปรึกษาให้ความเห็น');
         render(gate);
       } });
+    pad = L().signPad(dlg.form);
     // going home = no time back (user, 2 Dec 2026)
     const ret = document.querySelector('#dialog-root [name="returns"]'), back = document.getElementById('pv-back');
     const sync = () => { back.hidden = ret.value === 'false'; if (back.hidden) back.querySelector('input').value = ''; };
@@ -190,10 +199,10 @@
     if (!x || !c || !['approved', 'out', 'returned'].includes(x.status)) return;
     const pass = { studentId: x.student_id, leaveDate: x.leave_date, docNo: x.doc_no, docYear: x.doc_year, outPlan: x.out_plan, backPlan: x.back_plan, returns: x.returns, reason: x.reason, detail: x.detail,
       pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at,
-      approveName: x.approve_name, approveAt: x.approve_at, outAt: x.out_at, backAt: x.back_at, log: x.log || [], advisorSign: x.advisor_sign, approveSign: x.approve_sign };
+      approveName: x.approve_name, approveAt: x.approve_at, outAt: x.out_at, backAt: x.back_at, log: x.log || [], advisorSign: x.advisor_sign, approveSign: x.approve_sign, parentSign: x.parent_sign };
     Apps.showReport({ title: `ใบขออนุญาตออกนอกบริเวณโรงเรียน (ปค.22)${x.doc ? ' ที่ ' + x.doc : ''}`, studentId: x.student_id, html: L().pk22(pass, c),
       // the two approval signatures (the database lets a parent open only these files of a finished pass); a failed link leaves the name line
-      after: async (root) => { const p = [pass.advisorSign, pass.approveSign].filter(Boolean); if (!p.length) return; const m = await Store.leaveUrls(p).catch(() => new Map());
+      after: async (root) => { const p = [pass.parentSign, pass.advisorSign, pass.approveSign].filter(Boolean); if (!p.length) return; const m = await Store.leaveUrls(p).catch(() => new Map());
         root.querySelectorAll('img[data-lv]').forEach((img) => { const v = m.get(img.dataset.lv); if (v) img.src = v; else img.style.visibility = 'hidden'; }); } });
   }
   function bindLeave(root, gate) {
