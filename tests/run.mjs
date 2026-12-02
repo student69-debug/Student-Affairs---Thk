@@ -528,6 +528,10 @@ const tests = {
     await Store.ensureHistory(true);
     assert.ok(calls.some((c) => c.table === 'registry_history'));
     assert.equal(Store.ensureHistory(false), null, 'loaded once: no second fetch on redraw');
+    assert.equal(Store.ensureHistory(true), null, 'tab entered again within a minute: kept');
+    calls = [];
+    await Store.ensureHistory('force');
+    assert.equal(calls.filter((c) => c.table === 'registry_history').length, 1, "'force' always reads again");
     calls = [];
     await Store.refresh('history');
     assert.equal(calls.filter((c) => c.table === 'registry_history').length, 1);

@@ -195,6 +195,10 @@
   // one running load per key (2 Dec 2026): a redraw while it runs gets the same promise instead of a second request;
   // fresh = asked after a write → waits for the running one, then loads again (so an older reply never wins)
   const running = {};
+  // lists re-read each time their tab / page is entered: entering again within a minute keeps the list ('force' = after a write)
+  const loadedAt = {};
+  const stale = (key, fresh) => fresh === 'force' || (!!fresh && !(Date.now() - (loadedAt[key] || 0) < 60000));
+  const stamp = (key) => { loadedAt[key] = Date.now(); };
   function share(key, fresh, make) {
     const cur = running[key];
     if (cur && !fresh) return cur;
@@ -490,8 +494,8 @@
     },
     // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
     ensureHistory(fresh) {
-      if (this.histLoaded && !fresh) return null;
-      return share('history', fresh, () => fetchFresh(['history']).then(() => { this.histLoaded = true; })
+      if (this.histLoaded && !stale('history', fresh)) return null;
+      return share('history', fresh, () => fetchFresh(['history']).then(() => { this.histLoaded = true; stamp('history'); })
         .catch((e) => { if (window.UI) UI.toast('โหลดประวัติไม่สำเร็จ: ' + e.message); }));
     },
 
@@ -691,9 +695,9 @@
     /* ---- accident insurance (nurse app): one row per paid student for the current academic year; loaded when the nurse app opens ---- */
     insurance: new Map(),
     ensureInsurance(fresh) {
-      if (!this.appOk('nurse') || (this.insLoaded && !fresh)) return null;
+      if (!this.appOk('nurse') || (this.insLoaded && !stale('insurance', fresh))) return null;
       return share('insurance', fresh, () => paged((a, b) => sb.from('student_insurance').select('student_id,year,insurer,source,by_name,updated_at').eq('year', this.data.settings.year).order('student_id').range(a, b))
-        .then((rows) => { this.insurance = new Map(rows.map((r) => [r.student_id, { insurer: r.insurer, source: r.source, by: r.by_name, updatedAt: r.updated_at }])); })
+        .then((rows) => { stamp('insurance'); this.insurance = new Map(rows.map((r) => [r.student_id, { insurer: r.insurer, source: r.source, by: r.by_name, updatedAt: r.updated_at }])); })
         .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลประกันไม่สำเร็จ: ' + e.message); })
         .finally(() => { this.insLoaded = true; }));
     },
@@ -722,14 +726,15 @@
     },
     activity: null, // Map user id → { last, d7, d30 } (admin, loaded when ทะเบียนครู opens)
     ensureActivity(fresh) {
-      if (!this.isAdmin() || (this.activity && !fresh)) return null;
+      if (!this.isAdmin() || (this.activity && !stale('activity', fresh))) return null;
       return share('activity', fresh, () => sb.rpc('admin_activity').then(({ data, error }) => {
         if (error) throw error;
+        stamp('activity');
         this.activity = new Map((data || []).map((r) => [r.user_id, { last: r.last_day, d7: r.d7, d30: r.d30 }]));
       }).catch((e) => { this.activity = new Map(); if (window.UI) UI.toast('โหลดข้อมูลการใช้งานไม่สำเร็จ: ' + e.message); }));
     },
-    async insuranceImport(cids, insurer, replace) { const r = check(await sb.rpc('insurance_import', { p_year: this.data.settings.year, p_insurer: insurer, p_cids: cids, p_replace: replace })); await this.ensureInsurance(true); return r; },
-    async insuranceSet(id, paid) { const r = check(await sb.rpc('insurance_set', { p_student: id, p_year: this.data.settings.year, p_paid: paid })); await this.ensureInsurance(true); return r; },
+    async insuranceImport(cids, insurer, replace) { const r = check(await sb.rpc('insurance_import', { p_year: this.data.settings.year, p_insurer: insurer, p_cids: cids, p_replace: replace })); await this.ensureInsurance('force'); return r; },
+    async insuranceSet(id, paid) { const r = check(await sb.rpc('insurance_set', { p_student: id, p_year: this.data.settings.year, p_paid: paid })); await this.ensureInsurance('force'); return r; },
     async restoreCase(id) {
       const r = check(await sb.rpc('restore_case', { p_id: id }));
       if (r === 'ok') await this.refresh('cases', 'progress', ...(this.isAdmin() ? ['history'] : []));

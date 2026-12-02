@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap');
-
+/* fonts are linked from each page (no @import chain: it made the browser wait for this file before asking for the fonts) */
 /* ---------- Tokens (Student Affairs – Thk design system) ---------- */
 :root{
 --navy-900:#0B0F4D;--navy-800:#111770;--navy-700:#1D2488;--navy-600:#2E369E;--navy-500:#4A52B5;--navy-300:#9DA2DC;--navy-100:#E3E5F6;--navy-50:#F2F3FB;
