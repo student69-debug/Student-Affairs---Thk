@@ -399,6 +399,32 @@ const tests = {
     assert.match(h, />45</);
     assert.match(Pages.usageReport([], {}, new Date()), /ยังไม่มีข้อมูล/);
   },
+  'signed links: reused for 50 minutes, "no file" remembered 10 minutes, a failed request caches nothing, a changed photo is asked again': async () => {
+    let signs = 0, fail = false;
+    const real = Store.sb.storage.from;
+    Store.sb.storage.from = () => ({ createSignedUrls: async (paths) => { signs++; return fail ? { data: null, error: { message: 'net' } } : { data: paths.map((p) => ({ path: p, signedUrl: p === 'none.jpg' ? null : 'https://x/' + p + '?t=' + signs })), error: null }; } });
+    try {
+      const t0 = 1e12;
+      const a = await Store.signCached('staff-photos', ['a.jpg', 'none.jpg'], t0);
+      assert.equal(signs, 1); assert.equal(a.get('a.jpg'), 'https://x/a.jpg?t=1'); assert.ok(!a.has('none.jpg'));
+      const b = await Store.signCached('staff-photos', ['a.jpg'], t0 + 49 * 60e3);
+      assert.equal(signs, 1, 'same link reused within 50 minutes (browser cache works)'); assert.equal(b.get('a.jpg'), 'https://x/a.jpg?t=1');
+      await Store.signCached('staff-photos', ['none.jpg'], t0 + 5 * 60e3);
+      assert.equal(signs, 1, '"no file" remembered within 10 minutes');
+      await Store.signCached('staff-photos', ['none.jpg'], t0 + 11 * 60e3);
+      assert.equal(signs, 2, 'a missing photo is asked again after 10 minutes');
+      await Store.signCached('staff-photos', ['a.jpg'], t0 + 51 * 60e3);
+      assert.equal(signs, 3, 'renewed before the 60-minute link expires');
+      Store.forgetUrl('staff-photos', 'a.jpg');
+      await Store.signCached('staff-photos', ['a.jpg'], t0 + 52 * 60e3);
+      assert.equal(signs, 4, 'a changed photo is signed again');
+      fail = true;
+      const c = await Store.signCached('leave-photos', ['z.jpg'], t0);
+      assert.equal(c.size, 0); fail = false;
+      await Store.signCached('leave-photos', ['z.jpg'], t0 + 1000);
+      assert.equal(signs, 6, 'a failed request is not cached as "no file"');
+    } finally { Store.sb.storage.from = real; }
+  },
   'perf: a small table is one request, a full first page fans out, an older reply never overwrites a newer one': async () => {
     fresh();
     await Store.refresh('rules');

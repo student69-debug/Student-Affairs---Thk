@@ -127,6 +127,26 @@
     // the database function not installed yet (or an older database): the previous one-call list
     return check(await sb.rpc('students_list_json')) || [];
   }
+  // signed links of private buckets, shared by every picture (2 Dec 2026, logs: 51 photo downloads + 20 signing calls for 8 page loads):
+  // a link is reused for 50 minutes (it is valid 60), so the browser's image cache works; "no file" is remembered 10 minutes;
+  // a failed request caches nothing. Memory only: gone on reload / sign-out.
+  const URL_TTL = 50 * 60e3, MISS_TTL = 10 * 60e3, urlCache = new Map();
+  async function signCached(bucket, paths, now = Date.now()) {
+    const out = new Map(), need = [];
+    [...new Set(paths)].filter(Boolean).forEach((p) => {
+      const c = urlCache.get(bucket + ':' + p);
+      if (c && now - c.t < (c.u ? URL_TTL : MISS_TTL)) { if (c.u) out.set(p, c.u); } else need.push(p);
+    });
+    if (need.length) {
+      const { data, error } = await sb.storage.from(bucket).createSignedUrls(need, 3600);
+      if (!error && data) {
+        const got = new Map(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+        need.forEach((p) => { const u = got.get(p) || null; urlCache.set(bucket + ':' + p, { u, t: now }); if (u) out.set(p, u); });
+      }
+    }
+    return out;
+  }
+  const forgetUrl = (bucket, path) => urlCache.delete(bucket + ':' + path);
   async function fetchAll(kind) {
     if (CUSTOM[kind]) return CUSTOM[kind]();
     const m = MAPS[kind];
@@ -337,19 +357,12 @@
     async apiLog(clientId) { return check(await sb.rpc('admin_api_log', { p_client_id: clientId, p_limit: 100 })); },
 
     /* ---- photos (private Storage bucket, short-lived signed links) ---- */
-    _photoUrls: new Map(),
-    async photoUrls(paths) {
-      const need = [...new Set(paths)].filter((p) => p && !this._photoUrls.has(p));
-      if (need.length) {
-        const { data } = await sb.storage.from('student-photos').createSignedUrls(need, 3600);
-        (data || []).forEach((d) => { if (d.signedUrl) this._photoUrls.set(d.path, d.signedUrl); });
-      }
-      return this._photoUrls;
-    },
+    signCached, forgetUrl,
+    photoUrls(paths) { return signCached('student-photos', paths); },
     async uploadPhoto(studentId, blob) {
       const path = studentId + '.jpg';
       check(await sb.storage.from('student-photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' }));
-      this._photoUrls.delete(path);
+      forgetUrl('student-photos', path);
       this.driveSync('student-photos', path);
       return path;
     },
@@ -525,15 +538,15 @@
       await this.pull('leave', id);
     },
     // any private bucket: signed links (1 hour) for the paths the storage policies let this person read
-    async signedUrls(bucket, paths) { const m = new Map(); const need = [...new Set(paths)].filter(Boolean); if (!need.length) return m;
-      const { data } = await sb.storage.from(bucket).createSignedUrls(need, 3600); (data || []).forEach((d) => { if (d.signedUrl) m.set(d.path, d.signedUrl); }); return m; },
+    signedUrls(bucket, paths) { return signCached(bucket, paths); },
     // own profile photo (29 Nov 2026): <user id>.jpg in the private bucket staff-photos, copied to Drive (ทะเบียนครู › ปี › รูปครู)
     async setMyPhoto(blob) {
       const path = this.user().id + '.jpg';
       check(await sb.storage.from('staff-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '60' }));
+      forgetUrl('staff-photos', path);
       this.driveSync('staff-photos', path);
     },
-    async removeMyPhoto() { check(await sb.storage.from('staff-photos').remove([this.user().id + '.jpg'])); },
+    async removeMyPhoto() { check(await sb.storage.from('staff-photos').remove([this.user().id + '.jpg'])); forgetUrl('staff-photos', this.user().id + '.jpg'); },
     // pictures go to Drive (rule, 28 Nov 2026): upload to the private bucket first, the row keeps only the path, then driveSync
     async uploadVisitPhoto(studentId, blob) {
       const path = `${studentId}/${Date.now()}.jpg`;
@@ -545,7 +558,7 @@
       check(await sb.storage.from('inquiry-signs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' }));
       return path;
     },
-    async leaveUrls(paths) { const m = new Map(); const { data } = await sb.storage.from('leave-photos').createSignedUrls(paths, 3600); (data || []).forEach((d) => { if (d.signedUrl) m.set(d.path, d.signedUrl); }); return m; },
+    leaveUrls(paths) { return signCached('leave-photos', paths); },
     // ตรวจระเบียบวินัย: one call saves the check and makes the deductions (the database takes the points from the rule table)
     async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.refresh('discipline', 'records'); return id; },
     /* ---- บุหรี่ / สารเสพติด: writes go through functions (a deduction also lands in behaviour records) ---- */
@@ -559,8 +572,7 @@
     // evidence photos: private bucket drug-evidence, <case id>/<name>.jpg, short-lived signed links
     _evUrls: new Map(),
     async evidenceUrls(paths) {
-      const need = [...new Set(paths)].filter((p) => p && !this._evUrls.has(p));
-      if (need.length) { const { data } = await sb.storage.from('drug-evidence').createSignedUrls(need, 3600); (data || []).forEach((d) => { if (d.signedUrl) this._evUrls.set(d.path, d.signedUrl); }); }
+      (await signCached('drug-evidence', paths)).forEach((u, p) => this._evUrls.set(p, u)); // drugs.js reads _evUrls for the links
       return this._evUrls;
     },
     async uploadEvidence(caseId, blob) {
@@ -569,7 +581,7 @@
       this.driveSync('drug-evidence', path);
       return path;
     },
-    async removeEvidence(paths) { if (paths.length) check(await sb.storage.from('drug-evidence').remove(paths)); paths.forEach((p) => this._evUrls.delete(p)); },
+    async removeEvidence(paths) { if (paths.length) check(await sb.storage.from('drug-evidence').remove(paths)); paths.forEach((p) => { this._evUrls.delete(p); forgetUrl('drug-evidence', p); }); },
     async updateDrug(id, p) { const r = check(await sb.rpc('drug_update', { p_id: id, p })); await this.pull('drugs', id); return r; },
     /* ---- ห้องพยาบาล: writes go through nurse_save / nurse_update (any staff may check a resting student out) ---- */
     async saveNurse(p) { const id = check(await sb.rpc('nurse_save', { p })); await this.pull('nurse', id); await this.refresh('nurseNow', 'nurseFollow'); return id; },
