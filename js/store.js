@@ -421,7 +421,7 @@
       const all = list.concat(old.filter((o) => !ids.has(o.id)));
       setSlot(kind, m.desc ? all.sort((a, b) => new Date(b[k]) - new Date(a[k])) : all);
     },
-    async pull(kind, id) { const m = MAPS[kind]; this.merge(kind, check(await sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')).eq('id', id))); },
+    async pull(kind, id) { const m = MAPS[kind], q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')); this.merge(kind, check(await (Array.isArray(id) ? q.in('id', id) : q.eq('id', id)))); },
     drop(kind, id) { const p = SLOT[kind], old = p.length === 1 ? this.data[p[0]] : this.data[p[0]][p[1]]; setSlot(kind, old.filter((o) => o.id !== id)); },
     // history is loaded only when a history tab is opened (ensureHistory); until then refreshing it is skipped
     async refresh(...kinds) { await fetchFresh([...new Set(kinds)].filter((k) => k !== 'history' || this.histLoaded)); },
@@ -569,8 +569,20 @@
     },
     leaveUrls(paths) { return signCached('leave-photos', paths); },
     // ตรวจระเบียบวินัย: one call saves the check and makes the deductions (the database takes the points from the rule table)
-    async updateDiscipline(id, p) { check(await sb.rpc('discipline_update', { p_id: id, p })); await this.refresh('discipline', 'records'); },
-    async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.refresh('discipline', 'records'); return id; },
+    // after a save / edit only the check and the behaviour records it touched are fetched again (not every record)
+    async syncDiscipline(id, before = []) {
+      await this.pull('discipline', id);
+      const c = (this.data.discipline || []).find((x) => x.id === id), now = new Set((c ? c.findings || [] : []).map((f) => f.record_id).filter(Boolean));
+      before.map((f) => f.record_id).filter((r) => r && !now.has(r)).forEach((r) => this.drop('records', r));
+      // shortcut: a very large check (> 150 deductions) reloads every record, as the id list would make the request URL too long
+      if (now.size > 150) await this.refresh('records'); else if (now.size) await this.pull('records', [...now]);
+    },
+    async updateDiscipline(id, p) {
+      const before = ((this.data.discipline || []).find((x) => x.id === id) || {}).findings || [];
+      check(await sb.rpc('discipline_update', { p_id: id, p }));
+      await this.syncDiscipline(id, before);
+    },
+    async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.syncDiscipline(id); return id; },
     /* ---- บุหรี่ / สารเสพติด: writes go through functions (a deduction also lands in behaviour records) ---- */
     async saveDrug(p) {
       const id = check(await sb.rpc('drug_save', { p }));

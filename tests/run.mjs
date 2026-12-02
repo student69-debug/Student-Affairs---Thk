@@ -739,6 +739,19 @@ const tests = {
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },
+  'discipline edit: fetches only the check and the records it touched, drops removed deductions': async () => {
+    fresh();
+    Store.data.behavior.records = [{ id: 'r1', points: -5 }, { id: 'r2', points: -5 }, { id: 'r9', points: 3 }];
+    Store.data.discipline = [{ id: 'c1', at: '2026-12-02T02:00:00Z', findings: [{ student_id: 's1', record_id: 'r1' }, { student_id: 's2', record_id: 'r2' }] }];
+    answer = (c) => c.table === 'discipline_checks'
+      ? { data: [{ id: 'c1', at: '2026-12-02T02:00:00Z', grade: 1, room: 1, findings: [{ student_id: 's1', record_id: 'r1' }, { student_id: 's3', record_id: 'r3' }] }], error: null }
+      : c.table === 'behavior_records' ? { data: [{ id: 'r1', points: -5 }, { id: 'r3', points: -5 }], error: null } : { data: null, error: null };
+    await Store.updateDiscipline('c1', { items: [], findings: [] });
+    const tables = calls.map((c) => c.table.split(':').slice(0, 2).join(':'));
+    assert.deepEqual(tables, ['rpc:discipline_update', 'discipline_checks', 'behavior_records']);
+    assert.equal(JSON.stringify(op(calls[2], 'in')), '["in","id",["r1","r3"]]');
+    assert.deepEqual(Store.data.behavior.records.map((r) => r.id).sort(), ['r1', 'r3', 'r9']);
+  },
   'discipline edit: button only for admins and grade heads of that grade; editor shown and escaped': () => {
     const A = ctx.DisciplineApp;
     const c = { id: 'c1', grade: 4, room: 2, at: '2026-12-02T02:00:00Z', items: [], findings: [], by: 'ครู ก', editedAt: '2026-12-02T03:00:00Z', editedName: '<b>x</b>' };
