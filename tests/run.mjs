@@ -132,6 +132,18 @@ const tests = {
     const r = ctx.LeaveApp.pk22({ studentId: '30001', leaveDate: '2026-11-26', reason: 'sick', status: 'rejected', advisorName: 'ครู ข', log: [{ action: 'reject', step: 1, note: 'ไม่ได้ติดต่อผู้ปกครอง' }] });
     assert.match(r, /☑<\/b> ไม่ควรอนุญาต เนื่องจาก <span class="u w">ไม่ได้ติดต่อผู้ปกครอง/);
   },
+  'leave vehicle plate (3 Dec 2026): optional, all three parts or none, shown escaped on ปค.22 and in the list': () => {
+    const L = ctx.LeaveApp;
+    assert.equal(L.plateValue({}), '');
+    assert.equal(L.plateValue({ plateCat: ' 1 กก', plateNo: '12-34', plateProv: 'ปทุมธานี' }), '1กก 1234 ปทุมธานี');
+    assert.equal(L.plateValue({ plateCat: '1กก', plateNo: '', plateProv: 'ปทุมธานี' }), null);
+    assert.equal(L.plateValue({ plateProv: 'ปทุมธานี' }), null);
+    assert.match(L.plateField(), /กรุงเทพมหานคร/); assert.equal((L.plateField().match(/<option>/g) || []).length, 77);
+    const h = L.pk22({ studentId: '30001', leaveDate: '2026-11-26', reason: 'sick', pickupPlate: '<i>1กก</i> 1 ปทุมธานี', status: 'pending', log: [] });
+    assert.match(h, /ทะเบียนรถ/); assert.ok(!h.includes('<i>1กก'));
+    assert.match(L.plateHtml({ pickupPlate: '<b>x</b>' }), /&lt;b&gt;x/); assert.equal(L.plateHtml({}), '');
+    assert.ok(!L.pk22({ studentId: '30001', leaveDate: '2026-11-26', reason: 'sick', status: 'pending', log: [] }).includes('ทะเบียนรถ'));
+  },
   'leave reminder: waits on the homeroom teacher, then the grade head (not the one who gave step 1), then the gate': () => {
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก, ครู ข', status: 'studying', mine: true }, { id: '30002', first: 'ค', last: 'ง', grade: 4, room: 2, advisor: 'ครู ค', status: 'studying', mine: true }];
     Store.data.leave = [{ id: 'a', studentId: '30001', status: 'pending', at: '2' }, { id: 'b', studentId: '30002', status: 'pending', at: '1' }, { id: 'c', studentId: '30001', status: 'advisor_ok', advisorBy: 'g', at: '3' }, { id: 'd', studentId: '30001', status: 'advisor_ok', advisorBy: 't', at: '4' }];

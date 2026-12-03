@@ -98,9 +98,10 @@
     sid: { len: 5, pattern: '[0-9]{5}', title: 'รหัสนักเรียน 5 หลัก', keep: /[^0-9]/g },
     phone: { len: 10, pattern: '0[0-9]{9}', title: 'เบอร์โทร 10 หลัก ขึ้นต้นด้วย 0 (ตัวเลขเท่านั้น)', keep: /[^0-9]/g, type: 'tel' },
     cid: { len: 13, pattern: '[0-9A-Z]{13}', title: 'เลขประจำตัวประชาชน 13 หลัก', keep: /[^0-9A-Z]/g, upper: true },
+    plate: { len: 4, pattern: '[0-9]{1,4}', title: 'เลขทะเบียนรถ 1–4 หลัก', keep: /[^0-9]/g, ph: 'เลขทะเบียน' },
     cid4: { len: 4, pattern: '[0-9A-Z]{4}', title: 'เลขบัตร 4 ตัวท้าย', keep: /[^0-9A-Z]/g, upper: true },
   };
-  const numAttrs = (kind) => { const n = NUM[kind]; return `data-num="${kind}" type="${n.type || 'text'}" inputmode="numeric" autocomplete="off" maxlength="${n.len}" pattern="${n.pattern}" title="${n.title}" placeholder="${n.len} หลัก"`; };
+  const numAttrs = (kind) => { const n = NUM[kind]; return `data-num="${kind}" type="${n.type || 'text'}" inputmode="numeric" autocomplete="off" maxlength="${n.len}" pattern="${n.pattern}" title="${n.title}" placeholder="${n.ph || n.len + ' หลัก'}"`; };
   const numValue = (kind, v) => { const n = NUM[kind]; let s = String(v ?? ''); if (n.upper) s = s.toUpperCase(); return s.replace(n.keep, '').slice(0, n.len); };
   document.addEventListener('input', (e) => {
     const t = e.target, kind = t && t.dataset && t.dataset.num;

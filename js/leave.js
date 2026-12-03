@@ -85,9 +85,22 @@
     return out.join('');
   }
 
+  // vehicle plate of whoever picks the student up, optional (user, 3 Dec 2026): หมวด + เลข + จังหวัด, stored as one text "1กก 1234 ปทุมธานี"
+  const PROVINCES = 'กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี'.split(' ');
+  const plateField = () => `<div class="field full"><label>ทะเบียนรถผู้มารับ (ถ้ามี)</label><div class="form-grid" style="gap:8px;grid-template-columns:1fr 1fr">
+      <div class="field"><input class="input" name="plateCat" maxlength="4" placeholder="หมวดทะเบียน" autocomplete="off"><div class="muted small">ตัวอย่าง: 1กก</div></div>
+      <div class="field"><input class="input" name="plateNo" ${UI.numAttrs('plate')}><div class="muted small">ตัวอย่าง: 1234</div></div>
+      <div class="field full"><select class="select" name="plateProv"><option value="">จังหวัด</option>${PROVINCES.map((p) => `<option>${p}</option>`).join('')}</select></div></div></div>`;
+  // '' = no plate; null = filled only partly (the form says so)
+  const plateValue = (v) => {
+    const c = String(v.plateCat || '').replace(/\s+/g, ''), n = String(v.plateNo || '').replace(/\D/g, ''), p = v.plateProv || '';
+    if (!c && !n && !p) return '';
+    return c && n && p ? `${c} ${n} ${p}` : null;
+  };
+  const plateHtml = (x) => (x.pickupPlate ? `<div class="muted small">${icon('car', 'i16')} ทะเบียนรถ ${esc(x.pickupPlate)}</div>` : '');
   const RETURNS_OPTS = '<option value="false">กลับบ้าน (ไม่กลับมาเรียนต่อ)</option><option value="true">กลับมาเรียนต่อในวันนี้</option><option value="other">อื่น ๆ (ระบุในรายละเอียด)</option>';
   const app = {
-    REASONS, STATUS, RETURNS_OPTS,
+    REASONS, STATUS, RETURNS_OPTS, plateField, plateValue, plateHtml,
     forMe() { return all().filter(waitsOnMe).sort(byDate); },
     homeNotice() {
       const l = this.forMe();
@@ -120,12 +133,12 @@
       return { known: false };
     },
     phoneHtml(x, withButton) {
-      if (!x.pickupPhone) return '';
+      if (!x.pickupPhone) return plateHtml(x);
       const c = this.phoneCheck(x), s = Store.student(x.studentId);
       const tag = !c ? '' : c.known ? `<span class="badge b-success" title="ตรงกับเบอร์ในทะเบียน">${icon('check', 'i16')}มีในทะเบียน (${esc(c.who)})</span>`
         : `<span class="badge b-warning" title="ยังไม่มีเบอร์นี้ในทะเบียนนักเรียน">${icon('circle-alert', 'i16')}เบอร์ใหม่ ยังไม่มีในทะเบียน</span>`;
       const btn = withButton && c && !c.known && canPhone(s) ? ` <button type="button" class="btn ghost sm" data-action="leave-phone" data-id="${esc(x.id)}">${icon('user-pen', 'i16')}อัปเดตทะเบียน</button>` : '';
-      return `<div class="lv-phone">${UI.telLinks(fmtPhone(x.pickupPhone))} ${tag}${btn}</div>`;
+      return `<div class="lv-phone">${UI.telLinks(fmtPhone(x.pickupPhone))} ${tag}${btn}</div>${plateHtml(x)}`;
     },
     updatePhone(id) {
       const x = all().find((y) => y.id === id), s = x && Store.student(x.studentId);
@@ -183,7 +196,7 @@
         <p>มีเหตุจำเป็นต้องขออนุญาตออกนอกบริเวณโรงเรียน ช่วงเวลา ${u(x.outPlan ? String(x.outPlan).slice(0, 5) : '')} น. ถึง ${u(x.backPlan ? String(x.backPlan).slice(0, 5) : '')} น.</p>
         <p>โดยมีกิจธุระสำคัญ คือ ${u((REASONS[x.reason] || '') + (x.detail ? ' · ' + x.detail : ''), 'w')}</p>
         <p class="i">โดยมีผู้ปกครองชื่อ ${u(x.pickupName, 'w')}</p>
-        <p>เบอร์โทรศัพท์ผู้ปกครอง ${u(x.pickupPhone)} เกี่ยวข้องเป็น ${u(x.pickupRelation)}</p>
+        <p>เบอร์โทรศัพท์ผู้ปกครอง ${u(x.pickupPhone)} เกี่ยวข้องเป็น ${u(x.pickupRelation)}${x.pickupPlate ? ` ทะเบียนรถ ${u(x.pickupPlate)}` : ''}</p>
         <p>เป็นผู้ดูแลในการนำข้าพเจ้าออกนอกบริเวณโรงเรียน</p>
         <p class="i">จึงเรียนมาเพื่อโปรดทราบและพิจารณาอนุญาต</p>
         <div class="sg">ลงชื่อ ${u(fullName(s), 'w')} นักเรียน<br>( ${u(fullName(s), 'w')} )</div>
@@ -209,7 +222,7 @@
       return { title: 'ใบขออนุญาตออกนอกโรงเรียน', studentId: x.studentId, by: x.by,
         rows: [['ที่', x.docNo ? `${x.docNo}/${x.docYear}` : ''], ['วันที่', fmtDate(x.leaveDate)], ['เวลาที่ขอออก', hhmm(x.outPlan)], ['หลังออกจากโรงเรียน', x.returns ? 'กลับมาเรียนต่อ' + (x.backPlan ? ' ประมาณ ' + hhmm(x.backPlan) : '') : x.returns === false ? 'กลับบ้าน ไม่กลับมาเรียนต่อ' : 'อื่น ๆ (ดูรายละเอียด)'],
           ['เหตุผล', esc(REASONS[x.reason] || x.reason) + (x.detail ? ' · ' + esc(x.detail) : '')], ['การรับกลับ', esc(PICKUP[x.pickup] || '')],
-          ['ผู้มารับ', [x.pickupName, x.pickupRelation && '(' + x.pickupRelation + ')', x.pickupPhone].filter(Boolean).map(esc).join(' ')], ['ติดต่อผู้ปกครองแล้ว', x.parentContacted ? 'ติดต่อแล้ว' : 'ยังไม่ได้ติดต่อ'],
+          ['ผู้มารับ', [x.pickupName, x.pickupRelation && '(' + x.pickupRelation + ')', x.pickupPhone, x.pickupPlate && 'ทะเบียนรถ ' + x.pickupPlate].filter(Boolean).map(esc).join(' ')], ['ติดต่อผู้ปกครองแล้ว', x.parentContacted ? 'ติดต่อแล้ว' : 'ยังไม่ได้ติดต่อ'],
           ['สถานะ', esc((STATUS[x.status] || STATUS.pending)[0])], ['เวลาออกจริง', x.outAt ? fmtDate(x.outAt, true) : ''], ['เวลากลับจริง', x.backAt ? fmtDate(x.backAt, true) : ''],
           ['รูปถ่าย', (x.photos || []).length ? x.photos.length + ' รูป (ดูในระบบ)' + (x.pickupPhoto ? ' · มีรูปผู้มารับ' : '') : ''], ['ผู้ยื่นคำขอ', esc(x.by)]],
         extra: log ? `<h3>ลำดับการอนุมัติ</h3><table class="rp-kv"><tr><th>เวลา</th><th>ขั้นตอน</th><th>โดย</th></tr>${log}</table>` : '',

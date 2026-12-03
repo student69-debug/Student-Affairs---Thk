@@ -173,10 +173,13 @@
         <div class="field"><label>ชื่อผู้ปกครองที่มารับ <span class="req">*</span></label><input class="input" name="pickupName" maxlength="200" required></div>
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
         <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div>
+        ${L().plateField()}
         ${L().signField('ผู้ปกครอง')}</div>
         <div class="notice">${icon('info', 'i16')}<span>ยื่นได้วันละ 1 ครั้งต่อนักเรียน (ยื่นผิดให้ยกเลิกคำขอเดิมก่อน) · คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
       onSubmit: async (v) => {
         // the parent signs on screen; the file goes in first under a new request id, the database checks it is theirs (user, 2 Dec 2026)
+        const plate = L().plateValue(v);
+        if (plate === null) { UI.toast('ทะเบียนรถ: กรอกหมวด เลขทะเบียน และจังหวัดให้ครบ หรือเว้นว่างทั้งหมด'); return false; }
         if (pad.empty()) { UI.toast('ผู้ปกครองลงลายมือชื่อก่อน'); return false; }
         // one request per student per day (user, 2 Dec 2026; the database refuses too) — told before the signature is uploaded
         if (leaves.some((x) => x.student_id === sid && x.leave_date === v.leaveDate && x.status !== 'cancelled')) { UI.toast('นักเรียนคนนี้มีคำขอของวันที่นี้แล้ว (ยื่นได้วันละ 1 ครั้ง ถ้ายื่นผิดให้ยกเลิกคำขอเดิมก่อน)'); return false; }
@@ -184,7 +187,7 @@
         const up = await Store.sb.storage.from('leave-photos').upload(sign, await pad.blob(), { contentType: 'image/jpeg', cacheControl: '3600' });
         if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
         await Store.parentLeaveSave({ id, parent_sign: sign, student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
-          detail: v.detail.trim(), pickup_name: v.pickupName.trim(), pickup_relation: v.pickupRelation.trim(), pickup_phone: v.pickupPhone.trim() });
+          detail: v.detail.trim(), pickup_name: v.pickupName.trim(), pickup_relation: v.pickupRelation.trim(), pickup_phone: v.pickupPhone.trim(), pickup_plate: plate });
         Store.driveSync('leave-photos', sign); // Drive copy, like every picture
         UI.toast('ยื่นคำขอแล้ว · รอครูที่ปรึกษาให้ความเห็น');
         render(gate);
@@ -200,7 +203,7 @@
     const x = leaves.find((y) => y.id === id), c = students.find((s) => s.id === (x && x.student_id));
     if (!x || !c || !['approved', 'out', 'returned'].includes(x.status)) return;
     const pass = { studentId: x.student_id, leaveDate: x.leave_date, docNo: x.doc_no, docYear: x.doc_year, outPlan: x.out_plan, backPlan: x.back_plan, returns: x.returns, reason: x.reason, detail: x.detail,
-      pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at,
+      pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, pickupPlate: x.pickup_plate, status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at,
       approveName: x.approve_name, approveAt: x.approve_at, outAt: x.out_at, backAt: x.back_at, log: x.log || [], advisorSign: x.advisor_sign, approveSign: x.approve_sign, parentSign: x.parent_sign };
     Apps.showReport({ title: `ใบขออนุญาตออกนอกบริเวณโรงเรียน (ปค.22)${x.doc ? ' ที่ ' + x.doc : ''}`, studentId: x.student_id, html: L().pk22(pass, c),
       // the two approval signatures (the database lets a parent open only these files of a finished pass); a failed link leaves the name line

@@ -12,7 +12,7 @@
 
   // a gate_board row → the object LeaveApp.pk22 reads (same shape as the leave app's own rows)
   const toPass = (x) => ({ id: x.id, studentId: x.student_id, leaveDate: x.leave_date, docNo: x.doc_no, docYear: x.doc_year, outPlan: x.out_plan, backPlan: x.back_plan,
-    returns: x.returns, reason: x.reason, detail: x.detail, pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone,
+    returns: x.returns, reason: x.reason, detail: x.detail, pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, pickupPlate: x.pickup_plate,
     status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at, advisorSign: x.advisor_sign, approveName: x.approve_name, approveAt: x.approve_at,
     approveSign: x.approve_sign, outAt: x.out_at, backAt: x.back_at, log: [] });
   // part 1 of ปค.22 only (the half meant for the guard)
@@ -35,6 +35,7 @@
           <h2>${esc(fullName({ prefix: s.prefix || '', first: s.first || '', last: s.last || '' }))}</h2>
           <div class="gt-class">ม.${esc(s.grade)}/${esc(s.room)} · เลขที่ ${esc(s.no)} · รหัส ${esc(s.id)}</div>
           <div class="gt-line">${icon('user-round-check', 'i16')} ผู้มารับ: <b>${esc(x.pickup_name || '—')}</b>${x.pickup_relation ? ` (${esc(x.pickup_relation)})` : ''}</div>
+          ${x.pickup_plate ? `<div class="gt-line">${icon('car', 'i16')} ทะเบียนรถ: <b>${esc(x.pickup_plate)}</b></div>` : ''}
           <div class="gt-line">${icon('clock', 'i16')} ขอออก ${esc(hhmm(x.out_plan) || '—')} น.${x.returns === true ? ` · กลับมาเรียน ${esc(hhmm(x.back_plan))} น.` : x.returns === false ? ' · กลับบ้าน' : ''}</div>
           <div class="gt-line">${icon('file-check', 'i16')} ปค.22 ที่ ${esc(x.doc_no ? x.doc_no + '/' + x.doc_year : '—')} · อนุญาตโดย ${esc(x.approve_name || '—')} ${esc(time(x.approve_at))}</div>
         </div>
