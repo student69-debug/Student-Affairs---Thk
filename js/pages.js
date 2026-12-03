@@ -325,7 +325,7 @@
     const failed = Object.entries(days).filter(([, x]) => x.failed).map(([d, x]) => `${UI.fmtDate(d)} (${x.failed} ครั้ง)`);
     if (failed.length) tips.push(['warn', `มีการเปิดเว็บที่โหลดไม่สำเร็จ: ${failed.slice(-5).join(', ')}`, 'มักเกิดจากฐานข้อมูลรับคำขอพร้อมกันไม่ทัน (connection pool เต็ม) ในช่วงที่มีคนเปิดเว็บพร้อมกันมาก · ถ้าเกิดบ่อยแจ้งผู้พัฒนาพร้อมวันเวลา']);
     const dbMax = Math.max(0, ...hod.map((o) => o.db));
-    if (dbMax >= 15) tips.push(['warn', `ฐานข้อมูลมีงานค้างพร้อมกันสูงสุด ${dbMax} งาน`, 'ใกล้ขีดจำกัดของแพ็กเกจฟรี ถ้าช้าซ้ำในช่วงเดิมหลายวัน ทางเลือกคือเพิ่มขนาดเครื่อง Supabase (Compute add-on มีค่าใช้จ่าย) — ตัดสินใจจากตัวเลขหลายสัปดาห์ ไม่ใช่วันเดียว']);
+    if (dbMax >= 15) tips.push(['warn', `ฐานข้อมูลมีงานค้างพร้อมกันสูงสุด ${dbMax} งาน`, 'ใกล้ขีดจำกัดของเครื่องขนาดปัจจุบัน (Micro) ถ้าช้าซ้ำในช่วงเดิมหลายวัน ทางเลือกคือเพิ่มขนาดเครื่อง Supabase (Compute add-on มีค่าใช้จ่าย) — ตัดสินใจจากตัวเลขหลายสัปดาห์ ไม่ใช่วันเดียว']);
     if (!tips.length) tips.push(['success', hours.length ? 'ยังไม่พบช่วงที่เว็บช้าผิดปกติ' : 'ยังไม่มีข้อมูล ระบบเริ่มเก็บทุก 5 นาที', 'ตัวเลขชัดขึ้นเมื่อเก็บครบหลายวัน (โดยเฉพาะวันเปิดเรียนช่วงเช้าและบ่าย)']);
     const rows = Object.keys(days).sort().reverse().map((d) => { const x = days[d]; return `<tr><td>${UI.fmtDate(d)}</td><td class="num">${perDay[d] || 0}</td>
       <td class="num">${x.peak}${x.peakHr !== null ? ` <span class="muted small">(${String(x.peakHr).padStart(2, '0')}:00)</span>` : ''}</td><td class="num">${x.loads}</td>
@@ -344,8 +344,56 @@
         <div class="card"><div class="card-head"><h3>ออนไลน์พร้อมกัน ตามช่วงเวลา</h3><span class="muted small">ค่าเฉลี่ยของยอดสูงสุดแต่ละวัน (คน)</span></div><div class="card-body">${Charts.vbars(hrs.map((i) => ({ k: hrLbl(i), v: avgPeak(i) })), { unit: 'คน' })}</div></div>
         <div class="card"><div class="card-head"><h3>เวลาโหลดเฉลี่ย ตามช่วงเวลา</h3><span class="muted small">วินาที × 10 (เช่น 25 = 2.5 วินาที)</span></div><div class="card-body">${Charts.vbars(hrs.map((i) => ({ k: hrLbl(i), v: Math.round(avgLoad(i) / 100) })), { unit: '×0.1 วินาที', color: 'var(--red-700, #C70E14)' })}</div></div>
       </div>
+      ${dbUsageHtml(hours, now)}
       <div class="card"><div class="card-head"><h3>รายวัน (30 วันล่าสุด)</h3><span class="muted small">เก็บตั้งแต่ 2 ธ.ค. 2569 · นับเฉพาะบุคลากร (ไม่รวมนักเรียน / ผู้ปกครอง) · เก็บเป็นตัวเลขรวม ไม่มีชื่อ</span></div>
         ${rows ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th class="num">ครูเข้าใช้</th><th class="num">ออนไลน์สูงสุด</th><th class="num">เปิดเว็บ</th><th class="num">โหลดเฉลี่ย</th><th class="num">โหลดนานสุด</th><th class="num">ช้า &gt; 5 วิ</th><th class="num">ไม่สำเร็จ</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('ยังไม่มีข้อมูล', 'bar-chart-3')}</div>`;
+  }
+  // database side of the usage report (user, 3 Dec 2026: "เพิ่มฝั่งฐานข้อมูลด้วยว่า จะมีช่วงพีคๆ ตอนไหนบ้างและควรจะแก้ไขยังไง")
+  // from usage_hourly db_* columns (private.usage_sample every 5 min: connections, lock waits, longest API query, transactions, cache, temp files)
+  function dbUsageHtml(hours, now = new Date()) {
+    const H = hours.filter((h) => h.db_conn_limit > 0);
+    if (!H.length) return `<div class="card"><div class="card-head"><h3>ฐานข้อมูล (ฝั่งเซิร์ฟเวอร์)</h3></div><div class="card-body">${empty('เริ่มเก็บตัวเลขฝั่งฐานข้อมูลตั้งแต่ 3 ธ.ค. 2569 · รอข้อมูลสักชั่วโมง', 'database')}</div></div>`;
+    const hl = (i) => String(i).padStart(2, '0'), num = (n) => Number(n || 0);
+    const hod = Array.from({ length: 24 }, () => ({ x: 0, days: 0, conn: 0, api: 0, wait: 0, long: 0 }));
+    H.forEach((h) => { const o = hod[bkk(h.hour).getUTCHours()]; o.x += num(h.db_xacts); o.days++; o.conn = Math.max(o.conn, h.db_conn_max); o.api = Math.max(o.api, h.db_api_conn_max); o.wait = Math.max(o.wait, h.db_wait_max); o.long = Math.max(o.long, h.db_long_ms); });
+    const span = [...Array(24).keys()].filter((i) => hod[i].days), hrs = [...Array(Math.max(...span) - Math.min(...span) + 1).keys()].map((i) => i + Math.min(...span));
+    const perHr = (i) => (hod[i].days ? Math.round(hod[i].x / hod[i].days) : 0);
+    const limit = H[H.length - 1].db_conn_limit, connMax = Math.max(...H.map((h) => h.db_conn_max)), waitMax = Math.max(...H.map((h) => h.db_wait_max)), longMax = Math.max(...H.map((h) => h.db_long_ms));
+    const hit = H.reduce((a, h) => a + num(h.db_hit), 0), rd = H.reduce((a, h) => a + num(h.db_read), 0), temp = H.reduce((a, h) => a + num(h.db_temp), 0), dead = H.reduce((a, h) => a + num(h.db_deadlocks), 0);
+    const cache = hit + rd ? (hit / (hit + rd)) * 100 : 100, nDays = new Set(H.map((h) => bkk(h.hour).toISOString().slice(0, 10))).size;
+    const today = bkk(now.toISOString()).toISOString().slice(0, 10), T = H.filter((h) => bkk(h.hour).toISOString().slice(0, 10) === today);
+    const tPeak = T.reduce((m, h) => (num(h.db_xacts) > num(m && m.db_xacts) ? h : m), null);
+    const peaks = hrs.filter((i) => perHr(i) > 0).sort((a, b) => perHr(b) - perHr(a)).slice(0, 3);
+    const tips = [];
+    if (peaks.length) tips.push(['', `ช่วงพีคของฐานข้อมูล: ${peaks.map((i) => `${hl(i)}:00 (≈${perHr(i).toLocaleString()} งาน/ชม.)`).join(' · ')}`,
+      'งานหนักที่ไม่รีบ (นำเข้าไฟล์ทั้งโรงเรียน นำเข้ารูป สำรองข้อมูล ส่งออก) ให้ทำนอกช่วงนี้ เช่น ก่อน 08:00 หรือหลัง 16:30 · งานอัตโนมัติของระบบทำตอนตี 2 อยู่แล้ว']);
+    if (connMax >= limit * 0.75) tips.push(['warn', `การเชื่อมต่อฐานข้อมูลสูงสุด ${connMax} จาก ${limit} (${Math.round((connMax / limit) * 100)}%)`,
+      'ใกล้เต็ม: เมื่อเต็มคนที่เปิดเว็บจะเห็นโหลดไม่สำเร็จ / หมุนนาน · แก้ทันที: ให้ครูรอแทนการกดรีเฟรชซ้ำ · แก้ถาวร: ผู้พัฒนาลดคำขอต่อการเปิดหน้า หรือเพิ่มขนาดเครื่อง Supabase (Compute Small มีค่าใช้จ่าย) ถ้าเต็มซ้ำหลายสัปดาห์']);
+    if (waitMax >= 3) tips.push(['warn', `มีคำสั่งรอกันเอง (lock) สูงสุด ${waitMax} คำสั่งพร้อมกัน`, 'มักเกิดจากหลายคนแก้ข้อมูลแถวเดียวกันพร้อมกัน หรือนำเข้าไฟล์ใหญ่ระหว่างที่คนใช้งาน · แจ้งผู้พัฒนาพร้อมวันเวลาเพื่อหาว่าหน้าไหน']);
+    if (longMax >= 5000) tips.push(['warn', `คำสั่งที่ทำงานนานที่สุด ${secs(longMax)} วินาที`, 'ระบบตัดคำสั่งที่เกิน 8 วินาที (ผู้ใช้เห็นข้อผิดพลาด) · ผู้พัฒนาดู Supabase → Query Performance ว่าคำสั่งไหนช้า แล้วเพิ่ม index หรือแบ่งโหลดข้อมูล']);
+    if (hit + rd > 100000 && cache < 99) tips.push(['warn', `อ่านข้อมูลจากหน่วยความจำ ${cache.toFixed(1)}% (ควร ≥ 99%)`, 'ข้อมูลเริ่มใหญ่กว่าหน่วยความจำของเครื่อง ทำให้ต้องอ่านจากดิสก์ซึ่งช้ากว่า · ทางแก้คือเพิ่มขนาดเครื่อง หรือลบ / เก็บถาวรข้อมูลเก่า']);
+    if (nDays && temp / nDays > 1024 ** 3) tips.push(['', `มีการเรียงข้อมูลที่ล้นไปใช้ดิสก์ ≈${(temp / nDays / 1024 ** 3).toFixed(1)} GB ต่อวัน`, 'ไม่ทำให้ล่ม แต่ทำให้รายชื่อนักเรียนโหลดช้าลงในช่วงพีค · ผู้พัฒนาปรับหน่วยความจำต่อคำสั่ง (work_mem) หรือทำให้รายชื่อเล็กลงได้']);
+    if (dead) tips.push(['warn', `มี deadlock ${dead} ครั้ง`, 'คำสั่งสองชุดรอกันเองจนระบบต้องยกเลิกหนึ่งชุด (ผู้ใช้เห็นบันทึกไม่สำเร็จ ให้กดใหม่) · แจ้งผู้พัฒนาพร้อมวันเวลา']);
+    if (tips.length === (peaks.length ? 1 : 0)) tips.push(['success', 'ฐานข้อมูลยังรับงานได้สบาย', `การเชื่อมต่อสูงสุด ${connMax} จาก ${limit} · ไม่มีคำสั่งรอกันหรือช้าผิดปกติ`]);
+    return `<div class="card"><div class="card-head"><h3>ฐานข้อมูล (ฝั่งเซิร์ฟเวอร์)</h3><span class="muted small">สุ่มนับทุก 5 นาที · เก็บเป็นตัวเลขรวม ไม่มีชื่อหรือข้อมูลนักเรียน</span></div><div class="card-body" style="display:flex;flex-direction:column;gap:12px">
+      <div class="grid g4">
+        ${Apps.stat('database', 'งานฐานข้อมูลชั่วโมงที่พีควันนี้', tPeak ? num(tPeak.db_xacts).toLocaleString() : '—', 'งาน', '', tPeak ? `ช่วง ${hl(bkk(tPeak.hour).getUTCHours())}:00` : 'ยังไม่มีข้อมูลวันนี้')}
+        ${Apps.stat('plug', 'การเชื่อมต่อสูงสุด', `${connMax} / ${limit}`, '', connMax >= limit * 0.75 ? 'red' : connMax >= limit * 0.5 ? 'amber' : 'green', `ของเว็บ (API) สูงสุด ${Math.max(...H.map((h) => h.db_api_conn_max))}`)}
+        ${Apps.stat('timer', 'คำสั่งที่นานที่สุด', longMax ? secs(longMax) : '0', 'วินาที', longMax >= 5000 ? 'red' : longMax >= 2000 ? 'amber' : '', 'ตัดที่ 8 วินาที')}
+        ${Apps.stat('cpu', 'อ่านจากหน่วยความจำ', cache.toFixed(1), '%', cache < 99 ? 'amber' : 'green', `รอกันเอง (lock) สูงสุด ${waitMax}`)}
+      </div>
+      ${tips.map(([tone, t, a]) => `<div class="notice ${tone}">${icon(tone === 'success' ? 'check-circle' : tone === 'warn' ? 'alert-triangle' : 'lightbulb', 'i16')}<span><b>${esc(t)}</b><br>${esc(a)}</span></div>`).join('')}
+      <div class="grid g2">
+        <div><h4 style="margin:0 0 6px">งานฐานข้อมูล ตามช่วงเวลา</h4><div class="muted small" style="margin-bottom:6px">เฉลี่ยต่อวัน (งาน / ชั่วโมง)</div>${Charts.vbars(hrs.map((i) => ({ k: hl(i), v: perHr(i) })), { unit: 'งาน' })}</div>
+        <div><h4 style="margin:0 0 6px">การเชื่อมต่อสูงสุด ตามช่วงเวลา</h4><div class="muted small" style="margin-bottom:6px">ขีดจำกัด ${limit} การเชื่อมต่อ</div>${Charts.vbars(hrs.map((i) => ({ k: hl(i), v: hod[i].conn })), { unit: 'การเชื่อมต่อ', color: 'var(--red-700, #C70E14)' })}</div>
+      </div>
+      <details><summary style="cursor:pointer"><b>ถ้าเว็บช้า / บันทึกไม่ได้ ทำอะไรตามลำดับ</b></summary><ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+        <li>ดูการ์ดด้านบนว่าตรงกับช่วงพีคหรือไม่ และการเชื่อมต่อใกล้ ${limit} หรือยัง</li>
+        <li>ช่วงพีค: ขอให้ครูรอ 10–20 วินาที ไม่กดรีเฟรชซ้ำ และงดงานนำเข้า / ส่งออกไฟล์ใหญ่ช่วงนั้น</li>
+        <li>เปิด Supabase → Reports / Query Performance ดูคำสั่งที่ช้าที่สุดในช่วงเวลานั้น</li>
+        <li>แจ้งผู้พัฒนาพร้อมวัน เวลา และหน้าที่ช้า เพื่อลดคำขอหรือเพิ่ม index</li>
+        <li>ถ้าเต็มหรือช้าซ้ำในช่วงเดิมหลายสัปดาห์ จึงพิจารณาเพิ่มขนาดเครื่อง Supabase (Compute Small มีค่าใช้จ่ายรายเดือน)</li></ol></details>
+    </div></div>`;
   }
   const picked = new Set(); // ticked accounts in ทะเบียนครู (bulk role / apps)
   function teachers(q) {
@@ -1389,5 +1437,5 @@
     });
   }
 
-  window.Pages = { usersTable, usageReport, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

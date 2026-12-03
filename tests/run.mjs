@@ -441,6 +441,17 @@ const tests = {
     assert.match(h, />45</);
     assert.match(Pages.usageReport([], {}, new Date()), /ยังไม่มีข้อมูล/);
   },
+  'usage report database side (3 Dec 2026): peak hours in Bangkok time, near-full connections / slow queries / lock waits become advice, old rows without db numbers say so': () => {
+    const row = (iso, o) => ({ hour: iso, peak_online: 0, samples: 1, loads: 0, load_ms_sum: 0, db_conn_max: 5, db_conn_limit: 60, db_api_conn_max: 2, db_wait_max: 0, db_long_ms: 0, db_xacts: 100, db_hit: 1e6, db_read: 10, db_temp: 0, db_deadlocks: 0, ...o });
+    const calm = Pages.dbUsageHtml([row('2026-12-03T07:00:00Z', { db_xacts: 900 }), row('2026-12-03T02:00:00Z', { db_xacts: 300 })], new Date('2026-12-03T09:00:00Z'));
+    assert.match(calm, /ช่วงพีคของฐานข้อมูล: 14:00 \(≈900/, 'busiest hour first, Bangkok time');
+    assert.match(calm, /รับงานได้สบาย/);
+    assert.ok(!/ใกล้เต็ม/.test(calm));
+    const busy = Pages.dbUsageHtml([row('2026-12-03T07:00:00Z', { db_conn_max: 50, db_wait_max: 4, db_long_ms: 6500, db_hit: 9e5, db_read: 1e5 })], new Date('2026-12-03T09:00:00Z'));
+    for (const re of [/50 จาก 60/, /ใกล้เต็ม/, /รอกันเอง \(lock\) สูงสุด 4/, /6\.5 วินาที/, /หน่วยความจำ 90\.0%/]) assert.match(busy, re);
+    assert.ok(!/รับงานได้สบาย/.test(busy));
+    assert.match(Pages.dbUsageHtml([row('2026-12-02T07:00:00Z', { db_conn_limit: 0 })]), /เริ่มเก็บตัวเลขฝั่งฐานข้อมูล/);
+  },
   'signed links: reused for 50 minutes, "no file" remembered 10 minutes, a failed request caches nothing, a changed photo is asked again': async () => {
     let signs = 0, fail = false;
     const real = Store.sb.storage.from;
