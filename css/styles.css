@@ -1102,3 +1102,8 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .rp-fig figcaption{font-size:13px;font-weight:600;margin-bottom:4px}
 .rp,.rp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:640px){.ir-row .field{min-width:calc(50% - 6px);flex:1 1 calc(50% - 6px)}.ir-paper{padding:12px}}
+
+/* ทะเบียนครู row buttons (3 Dec 2026): stacked in a narrow column so the last one never runs past the table edge */
+.tbl td.acts-cell,.tbl th.acts-cell{width:44px;padding-left:4px;padding-right:4px;position:sticky;right:0;z-index:1;background:var(--white,#fff);box-shadow:-1px 0 0 var(--ink-200)}.tbl th.acts-cell{background:var(--ink-50)}.tbl tbody tr:hover td.acts-cell{background:var(--navy-50)} /* sticky right: visible while the table scrolls sideways */.row-acts{display:flex;flex-direction:column;align-items:center;gap:2px}
+.role-sel{width:auto;max-width:200px}.perm-cell{min-width:150px}
+@media (max-width:640px){.tbl-wrap>.tbl>tbody>tr>td.acts-cell,.tbl-wrap>.tbl>thead>tr>th.acts-cell{min-width:0}} /* beats the 96 px phone column minimum */
