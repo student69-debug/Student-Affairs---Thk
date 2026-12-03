@@ -439,8 +439,20 @@
     };
     draw();
   }
+  // a last column of only buttons (จัดการ) stays pinned at the right edge while a wide table scrolls sideways (user, 3 Dec 2026)
+  const onlyButtons = (td) => td.querySelector('button, a.btn, .icon-btn') && ![...td.childNodes].some((n) => n.nodeType === 3 ? n.textContent.trim() : !n.matches('button, a, form, .row-acts, .actions, .chips, span:empty, i, svg'));
+  function pinActions(t) {
+    const rows = t.tBodies[0] ? [...t.tBodies[0].rows] : [];
+    const cells = rows.map((r) => r.cells[r.cells.length - 1]).filter(Boolean);
+    if (!cells.length || !cells.some(onlyButtons) || !cells.every((c) => onlyButtons(c) || !c.textContent.trim())) return;
+    const labelled = cells.some((c) => c.textContent.trim()); // labelled buttons: narrow, stacked, wrapping (CSS pin-lbl) so they never cover the row on a phone
+    cells.forEach((c) => { c.classList.add('pin-acts'); c.classList.toggle('pin-lbl', labelled); });
+    const th = t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[t.tHead.rows[0].cells.length - 1];
+    if (th) th.classList.add('pin-acts');
+  }
   function paginate(root = document) {
     root.querySelectorAll('table.tbl').forEach((t) => {
+      if (!t.closest('.rp, .rp-preview, #print-sheet')) pinActions(t);
       if (t.closest('.dialog, .rp, .rp-preview, #print-sheet, [data-no-page]') || t.hasAttribute('data-no-page')) return;
       const n = t.tBodies[0] ? t.tBodies[0].rows.length : 0;
       if (t.__rows === n && (n <= 5 || t.__pager)) return; // already done and unchanged
