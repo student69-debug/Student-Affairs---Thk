@@ -501,7 +501,8 @@
       return share('disc:' + key, false, () => {
         const m = MAPS.discipline;
         let q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(','));
-        q = sid ? q.contains('results', [{ student_id: sid }]) : q.gte('day', from).lte('day', to);
+        // results is jsonb: send JSON text (contains() with a JS array sends Postgres array syntax → "invalid input syntax for type json")
+        q = sid ? q.filter('results', 'cs', JSON.stringify([{ student_id: sid }])) : q.gte('day', from).lte('day', to);
         return q.order('at', { ascending: false }).limit(3000)
           .then((r) => { this.merge('discipline', check(r)); this.discLoaded.add(key); })
           .catch((e) => { if (window.UI) UI.toast('โหลดผลตรวจระเบียบไม่สำเร็จ: ' + e.message); this.discLoaded.add(key); });
