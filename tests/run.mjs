@@ -938,7 +938,7 @@ const tests = {
     const settings = { id: 1, year: 2569, term: 2, apps: {}, terms: {} };
     answer = (c) => {
       if (op(c, 'single')) return { data: settings, error: null };
-      if (c.table.startsWith('rpc:app_bundle')) return { data: { screenings: [{ id: 's1', student_id: '30001', at: '2026-10-31T06:00:00Z', tool: 'x', result: 'risk', note: null, note_cut: true }, { id: 's2', student_id: '30002', at: '2026-10-31T06:00:00Z', tool: 'x', result: 'normal', note: 'สั้น', note_cut: false }], records: [] }, error: null };
+      if (c.table.startsWith('rpc:app_bundle')) return { data: { screenings: { v: 1, t: ['x'], b: ['<b>ครู</b>'], r: [['s1', '30001', 1793426400, 0, 'risk', 0, 1], ['s2', '30002', 1793426400, 0, 'normal', 0, 'สั้น']] }, records: [] }, error: null };
       if (c.table === 'care_screenings') return { data: [{ id: 's1', note: 'ยาว '.repeat(30) }], error: null };
       return { data: [], error: null, count: 0 };
     };
@@ -946,7 +946,7 @@ const tests = {
     Store.profile = { id: 'u', role: 'admin', name: 'x', apps: {} };
     await Store.load();
     const sc = Store.data.care.screenings;
-    assert.equal(sc[0].noteCut, true); assert.ok(!sc[0].note, 'no long note at sign-in'); assert.equal(sc[1].note, 'สั้น');
+    assert.equal(sc[0].noteCut, true); assert.equal(sc[0].at, '2026-10-31T06:00:00.000Z', 'epoch back to a date'); assert.equal(sc[0].tool, 'x'); assert.equal(sc[0].by, '<b>ครู</b>'); assert.equal(sc[0].studentId, '30001'); assert.ok(!sc[0].note, 'no long note at sign-in'); assert.equal(sc[1].note, 'สั้น');
     assert.equal(Store.ensureScreenNotes('30002'), null, 'nothing cut for that student: no request');
     calls = [];
     const w = Store.ensureScreenNotes('30001');

@@ -114,12 +114,19 @@
   // app_bundle (2 Dec 2026, perf): many lists in ONE database call (security invoker = the same RLS as one request per list).
   // Kinds it does not return (function missing, error) are fetched one by one as before.
   const BUNDLE = new Set(['users', 'teacherRooms', 'teacherGrades', 'rules', 'records', 'incidents', 'screenings', 'visits', 'needs', 'referrals', 'health', 'drugs', 'discipline', 'leave', 'nurse', 'cases', 'apptLog', 'progress', 'counsellors', 'incidentPeople', 'nurseFollow']);
+  // compact screenings (3 Dec 2026): {v, t: tools, b: names, r: [[id, student_id, epoch s, tool #, result, name #, note | 1 = long note left out | null]]}
+  function decodeScreenings(j) {
+    if (!j || !Array.isArray(j.r)) return null;
+    const t = j.t || [], b = j.b || [];
+    return j.r.map(([id, sid, at, ti, result, bi, note]) => ({ id, student_id: sid, at: at == null ? null : new Date(at * 1000).toISOString(), tool: t[ti] ?? '', result, by_name: b[bi] ?? '', note: note === 1 ? null : note, note_cut: note === 1 }));
+  }
   async function fetchBundle(kinds) {
     const out = {}, want = [];
     kinds.forEach((k) => ((k === 'cases' || k === 'apptLog') && !Store.readsAll() ? (out[k] = []) : want.push(k))); // like CUSTOM: counsellors / admins only
     if (!want.length) return out;
     const { data, error } = await sb.rpc('app_bundle', { p_kinds: want });
     if (error || !data) return out;
+    if (data.screenings && !Array.isArray(data.screenings)) data.screenings = decodeScreenings(data.screenings);
     want.forEach((k) => { if (Array.isArray(data[k])) out[k] = data[k].map(FROM[k] || ((r) => fromRow(k, r))); });
     return out;
   }
