@@ -124,7 +124,7 @@
           const res = collect(form, it);
           const n = counts({ ...base, results: res }, st);
           if (!n.pass && !n.fail) { toast('ยังไม่ได้ตรวจนักเรียนเลย'); return false; }
-          if (!confirm(`${again ? 'แก้ผลตรวจและส่งให้หัวหน้าระดับตรวจสอบใหม่' : 'ส่งผลตรวจ'} ${room(base)}${again ? '' : ' ให้หัวหน้าระดับ'}?\n${sumHtml(n).replace(/<\/?b>/g, '')}`)) return false;
+          if (!(await UI.confirm(sumHtml(n).replace(/<\/?b>/g, ''), { title: again ? `แก้ผลตรวจ ${room(base)} และส่งให้หัวหน้าระดับตรวจสอบใหม่?` : `ส่งผลตรวจ ${room(base)} ให้หัวหน้าระดับ?`, ok: 'ส่งผลตรวจ' }))) return false;
           await Store.saveDiscipline({ grade, room: rm, day, items: it, results: res, note: v.note.trim(), seen: c ? c.updatedAt : undefined });
           toast(`ส่งผลตรวจ ${room(base)} แล้ว · รอหัวหน้าระดับตรวจสอบ`);
           App.render();
@@ -162,7 +162,12 @@
         const b = e.target.closest('.dc-cell');
         if (b && !ro) { const o = ['', 'pass', 'fail']; setCell(b, o[(o.indexOf(b.dataset.v || '') + 1) % 3]); sum(); return; }
         // undo: every cell back to — (notes stay), user 3 Dec 2026
-        if (e.target.closest('#dc-clear')) { if (![...form.querySelectorAll('.dc-cell')].some((x) => x.dataset.v) || confirm('ล้างผลผ่าน / ไม่ผ่านทุกช่องกลับเป็น — ?')) { form.querySelectorAll('.dc-cell').forEach((x) => setCell(x, '')); sum(); } return; }
+        if (e.target.closest('#dc-clear')) {
+          const clear = () => { form.querySelectorAll('.dc-cell').forEach((x) => setCell(x, '')); sum(); };
+          if (![...form.querySelectorAll('.dc-cell')].some((x) => x.dataset.v)) return;
+          UI.confirm('ทุกช่องจะกลับเป็น — (ยังไม่ตรวจ)\nหมายเหตุที่พิมพ์ไว้ไม่หาย', { title: 'ยกเลิกผลตรวจทั้งหมด?', ok: 'ยกเลิกทั้งหมด', cancel: 'ไม่ใช่', tone: 'warn' }).then((y) => { if (y) clear(); });
+          return;
+        }
         if (e.target.closest('#dc-allpass')) { form.querySelectorAll('.dc-cell').forEach((x) => { if (!x.dataset.v) setCell(x, 'pass'); }); sum(); }
       });
       form.querySelectorAll('[name=it]').forEach((x) => x.addEventListener('change', draw));

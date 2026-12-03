@@ -35,6 +35,9 @@ const tests = {
   'ids are escaped wherever they are put into HTML': () => {
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) assert.equal((read(f).match(/\$\{(s|x|c|r)\.id\}/g) || []).length, 0, f);
   },
+  'no browser pop-ups: confirm / alert / prompt go through UI.confirm (centred box)': () => {
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) assert.equal((read(f).replace(/UI\.confirm\(|\.confirm = /g, '').match(/(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/gm) || []).length, 0, f);
+  },
   'import: a wrong value anywhere stops the whole file': () => {
     const head = ['รหัสนักเรียน', 'เลขประจำตัวประชาชน', 'ชั้น', 'ห้อง'];
     for (const row of [['30001', '1.10E+12', '4', '1'], ['30001', '', 'x', '1'], ['30001', '', '4', 'ม.4/12'], ['30001', '', '7', '1'], ['<img>', '', '4', '1'], ['', '', '4', '1'], ['39999', '1234567890123', '4', '1']])

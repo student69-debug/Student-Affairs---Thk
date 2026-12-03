@@ -165,7 +165,7 @@
       const me = load(id); await me.p;
       const a = me.data, ask = !a ? ['โหลดประวัติแพ้ยาไม่ได้ ตรวจสอบกับนักเรียนแล้วหรือยัง'] : [
         ...(isAllergic(a.health) ? [`นักเรียนมีประวัติแพ้: ${allergyText(a.health)}`] : []), ...repeats(a.given, give, visitId)];
-      return !ask.length || confirm(`${ask.join('\n')}\n\nกำลังให้: ${give.join(', ')}\nตรวจสอบแล้วและยืนยันให้ยา?`);
+      return !ask.length || UI.confirm(`${ask.join('\n')}\n\nกำลังให้: ${give.join(', ')}`, { title: 'ตรวจสอบแล้วและยืนยันให้ยา?', ok: 'ยืนยันให้ยา', tone: 'danger' });
     };
   }
   const alertBox = '<div class="field full nh-box" data-nh></div>';
@@ -265,7 +265,7 @@
           if (!id) { toast('ไม่พบรหัสนักเรียน กรุณาเลือกจากรายการ'); return false; }
           if (badBp(v)) { toast(badBp(v)); return false; }
           const open = now().find((x) => x.studentId === id);
-          if (open && !confirm(`${fullName(Store.student(id))} ยังพักอยู่ในห้องพยาบาล (เข้า ${timeOf(open.at)}) — บันทึกครั้งใหม่ซ้ำหรือไม่?`)) return false;
+          if (open && !(await UI.confirm(`${fullName(Store.student(id))} ยังพักอยู่ในห้องพยาบาล (เข้า ${timeOf(open.at)})`, { title: 'บันทึกครั้งใหม่ซ้ำหรือไม่?', ok: 'บันทึกซ้ำ', tone: 'warn' }))) return false;
           if (!(await okMeds(id))) return false;
           const meds = [...form.querySelectorAll('input[name=meds]:checked')].map((c) => c.value);
           await Store.saveNurse({ student_id: id, at: new Date(v.at || Date.now()).toISOString(), period: v.period, symptom_group: v.group, symptom: v.symptom.trim(),
@@ -344,7 +344,7 @@
           toast(`บันทึกการวัดแล้ว · ${fullName(Store.student(x.studentId))}`); App.render();
         } });
       d.form.querySelectorAll('[data-nv-del]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('ลบการวัดครั้งนี้?')) return;
+        if (!(await UI.confirm('', { title: 'ลบการวัดครั้งนี้?', ok: 'ลบ', tone: 'danger' }))) return;
         try { await Store.nurseVital(id, { remove: b.dataset.nvDel }); App.render(); this.openVital(id); } catch (e) { toast('ลบไม่สำเร็จ: ' + e.message); }
       }));
     },
@@ -517,7 +517,7 @@
     async setInsurance(sid, paid) {
       const s = Store.student(sid);
       if (!s || !Store.canInsurance()) return;
-      if (!confirm(`${fullName(s)} ${klass(s)}\nเปลี่ยนเป็น "${paid ? 'จ่ายประกันแล้ว' : 'ยังไม่จ่ายประกัน'}" ปีการศึกษา ${D().settings.year}?`)) return;
+      if (!(await UI.confirm(`${fullName(s)} ${klass(s)}\nปีการศึกษา ${D().settings.year}`, { title: `เปลี่ยนเป็น "${paid ? 'จ่ายประกันแล้ว' : 'ยังไม่จ่ายประกัน'}"?`, ok: 'เปลี่ยน' }))) return;
       const r = await Store.insuranceSet(sid, paid);
       toast(r === 'ok' ? `บันทึกแล้ว · ${fullName(s)}` : 'ไม่พบนักเรียนคนนี้ในทะเบียน');
       App.render();
@@ -537,7 +537,7 @@
           <div class="notice">${icon('shield-check', 'i16')}<span>เลขบัตรประชาชนส่งไปเทียบในฐานข้อมูลเท่านั้น ไม่เก็บไฟล์ไว้ในระบบ</span></div>`,
         onSubmit: async (v) => {
           if (!parsed || !parsed.cids.length) { toast('เลือกไฟล์ที่มีเลขบัตรประชาชนก่อน'); return false; }
-          if (!confirm(`นำเข้า ${parsed.cids.length.toLocaleString()} คนว่าจ่ายประกันแล้ว ปีการศึกษา ${D().settings.year}${v.replace ? '\nและเปลี่ยนคนที่ไม่อยู่ในไฟล์นี้เป็นยังไม่จ่าย' : ''}?`)) return false;
+          if (!(await UI.confirm(`ปีการศึกษา ${D().settings.year}${v.replace ? '\nและเปลี่ยนคนที่ไม่อยู่ในไฟล์นี้เป็นยังไม่จ่าย' : ''}`, { title: `นำเข้า ${parsed.cids.length.toLocaleString()} คนว่าจ่ายประกันแล้ว?`, ok: 'นำเข้า', tone: v.replace ? 'warn' : 'info' }))) return false;
           const r = await Store.insuranceImport(parsed.cids, v.insurer.trim(), !!v.replace);
           d.close();
           this.showInsuranceResult(r, parsed);
@@ -596,7 +596,7 @@
           const allergies = v.as === 'yes' ? [...form.querySelectorAll('.nh-row')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-f]')].map((i) => [i.dataset.f, i.value.trim()]))).filter((a) => a.name) : [];
           const bad = (m) => { toast(m); return false; };
           if (clear && !h) return bad('เลือกสถานะอย่างน้อยหนึ่งข้อ');
-          if (clear && !confirm('ล้างข้อมูลแพ้ยา / โรคประจำตัวของนักเรียนคนนี้?')) return false;
+          if (clear && !(await UI.confirm('', { title: 'ล้างข้อมูลแพ้ยา / โรคประจำตัวของนักเรียนคนนี้?', ok: 'ล้างข้อมูล', tone: 'danger' }))) return false;
           if (v.as === 'yes' && !allergies.length) return bad('กรุณาระบุสิ่งที่แพ้');
           if (v.cs === 'yes' && !v.conditions.trim()) return bad('กรุณาระบุโรคประจำตัว');
           if (!clear && !v.source) return bad('กรุณาเลือกที่มาของข้อมูล');

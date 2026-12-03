@@ -173,8 +173,47 @@
       } });
   }
 
+  // centred confirm box (3 Dec 2026, user: the browser's own pop-up sat at the top and looked old). Never use window.confirm / alert.
+  // Sits above an open dialog (own layer), Esc = no, Enter = yes, tapping outside does nothing (dialog rule). Resolves true / false.
+  // text is plain (\n = new line) unless html: true (caller escapes). run: async work done with the button busy; false or an error keeps it open.
+  function ask(text, { title = 'ยืนยัน', ok = 'ยืนยัน', cancel = 'ยกเลิก', tone = 'info', html = false, run } = {}) {
+    return new Promise((resolve) => {
+      const box = document.createElement('div');
+      box.className = 'cf-scrim';
+      box.innerHTML = `<div class="cf ${esc(tone)}" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" aria-describedby="cf-m">
+        <div class="cf-ic">${icon(tone === 'danger' ? 'triangle-alert' : tone === 'warn' ? 'circle-alert' : 'circle-help')}</div>
+        <h3 id="cf-t">${esc(title)}</h3>${text ? `<div class="cf-msg" id="cf-m">${html ? text : esc(text).replace(/\n/g, '<br>')}</div>` : ''}
+        <div class="cf-foot"><button type="button" class="btn ghost" data-no>${esc(cancel)}</button><button type="button" class="btn ${tone === 'danger' ? 'accent' : 'primary'}" data-yes>${esc(ok)}</button></div></div>`;
+      document.body.appendChild(box);
+      const wasOpen = document.body.classList.contains('modal-open');
+      document.body.classList.add('modal-open');
+      const yesBtn = box.querySelector('[data-yes]'), noBtn = box.querySelector('[data-no]');
+      const end = (v) => { document.removeEventListener('keydown', onKey, true); box.remove(); if (!wasOpen && !document.querySelector('#dialog-root .scrim')) document.body.classList.remove('modal-open'); resolve(v); };
+      const yes = async () => {
+        if (yesBtn.disabled) return;
+        if (!run) return end(true);
+        const label = yesBtn.textContent;
+        yesBtn.disabled = noBtn.disabled = true; yesBtn.textContent = 'กำลังดำเนินการ…';
+        try { if ((await run()) !== false) return end(true); } catch (e) { toast('ไม่สำเร็จ: ' + e.message); }
+        yesBtn.disabled = noBtn.disabled = false; yesBtn.textContent = label;
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape' && !noBtn.disabled) { e.preventDefault(); e.stopPropagation(); end(false); }
+        else if (e.key === 'Enter' && document.activeElement !== noBtn) { e.preventDefault(); e.stopPropagation(); yes(); }
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yesBtn ? noBtn : yesBtn).focus(); } // focus stays in the box
+      };
+      document.addEventListener('keydown', onKey, true);
+      noBtn.addEventListener('click', () => end(false));
+      yesBtn.addEventListener('click', yes);
+      refreshIcons();
+      setTimeout(() => yesBtn.focus(), 30);
+    });
+  }
+  // older call style (title, trusted html, button label, async onYes, danger): same centred box, then a short "done" toast
   function confirmDialog(title, text, label, onYes, danger = false) {
-    dialog({ title, size: 'sm', body: `<p style="margin:0">${text}</p>`, submitLabel: label, submitClass: danger ? 'accent' : 'primary', onSubmit: onYes });
+    const seq = ++toastSeq;
+    ask(text, { title, ok: label, tone: danger ? 'danger' : 'info', html: true,
+      run: async () => { const r = await (onYes && onYes()); if (r !== false) setTimeout(() => { if (toastSeq === seq) toast(label + 'เรียบร้อยแล้ว'); }, 400); return r; } });
   }
 
   // every save / delete / sign-up tells the user what happened. kind: 'ok' | 'error' | 'info' (guessed from the text when omitted)
@@ -413,5 +452,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
+  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
 })();
