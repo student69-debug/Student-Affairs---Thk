@@ -244,10 +244,10 @@
           ${Apps.stat('triangle-alert', 'กลุ่มเสี่ยง', cnt('risk'), 'คน', 'amber', 'กลุ่มล่าสุดของแต่ละคน', '#/apps/drugs?tab=records&level=risk')}
           ${Apps.stat('siren', 'กลุ่มเสพ / ติด', cnt('use') + cnt('addict'), 'คน', 'red', `เสพ ${cnt('use')} · ติด ${cnt('addict')}`, '#/apps/drugs?tab=records&level=use,addict')}
           ${Apps.stat('hourglass', 'ยังไม่ปิดเรื่อง', open.length, 'รายการ', 'amber', 'รอดำเนินการ / กำลังติดตาม', '#/apps/drugs?tab=records&status=active')}</div>`;
-      // app standard: search → summary cards → tabs → content, on every tab
+      // app standard: summary cards → search → tabs → content, on every tab
       const search = Apps.searchCard({ id: 'drugs', title: 'ค้นหาบันทึกบุหรี่ / สารเสพติด', typeLabel: 'ประเภท', typeHtml: '<option value="">ทุกประเภท</option>' + Apps.optList(Object.entries(CATS).map(([k, c]) => [k, c.label]), q.cat), q });
       const bindS = () => Apps.bindSearch('drugs', (v) => Apps.hashOf('#/apps/drugs', { tab: 'records', term: v.from || v.to ? 'all' : '', grade: v.grade, cat: v.type, from: v.from, to: v.to }));
-      const out = (html, after) => ({ title: this.name, actions, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
+      const out = (html, after) => ({ title: this.name, actions, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('drugs', 'บันทึกบุหรี่ / สารเสพติด'));
       if (tab === 'records') return out(this.recordsHtml(q), () => this.bindRecords());
       if (tab === 'report') return out(this.reportHtml(q), () => this.bindReport());

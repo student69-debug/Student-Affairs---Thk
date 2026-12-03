@@ -253,7 +253,7 @@
       const bindS = () => Apps.bindSearch('discipline', (v) => Apps.hashOf(base, { tab: 'people', grade: v.grade, type: v.type, from: v.from, to: v.to }));
       const reviewTab = ['review', `รอตรวจสอบ${wait.length ? ` (${wait.length})` : ''}`];
       const tabs = Apps.tabsBar([...(reviewer ? [reviewTab] : []), ['room', 'ตรวจห้อง'], ['people', 'นักเรียนที่ไม่ผ่าน']], tab, base);
-      const out = (html, after) => ({ title: this.name, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
+      const out = (html, after) => ({ title: this.name, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('discipline', 'ผลตรวจระเบียบวินัย'));
       const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role === 'teacher' ? 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา' : 'คุณตรวจได้ทุกห้อง'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · แก้ไขได้ภายใน 60 วัน (กดรูปดินสอ) ถ้าหัวหน้าระดับยืนยันแล้ว ผลจะกลับไปให้ตรวจสอบใหม่</span></div>`;
       if (tab === 'review') {

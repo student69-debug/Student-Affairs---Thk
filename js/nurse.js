@@ -423,10 +423,10 @@
           ${mineAck.length ? Apps.stat('signature', 'รอคุณรับทราบ', mineAck.length, 'คน', 'red', 'นักเรียนในที่ปรึกษากลับบ้าน / ส่งโรงพยาบาล', '#/apps/nurse?tab=ack') : ''}
           ${Apps.stat('shield-check', 'จ่ายประกันแล้ว', paid, 'คน', '', `ประกันอุบัติเหตุ ปีการศึกษา ${esc(iy)}`, '#/apps/nurse?tab=insurance&ins=paid')}
           ${Apps.stat('shield-off', 'ยังไม่จ่ายประกัน', ist.length - paid, 'คน', ist.length - paid ? 'amber' : '', `จาก ${ist.length.toLocaleString()} คนที่กำลังศึกษา`, '#/apps/nurse?tab=insurance&ins=unpaid')}</div>`;
-      // app standard: search → summary cards → tabs → content, on every tab
+      // app standard: summary cards → search → tabs → content, on every tab
       const search = Apps.searchCard({ id: 'nurse', title: 'ค้นหาบันทึกห้องพยาบาล', typeLabel: 'อาการ', typeHtml: '<option value="">ทุกอาการ</option>' + Apps.optList(Object.entries(GROUPS), q.group), q });
       const bindS = () => Apps.bindSearch('nurse', (v) => Apps.hashOf('#/apps/nurse', { tab: 'records', term: v.from || v.to ? 'all' : '', grade: v.grade, group: v.type, from: v.from, to: v.to }));
-      const out = (html, after) => ({ title: this.name, actions, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
+      const out = (html, after) => ({ title: this.name, actions, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('nurse', 'บันทึกห้องพยาบาล'));
       if (tab === 'records') return out(this.recordsHtml(q), () => this.bindRecords());
       if (tab === 'follow') return out(this.followHtml(q), () => document.getElementById('nf-state').addEventListener('input', (e) => { location.hash = Apps.hashOf('#/apps/nurse', { tab: 'follow', fs: e.target.value }); }));
