@@ -933,6 +933,28 @@ const tests = {
     await Store.refresh('leave');
     assert.deepEqual(calls.map((c) => c.table), ['leave_requests'], 'a single list keeps its own request');
   },
+  'screening notes (3 Dec 2026): long notes are left out of the sign-in bundle and fetched for one student or the care app': async () => {
+    fresh();
+    const settings = { id: 1, year: 2569, term: 2, apps: {}, terms: {} };
+    answer = (c) => {
+      if (op(c, 'single')) return { data: settings, error: null };
+      if (c.table.startsWith('rpc:app_bundle')) return { data: { screenings: [{ id: 's1', student_id: '30001', at: '2026-10-31T06:00:00Z', tool: 'x', result: 'risk', note: null, note_cut: true }, { id: 's2', student_id: '30002', at: '2026-10-31T06:00:00Z', tool: 'x', result: 'normal', note: 'สั้น', note_cut: false }], records: [] }, error: null };
+      if (c.table === 'care_screenings') return { data: [{ id: 's1', note: 'ยาว '.repeat(30) }], error: null };
+      return { data: [], error: null, count: 0 };
+    };
+    Store.purgePhotos = async () => {};
+    Store.profile = { id: 'u', role: 'admin', name: 'x', apps: {} };
+    await Store.load();
+    const sc = Store.data.care.screenings;
+    assert.equal(sc[0].noteCut, true); assert.ok(!sc[0].note, 'no long note at sign-in'); assert.equal(sc[1].note, 'สั้น');
+    assert.equal(Store.ensureScreenNotes('30002'), null, 'nothing cut for that student: no request');
+    calls = [];
+    const w = Store.ensureScreenNotes('30001');
+    assert.ok(w); await w;
+    assert.equal(calls.length, 1); assert.ok(op(calls[0], 'eq'), 'one student only');
+    assert.match(sc[0].note, /ยาว/); assert.equal(sc[0].noteCut, false);
+    assert.equal(Store.ensureScreenNotes(), null, 'loaded once');
+  },
   'discipline pass / fail: counts, review button only for heads of that grade, escaped, no points': async () => {
     fresh();
     const A = ctx.DisciplineApp;

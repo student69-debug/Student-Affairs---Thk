@@ -87,6 +87,7 @@
   // row → app object of the kinds that are not plain MAPS tables (used by CUSTOM and by app_bundle)
   const FROM = {
     cases: caseFrom, progress: progressFrom, counsellors: (r) => r,
+    screenings: (r) => Object.assign(fromRow('screenings', r), { noteCut: !!r.note_cut }), // long notes come later (ensureScreenNotes)
     apptLog: (r) => ({ id: r.id, caseId: r.case_id, at: r.at, action: r.action, from: r.appt_from || '', timeFrom: (r.time_from || '').slice(0, 5), to: r.appt_to || '', timeTo: (r.time_to || '').slice(0, 5), note: r.note || '', by: r.by_name || '' }),
     nurseFollow: (r) => ({ id: r.id, studentId: r.student_id, at: r.follow_at, what: r.follow_for || '', status: r.follow_status, by: r.follow_by || '', missed: r.missed, moved: r.moved }),
     incidentPeople: (r) => ({ incidentId: r.incident_id, studentId: r.student_id, involvement: r.involvement }),
@@ -711,6 +712,17 @@
         .finally(() => { this.insLoaded = true; }));
     },
     canInsurance() { return this.isAdmin() || this.nurseStaff(); },
+    // screening notes over 60 characters are not in the sign-in bundle (3 Dec 2026, ≈1 MB of imported notes):
+    // fetched when the care app's คัดกรอง tab (all) or a student page (that student) opens
+    ensureScreenNotes(sid) {
+      const list = (this.data.care && this.data.care.screenings) || [];
+      const need = list.filter((x) => x.noteCut && (!sid || x.studentId === sid));
+      if (!need.length) return null;
+      return share('snotes:' + (sid || '*'), false, () => paged((a, b) => { const q = sb.from('care_screenings').select('id,note').order('id').range(a, b); return sid ? q.eq('student_id', sid) : q; })
+        .then((rows) => { const m = new Map(rows.map((r) => [r.id, r.note || ''])); list.forEach((x) => { if (m.has(x.id)) x.note = m.get(x.id); }); })
+        .catch((e) => { if (window.UI) UI.toast('โหลดหมายเหตุผลคัดกรองไม่สำเร็จ: ' + e.message); })
+        .finally(() => need.forEach((x) => { x.noteCut = false; })));
+    },
     /* ---- days each staff account used the system (only the date): ping once a Bangkok day while the page is open; admin reads a summary ---- */
     activityPing() {
       const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });

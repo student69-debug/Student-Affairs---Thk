@@ -312,6 +312,10 @@
       insIn = true;
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; }
     }
+    // long screening notes: the care app's คัดกรอง tab (all) or a student page (that student)
+    { const sid = path.startsWith('student/') ? decodeURIComponent(path.split('/')[1] || '') : '';
+      const wait = path === 'apps/care' && q.tab === 'screen' ? Store.ensureScreenNotes() : sid ? Store.ensureScreenNotes(sid) : null;
+      if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; } }
     // days each teacher used the system: fetched each time ทะเบียนครู is entered (admin)
     if (path !== 'teachers') actIn = false;
     else {
