@@ -46,7 +46,7 @@
   // home / hospital: the homeroom teacher acknowledges with a signature (user, 2 Dec 2026)
   const needsAck = (x) => (x.outcome === 'home' || x.outcome === 'hospital');
   const ackHtml = (x) => (!needsAck(x) ? '' : x.ackAt
-    ? `<div class="small" style="margin-top:4px"><span class="badge b-success">ครูที่ปรึกษารับทราบแล้ว</span> <span class="muted">${esc(x.ackName)} · ${fmtDate(x.ackAt, true)}</span>${x.ackSign ? `<div>${UI.picImg('nurse-signs', x.ackSign, 'class="sign-thumb" alt="ลายเซ็นครูที่ปรึกษา" style="height:34px;max-width:110px;object-fit:contain;background:#fff;border:1px solid var(--ink-200);border-radius:4px;margin-top:2px"')}</div>` : ''}</div>`
+    ? `<div class="small" style="margin-top:4px"><span class="badge b-success">ครูที่ปรึกษารับทราบแล้ว</span> <span class="muted">${esc(x.ackName)} · ${fmtDate(x.ackAt, true)}</span>${x.ackSign ? `<div>${UI.picImg('nurse-signs', x.ackSign, 'class="sign-thumb" alt="ลายเซ็นครูที่ปรึกษา" style="height:34px;max-width:110px;object-fit:contain;background:#fff;border:1px solid var(--ink-200);border-radius:4px;margin-top:2px"')}${x.ackPhoto ? ' ' + UI.picImg('nurse-signs', x.ackPhoto, 'alt="รูปยืนยันของครูที่ปรึกษา" style="height:48px;width:48px;object-fit:cover;border-radius:6px;margin-top:2px;vertical-align:bottom"') : ''}</div>` : ''}</div>`
     : `<div class="small" style="margin-top:4px"><span class="badge b-warning">รอครูที่ปรึกษารับทราบ</span></div>`);
   const ackMine = (x) => { const s = Store.student(x.studentId); return needsAck(x) && !x.ackAt && !!s && Store.homeroomOf(s); };
   const sLink = (id) => Apps.sLink(id);
@@ -219,7 +219,7 @@
     ackHtml(q) {
       const t = Store.termKey(), list = all().filter((x) => needsAck(x) && (q.ack === 'all' || x.term === t || !x.ackAt)).sort(byDate);
       const mine = list.filter(ackMine);
-      return `<div class="card"><div class="card-head"><div><h3>กลับบ้าน / ส่งโรงพยาบาล · การรับทราบของครูที่ปรึกษา</h3><div class="muted small">ทุกครั้งที่ห้องพยาบาลบันทึกว่าผู้ปกครองรับกลับบ้านหรือส่งโรงพยาบาล ครูที่ปรึกษาได้รับแจ้งเตือน และต้องกดรับทราบพร้อมเซ็นชื่อ</div></div>
+      return `<div class="card"><div class="card-head"><div><h3>กลับบ้าน / ส่งโรงพยาบาล · การรับทราบของครูที่ปรึกษา</h3><div class="muted small">ทุกครั้งที่ห้องพยาบาลบันทึกว่าผู้ปกครองรับกลับบ้านหรือส่งโรงพยาบาล ครูที่ปรึกษาได้รับแจ้งเตือน และต้องกดรับทราบ เซ็นชื่อ และถ่ายรูป แล้วข้อมูลขึ้นจอทีวีป้อมยาม</div></div>
           ${mine.length ? `<span class="badge b-danger">รอคุณรับทราบ ${mine.length}</span>` : ''}</div>${this.table(list)}</div>`;
     },
     openAck(id) {
@@ -231,13 +231,20 @@
           <div class="muted small">${fmtDate(x.at)} เข้า ${timeOf(x.at)}${x.outAt ? ' · ออก ' + timeOf(x.outAt) : ''} · ${what(x)}${x.by ? ' · บันทึกโดย ' + esc(x.by) : ''}</div>
           ${x.care ? `<div class="small">การดูแล: ${esc(x.care)}</div>` : ''}${x.note ? `<div class="small">หมายเหตุ: ${esc(x.note)}</div>` : ''}
           ${LeaveApp.signField('ครูที่ปรึกษา')}
-          <div class="help">ลายเซ็นเก็บในระบบและสำเนาใน Google Drive ของโรงเรียน (ห้องพยาบาล) · ครูห้องพยาบาลเห็นว่าคุณรับทราบแล้ว</div>`,
+          <div class="field"><label>${x.outcome === 'home' ? 'รูปผู้ปกครองที่มารับ (คู่กับนักเรียน)' : 'รูปนักเรียนตอนส่งโรงพยาบาล'} <span class="req">*</span></label>
+            <input class="input" type="file" name="photo" accept="image/*" capture="environment" required style="padding-top:6px"></div>
+          <img class="photo-preview" alt="ตัวอย่างรูป" hidden style="max-width:100%;max-height:320px;object-fit:contain;border-radius:8px">
+          <div class="help">ลายเซ็นและรูปเก็บในระบบและสำเนาใน Google Drive ของโรงเรียน (ห้องพยาบาล) · เมื่อกดรับทราบ ชื่อและรูปขึ้นจอทีวีป้อมยาม 30 นาที เพื่อให้ปล่อยนักเรียนออกได้</div>`,
         onSubmit: async () => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
-          const r = await Store.nurseAck(x.id, await pad.blob());
-          toast(r === 'done' ? 'รายการนี้รับทราบไปแล้ว' : 'รับทราบแล้ว'); App.render();
+          const f = d.form.photo.files[0];
+          if (!f) { toast('ถ่ายรูปก่อนกดรับทราบ'); return false; }
+          const r = await Store.nurseAck(x.id, await pad.blob(), await UI.shrinkImage(f, 1280, 0.82));
+          toast(r === 'done' ? 'รายการนี้รับทราบไปแล้ว' : 'รับทราบแล้ว · แจ้งป้อมยามแล้ว'); App.render();
         } });
       pad = LeaveApp.signPad(d.form);
+      const inp = d.form.photo, img = d.form.querySelector('.photo-preview');
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (img.src) URL.revokeObjectURL(img.src); img.hidden = !f; if (f) img.src = URL.createObjectURL(f); });
     },
     studentTab(sid) {
       return `<div class="card-body no-print" style="border-bottom:1px solid var(--ink-200)"><div class="actions"><button class="btn accent sm" data-action="nurse-record" data-student="${sid}">${icon('plus', 'i16')}บันทึกเข้าห้องพยาบาล</button></div></div>${this.table(this.list(sid), false)}`;

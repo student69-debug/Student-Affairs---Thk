@@ -103,8 +103,25 @@
     if ('score' in c) parts.push(scoreCard(c), behaviorCard(c));
     parts.push(careCard(c));
     parts.push(leaveCard(c));
+    parts.push(nurseCard(c));
     parts.push(inquiryCard(c));
     return `<section class="pv-child">${parts.join('')}</section>`;
+  }
+
+  /* ---- ห้องพยาบาล (user, 3 Dec 2026: "ให้เก็บเป็นข้อมูลให้ ครูที่ปรึกษาหรือให้ผู้ปกครองได้รับรู้"): times in / out and whether the child
+     went home or to hospital, and who confirmed — parent_nurse_list gives nothing else (no symptoms, care or medicine) ---- */
+  let nurse = [];
+  const NURSE_OUT = { home: 'ผู้ปกครองรับกลับบ้าน', hospital: 'ส่งโรงพยาบาล' };
+  const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : '');
+  const nurseText = (x) => `พักห้องพยาบาล ${hm(x.at)}${x.out_at ? '–' + hm(x.out_at) : ''} · ${NURSE_OUT[x.outcome] || ''}`;
+  function nurseCard(c) {
+    const l = nurse.filter((x) => x.student_id === c.id);
+    if (!l.length) return '';
+    return `<div class="card"><div class="card-head"><h3>${icon('heart-pulse', 'i16')} ห้องพยาบาล</h3></div>
+      <div class="card-body muted small">ครั้งที่ห้องพยาบาลให้ผู้ปกครองรับกลับบ้านหรือส่งโรงพยาบาล (60 วันล่าสุด) · สอบถามอาการได้ที่ครูที่ปรึกษา</div><div class="list">
+      ${l.map((x) => `<div class="list-row" id="pv-nv-${esc(x.id)}"><div class="grow"><div class="t"><b>${fmtDate(x.at)}</b> · ${esc(nurseText(x))}</div>
+        <div class="s">${x.ack_at ? `ครูที่ปรึกษา${x.ack_name ? ' ' + esc(x.ack_name) : ''} ยืนยันแล้ว ${esc(hm(x.ack_at))}` : 'รอครูที่ปรึกษายืนยัน'}</div></div>
+        <span class="badge ${x.outcome === 'hospital' ? 'b-danger' : 'b-warning'}">${esc(NURSE_OUT[x.outcome] || '')}</span></div>`).join('')}</div></div>`;
   }
 
   /* ---- ปค.03 บันทึกการสอบสวนข้อเท็จจริง: finished forms of this child (user, 27 Nov 2026: parents see the full form, no signature pictures) ---- */
@@ -243,6 +260,10 @@
       const s = students.find((c) => c.id === x.student_id);
       out.push({ key: 'lv:' + x.id, val: x.status, ic: LEAVE_NEWS[x.status][0], text: `${LEAVE_NEWS[x.status][1]} · คำขอวันที่ ${fmtDate(x.leave_date)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-lv-' + x.id });
     });
+    nurse.filter((x) => x.at >= new Date(Date.now() - 7 * 864e5).toISOString() && !m['nv:' + x.id]).forEach((x) => {
+      const s = students.find((c) => c.id === x.student_id);
+      out.push({ key: 'nv:' + x.id, val: 1, ic: 'heart-pulse', text: `${nurseText(x)} · ${fmtDate(x.at)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-nv-' + x.id });
+    });
     inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
     return out;
   }
@@ -280,6 +301,7 @@
     let v;
     try { v = await Store.parentView(); } catch (e) { v = { error: e.message }; }
     try { leaves = await Store.parentLeaves(); } catch (e) { leaves = []; }
+    try { const r = await Store.sb.rpc('parent_nurse_list'); nurse = r.error ? [] : r.data || []; } catch (e) { nurse = []; }
     try { const r = await Store.sb.rpc('parent_inquiry_list'); inquiries = r.error ? [] : r.data || []; } catch (e) { inquiries = []; }
     students = (v && v.students) || [];
     const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
@@ -300,5 +322,5 @@
     if (window.Push) Push.fillAll(document.getElementById('gate'));
   }
 
-  window.Parent = { render, _test: { pvBellItems, set: (l, i, s) => { leaves = l; inquiries = i; students = s; } } };
+  window.Parent = { render, _test: { pvBellItems, set: (l, i, s, n) => { leaves = l; inquiries = i; students = s; nurse = n || []; } } };
 })();

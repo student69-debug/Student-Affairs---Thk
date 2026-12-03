@@ -25,8 +25,29 @@
     return box.innerHTML;
   }
   // a pass recorded out by itself when the third signature came in (3 Dec 2026) still shows large, with its name called, like one waiting
-  const fresh = (x) => x.status === 'approved' || (x.status === 'out' && x.auto_out === true);
+  // nurse room (3 Dec 2026): sent home / to hospital and confirmed by the homeroom teacher with signature + photo; the database
+  // gives these for 30 minutes after the confirmation, always as a large card
+  const fresh = (x) => x.kind === 'nurse' || x.status === 'approved' || (x.status === 'out' && x.auto_out === true);
+  const NURSE_OUT = { home: 'ผู้ปกครองรับกลับบ้าน', hospital: 'ส่งโรงพยาบาล' };
+  function nurseCard(x) {
+    const s = x.student || {};
+    return `<article class="gt-card gt-nurse">
+      <div class="gt-who">
+        <div class="gt-pic">${s.photo_path ? `<img data-gt-st="${esc(s.photo_path)}" alt="รูปนักเรียน">` : icon('user', 'i28')}<span>นักเรียน</span></div>
+        <div class="gt-pic">${x.ack_photo ? `<img data-gt-nv="${esc(x.ack_photo)}" alt="รูปยืนยันของครูที่ปรึกษา">` : icon('user-round', 'i28')}<span>${x.outcome === 'hospital' ? 'ส่งโรงพยาบาล' : 'ผู้มารับ'}</span></div>
+        <div class="gt-info">
+          <div class="gt-state"><span class="badge ${x.outcome === 'hospital' ? 'b-danger' : 'b-success'}">${icon('heart-pulse', 'i16')}ห้องพยาบาล · ${esc(NURSE_OUT[x.outcome] || '')} · ออกได้</span></div>
+          <h2>${esc(fullName({ prefix: s.prefix || '', first: s.first || '', last: s.last || '' }))}</h2>
+          <div class="gt-class">ม.${esc(s.grade)}/${esc(s.room)} · เลขที่ ${esc(s.no)} · รหัส ${esc(s.id)}</div>
+          <div class="gt-line">${icon('bed', 'i16')} พักห้องพยาบาล ${esc(time(x.at))}${x.out_at ? '–' + esc(time(x.out_at)) : ''} น.</div>
+          <div class="gt-line">${icon('user-round-check', 'i16')} ครูที่ปรึกษายืนยัน: <b>${esc(x.ack_name || '—')}</b> ${esc(time(x.ack_at))} น.</div>
+          ${x.ack_sign ? `<div class="gt-line"><img data-gt-nv="${esc(x.ack_sign)}" alt="ลายเซ็นครูที่ปรึกษา" style="height:48px;max-width:180px;object-fit:contain;background:#fff;border-radius:4px"></div>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }
   function card(x, big) {
+    if (x.kind === 'nurse') return nurseCard(x);
     const s = x.student || {}, out = !fresh(x);
     return `<article class="gt-card ${out ? 'gone' : ''}">
       <div class="gt-who">
@@ -53,6 +74,7 @@
     const s = x.student || {};
     let pre = String(s.prefix || '').trim();
     for (const [re, full] of PREFIX) if (re.test(pre)) { pre = full; break; }
+    if (x.kind === 'nurse') return `ประกาศ ${pre}${s.first || ''} ${s.last || ''} ชั้นมัธยมศึกษาปีที่ ${s.grade} ห้อง ${s.room} ${x.outcome === 'hospital' ? 'ห้องพยาบาลส่งโรงพยาบาล' : 'ห้องพยาบาลให้กลับบ้าน ผู้ปกครองมารับ'}`;
     const who = x.pickup_relation ? `${x.pickup_relation}มารับ` : x.pickup_name ? 'ผู้ปกครองมารับ' : '';
     return `ประกาศ ${pre}${s.first || ''} ${s.last || ''} ชั้นมัธยมศึกษาปีที่ ${s.grade} ห้อง ${s.room} ได้รับอนุญาตออกนอกโรงเรียน${who ? ' ' + who : ''}`;
   }
@@ -125,6 +147,8 @@
     try {
       if (st.length) { const m = await Store.photoUrls(st); el.querySelectorAll('img[data-gt-st]').forEach((i) => { const u = m.get(i.dataset.gtSt); if (u) i.src = u; }); }
       if (lv.length) { const m = await Store.leaveUrls(lv); el.querySelectorAll('img[data-gt-lv], img[data-lv]').forEach((i) => { const u = m.get(i.dataset.gtLv || i.dataset.lv); if (u) i.src = u; }); }
+      const nv = [...el.querySelectorAll('img[data-gt-nv]')].map((i) => i.dataset.gtNv);
+      if (nv.length) { const m = await Store.signedUrls('nurse-signs', nv); el.querySelectorAll('img[data-gt-nv]').forEach((i) => { const u = m.get(i.dataset.gtNv); if (u) i.src = u; }); }
     } catch (e) { /* pictures stay empty; the names are still on screen */ }
   }
   async function draw() {

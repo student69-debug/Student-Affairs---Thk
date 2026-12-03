@@ -733,6 +733,26 @@ const tests = {
     assert.match(t.card(row, false), /อนุญาตครบ 3 ลายเซ็น · ออกได้/);
     assert.equal(t.toPass(row).parentSign, 'b/parent-sign-x.jpg');
   },
+  'gate TV: a nurse-room student confirmed by the homeroom teacher shows large with the photo, escaped, name read out (3 Dec 2026)': () => {
+    const t = ctx.Gate._test, now = new Date().toISOString();
+    const row = { kind: 'nurse', id: 'n1', outcome: 'hospital', at: now, out_at: now, ack_at: now, ack_name: '<b>ครู</b>', ack_photo: 'n1/ack-photo-x.jpg', ack_sign: 'n1/ack-x.jpg',
+      student: { id: '40166', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 2, room: 3 } };
+    assert.ok(t.fresh(row));
+    const h = t.card(row, true);
+    assert.match(h, /ส่งโรงพยาบาล · ออกได้/); assert.match(h, /data-gt-nv="n1\/ack-photo-x\.jpg"/); assert.ok(!h.includes('<b>ครู'));
+    assert.match(t.sayText(row), /เด็กชายก ข .*ส่งโรงพยาบาล/);
+  },
+  'parent page: nurse visits sent home / to hospital in the bell, each once': () => {
+    const T = ctx.Parent._test, keep = ctx.localStorage, mem = new Map();
+    ctx.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    const now = new Date().toISOString();
+    T.set([], [], [{ id: '30001' }], [{ id: 'v', student_id: '30001', at: now, out_at: now, outcome: 'home' }, { id: 'old', student_id: '30001', at: '2020-01-01T03:00:00Z', outcome: 'home' }]);
+    const it = T.pvBellItems();
+    assert.equal(JSON.stringify(it.map((x) => x.key)), '["nv:v"]'); assert.match(it[0].text, /ผู้ปกครองรับกลับบ้าน/);
+    ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'nv:v': 1 }));
+    assert.equal(T.pvBellItems().length, 0);
+    T.set([], [], [], []); ctx.localStorage = keep;
+  },
   'roles: executive reads everything but is read-only in the site; registry menu shown': () => {
     const keep = Store.profile;
     Store.profile = { id: 'e', role: 'executive', apps: {} };
