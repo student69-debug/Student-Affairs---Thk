@@ -779,15 +779,8 @@
     const d = dialog({ title: 'รายงาน · ' + r.title, size: 'lg', submitLabel: 'พิมพ์ / บันทึกเป็น PDF', cancelLabel: 'ปิด',
       body: `<p class="muted small" style="margin:0">ตรวจข้อมูลก่อนพิมพ์ · ส่งต่อเป็นไฟล์: ในหน้าต่างพิมพ์เลือก "บันทึกเป็น PDF"</p><div class="rp-preview">${html}</div>`,
       onSubmit: () => {
-        let el = document.getElementById('print-sheet');
-        if (!el) { el = document.createElement('div'); el.id = 'print-sheet'; document.body.appendChild(el); }
         // print what the preview shows (signature pictures filled in after opening), at paper size
-        el.innerHTML = d.form.querySelector('.rp-preview').innerHTML;
-        el.querySelectorAll('[style*="zoom"]').forEach((z) => { z.style.zoom = ''; });
-        document.body.classList.add('printing-sheet');
-        const done = () => { document.body.classList.remove('printing-sheet'); el.innerHTML = ''; removeEventListener('afterprint', done); };
-        addEventListener('afterprint', done);
-        window.print();
+        printHtml(d.form.querySelector('.rp-preview').innerHTML);
         return false;
       } });
     fitSheet(d.form);
@@ -795,6 +788,17 @@
     if (r.after) r.after(d.form);
   }
   // a wide sheet (A4 landscape) is shrunk to the dialog's width so a phone shows the whole page without sideways scrolling
+  // print one sheet alone (#print-sheet), the rest of the page hidden (case reports, รายงานสารสนเทศ)
+  function printHtml(html) {
+    let el = document.getElementById('print-sheet');
+    if (!el) { el = document.createElement('div'); el.id = 'print-sheet'; document.body.appendChild(el); }
+    el.innerHTML = html;
+    el.querySelectorAll('[style*="zoom"]').forEach((z) => { z.style.zoom = ''; });
+    document.body.classList.add('printing-sheet');
+    const done = () => { document.body.classList.remove('printing-sheet'); el.innerHTML = ''; removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done);
+    window.print();
+  }
   function fitSheet(root) {
     root.querySelectorAll('.rp-preview > .pk22, .fit-sheet').forEach((el) => {
       const box = el.parentElement, w = el.scrollWidth;
@@ -804,7 +808,7 @@
   }
 
   window.Apps = {
-    all: ALL, reportBtn, reportSheet, openReport, showReport, fitSheet,
+    all: ALL, reportBtn, reportSheet, openReport, showReport, printHtml, fitSheet,
     get: (id) => ALL.find((a) => a.id === id),
     enabled: () => ALL.filter((a) => Store.s.apps[a.id] !== false && Store.appOk(a.id)),
     events: (sid) => window.Apps.enabled().flatMap((a) => a.events(sid)).sort(byDate),

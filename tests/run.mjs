@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'docs.js', 'pages.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -561,6 +561,28 @@ const tests = {
     assert.equal(c[0].all.length, 2); assert.equal(JSON.stringify(c[0].missing.map((r) => r.room)), '[2]');
     assert.equal(c[1].missing.length, 1);
     [d.users, d.teacherRooms, d.students] = keep;
+  },
+  'รายงานสารสนเทศ (3 Dec 2026): grade head = own grades, inspector = behaviour + leave only, names escaped, secret mark with student lists': () => {
+    const IR = ctx.InfoReport, keep = Store.profile, d = Store.data, kept = [d.students, d.leave, d.records, d.nurse, d.discipline];
+    d.students = [{ id: '10001', prefix: 'ด.ช.', first: '<x>', last: 'ก', grade: 1, room: 1, status: 'studying' }, { id: '10002', prefix: 'ด.ญ.', first: 'ข', last: 'ค', grade: 2, room: 1, status: 'studying' }];
+    d.leave = [{ id: 'l1', studentId: '10001', leaveDate: '2026-11-10', reason: 'sick', status: 'approved' }, { id: 'l2', studentId: '10002', leaveDate: '2026-11-10', reason: 'family', status: 'rejected' }, { id: 'l3', studentId: '10001', leaveDate: '2026-11-11', reason: 'sick', status: 'cancelled' }];
+    d.records = [{ id: 'r1', studentId: '10001', points: -5, title: 'มาสาย', at: '2026-11-10T03:00:00Z' }]; d.nurse = []; d.discipline = [];
+    Store.profile = { id: 'gh', role: 'grade_head', apps: {} };
+    const keepG = Store.myGrades; Store.myGrades = () => [1];
+    let o = IR.opts({ from: '2026-11-01', to: '2026-11-30' });
+    assert.equal(JSON.stringify(o.grades), '[1]');
+    let h = IR.doc({ ...o, topics: ['leave', 'leaveTop'] });
+    assert.ok(h.includes('<b>1</b> ครั้ง'), 'one non-cancelled request in grade 1');
+    assert.ok(!h.includes('ข ค'), 'other grade left out');
+    assert.ok(h.includes('&lt;x&gt;') && !h.includes('<x>'), 'escaped');
+    assert.ok(h.includes('เอกสารลับ'), 'student list = secret');
+    assert.ok(!IR.doc({ ...o, topics: ['leave'] }).includes('rp-secret'), 'counts only = not secret');
+    Store.profile = { id: 'in', role: 'inspector', apps: {} };
+    o = IR.opts({ from: '2026-11-01', to: '2026-11-30', t: 'leave,nurse,disc,behRules' });
+    assert.equal(JSON.stringify(o.topics), JSON.stringify(['leave', 'behRules']), 'inspector: no nurse / discipline');
+    Store.profile = { id: 't', role: 'teacher', apps: {} };
+    assert.equal(IR.allowed(), false);
+    Store.myGrades = keepG; Store.profile = keep; [d.students, d.leave, d.records, d.nurse, d.discipline] = kept;
   },
   'temporary password (3 Dec 2026): admin sees the key button for staff, never for self / parent / TV accounts': () => {
     const keep = Store.profile;

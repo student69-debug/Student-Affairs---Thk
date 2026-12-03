@@ -193,7 +193,7 @@
         ['หมายเหตุ', esc(x.note)], ['ผู้รับเข้าพัก', esc(x.by)], ['ผู้ให้ออก', x.outBy && x.outBy !== x.by ? esc(x.outBy) : '']],
         signs: [[x.by, 'ครูผู้ดูแลห้องพยาบาล'], [(Store.student(x.studentId) || {}).advisor, 'ครูที่ปรึกษา'], ['', 'ผู้ปกครอง']] };
     },
-    id: 'nurse', name: 'ห้องพยาบาล', short: 'ห้องพยาบาล', icon: 'bed', rule: 'rule',
+    id: 'nurse', name: 'ห้องพยาบาล', short: 'ห้องพยาบาล', icon: 'bed', rule: 'rule', GROUPS, OUTCOMES,
     list(sid) { return (sid ? all().filter((x) => x.studentId === sid) : all()).slice().sort(byDate); },
     summary(sid) {
       const l = this.list(sid), last = l[0], t = l.filter((x) => x.term === Store.termKey());

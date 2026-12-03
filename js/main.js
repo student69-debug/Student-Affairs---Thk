@@ -15,6 +15,7 @@
       ${admin ? link('teachers', 'contact-round', 'ทะเบียนครู', is('teachers')) : ''}
       <div class="nav-label">แอปพลิเคชัน</div>
       ${Apps.enabled().map((a) => link('apps/' + a.id, a.icon, a.name, is('apps/' + a.id), 'sub')).join('')}
+      ${!admin && window.InfoReport && InfoReport.allowed() ? `<div class="nav-label">รายงาน</div>${link('reports', 'file-bar-chart', 'รายงานสารสนเทศ', is('reports'))}` : ''}
       ${admin ? `<div class="nav-label">ระบบ</div>
       ${link('reports', 'file-bar-chart', 'รายงาน', is('reports'))}
       ${link('settings', 'settings', 'ตั้งค่า', is('settings'))}` : ''}`;
@@ -236,8 +237,13 @@
     if (parts[0] === 'registry') return Pages.registry(q);
     if (parts[0] === 'teachers') return Pages.teachers(q);
     // the ระบบ section (reports, settings) is for admins only
-    if ((parts[0] === 'reports' || parts[0] === 'settings') && !Store.isAdmin()) return { title: parts[0] === 'reports' ? 'รายงาน' : 'ตั้งค่า', html: `<div class="card">${UI.empty('หน้านี้สำหรับผู้ดูแลระบบเท่านั้น', 'lock')}</div>` };
-    if (parts[0] === 'reports') return Pages.reports(q);
+    if (parts[0] === 'settings' && !Store.isAdmin()) return { title: 'ตั้งค่า', html: `<div class="card">${UI.empty('หน้านี้สำหรับผู้ดูแลระบบเท่านั้น', 'lock')}</div>` };
+    // รายงาน: the per-room table is admin-only; รายงานสารสนเทศ also for executive / grade head / inspector (user, 3 Dec 2026)
+    if (parts[0] === 'reports') {
+      const tabs = (cur) => `<div class="tabs no-print">${[['room', 'สรุปตามห้อง', '#/reports'], ['info', 'รายงานสารสนเทศ', '#/reports?tab=info']].map(([k, l, h]) => `<button data-action="go" data-href="${h}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      if (!Store.isAdmin() || q.tab === 'info') { const pg = InfoReport.page(q); if (Store.isAdmin()) pg.html = tabs('info') + pg.html; return pg; }
+      const pg = Pages.reports(q); pg.html = tabs('room') + pg.html; return pg;
+    }
     if (parts[0] === 'settings') return Pages.settings(q);
     if (parts[0] === 'apps') {
       const a = Apps.get(parts[1]);
@@ -296,7 +302,7 @@
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; } }
     // ตรวจระเบียบวินัย: months other than this one, a date range, or one student's checks (student page) load when asked
     if (window.DisciplineApp && Store.loaded.has('discipline')) {
-      const wait = path === 'apps/discipline' ? DisciplineApp.need(q) : path.startsWith('student/') ? DisciplineApp.need({ sid: decodeURIComponent(path.split('/')[1] || '') }) : null;
+      const wait = path === 'apps/discipline' ? DisciplineApp.need(q) : path.startsWith('student/') ? DisciplineApp.need({ sid: decodeURIComponent(path.split('/')[1] || '') }) : path === 'reports' && window.InfoReport ? InfoReport.need(q) : null;
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; }
     }
     // accident insurance list: fetched when the nurse app is entered (fresh each time it is entered, not on redraws)
@@ -530,6 +536,7 @@
           }, 0);
         } });
     },
+    'ir-print': () => InfoReport.print(),
     'registry-promote': () => Pages.promoteDialog(),
     'registry-import': () => Pages.importDialog(),
     'registry-template': () => Pages.template(),
