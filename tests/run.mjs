@@ -953,7 +953,14 @@ const tests = {
     assert.ok(w); await w;
     assert.equal(calls.length, 1); assert.ok(op(calls[0], 'eq'), 'one student only');
     assert.match(sc[0].note, /ยาว/); assert.equal(sc[0].noteCut, false);
-    assert.equal(Store.ensureScreenNotes(), null, 'loaded once');
+    assert.equal(Store.ensureScreenNotes('30001'), null, 'loaded once');
+    // the คัดกรอง table asks only for the rows of its shown page
+    sc[1].noteCut = true; sc.push({ id: 's3', studentId: '30003', noteCut: true, note: '' });
+    calls = [];
+    await Store.ensureScreenNotes(null, ['s3']);
+    assert.equal(calls.length, 1); const inn = op(calls[0], 'in'); assert.ok(inn && inn[2].length === 1 && inn[2][0] === 's3', 'only the asked row');
+    assert.equal(sc[1].noteCut, true, 'rows not on the page stay cut');
+    assert.equal(Store.ensureScreenNotes(null, ['s3']), null);
   },
   'discipline pass / fail: counts, review button only for heads of that grade, escaped, no points': async () => {
     fresh();

@@ -713,15 +713,25 @@
     },
     canInsurance() { return this.isAdmin() || this.nurseStaff(); },
     // screening notes over 60 characters are not in the sign-in bundle (3 Dec 2026, ≈1 MB of imported notes):
-    // fetched when the care app's คัดกรอง tab (all) or a student page (that student) opens
-    ensureScreenNotes(sid) {
+    // one student's when a student page opens (sid), or only the given rows (the page of the คัดกรอง table on screen, a report)
+    ensureScreenNotes(sid, ids) {
       const list = (this.data.care && this.data.care.screenings) || [];
-      const need = list.filter((x) => x.noteCut && (!sid || x.studentId === sid));
+      const want = ids && new Set(ids);
+      const need = list.filter((x) => x.noteCut && (want ? want.has(x.id) : x.studentId === sid));
       if (!need.length) return null;
-      return share('snotes:' + (sid || '*'), false, () => paged((a, b) => { const q = sb.from('care_screenings').select('id,note').order('id').range(a, b); return sid ? q.eq('student_id', sid) : q; })
+      const key = 'snotes:' + (want ? need.map((x) => x.id).sort().join(',') : sid);
+      return share(key, false, () => paged((a, b) => { const q = sb.from('care_screenings').select('id,note').order('id').range(a, b); return want ? q.in('id', need.map((x) => x.id)) : q.eq('student_id', sid); })
         .then((rows) => { const m = new Map(rows.map((r) => [r.id, r.note || ''])); list.forEach((x) => { if (m.has(x.id)) x.note = m.get(x.id); }); })
         .catch((e) => { if (window.UI) UI.toast('โหลดหมายเหตุผลคัดกรองไม่สำเร็จ: ' + e.message); })
         .finally(() => need.forEach((x) => { x.noteCut = false; })));
+    },
+    // fill the cut notes of the rows shown on the current table page (cells <td data-snote="<id>">)
+    async fillScreenNotes(t) {
+      const cells = [...t.querySelectorAll('tr:not(.pg-hide) > td[data-snote]')];
+      if (!cells.length) return;
+      await this.ensureScreenNotes(null, cells.map((c) => c.dataset.snote));
+      const by = new Map(((this.data.care && this.data.care.screenings) || []).map((x) => [x.id, x]));
+      cells.forEach((c) => { const x = by.get(c.dataset.snote); if (x && !x.noteCut) { c.textContent = x.note || '—'; c.removeAttribute('data-snote'); } });
     },
     /* ---- days each staff account used the system (only the date): ping once a Bangkok day while the page is open; admin reads a summary ---- */
     activityPing() {

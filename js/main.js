@@ -312,9 +312,9 @@
       insIn = true;
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; }
     }
-    // long screening notes: the care app's คัดกรอง tab (all) or a student page (that student)
+    // long screening notes: a student page (that student); the คัดกรอง table fills the rows of its shown page (UI 'table-page')
     { const sid = path.startsWith('student/') ? decodeURIComponent(path.split('/')[1] || '') : '';
-      const wait = path === 'apps/care' && q.tab === 'screen' ? Store.ensureScreenNotes() : sid ? Store.ensureScreenNotes(sid) : null;
+      const wait = sid ? Store.ensureScreenNotes(sid) : null;
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; } }
     // days each teacher used the system: fetched each time ทะเบียนครู is entered (admin)
     if (path !== 'teachers') actIn = false;
@@ -363,7 +363,7 @@
   const ACTIONS = {
     go: (el) => { location.hash = el.dataset.href; },
     print: () => window.print(),
-    report: (el) => Apps.openReport(el.dataset.app, el.dataset.kind, el.dataset.id),
+    report: async (el) => { if (el.dataset.app === 'care' && el.dataset.kind === 'screen') await Store.ensureScreenNotes(null, [el.dataset.id]); Apps.openReport(el.dataset.app, el.dataset.kind, el.dataset.id); },
     'behavior-record': (el) => Apps.get('behavior').openRecord(S(el)),
     'behavior-restore': (el) => Apps.get('behavior').openRecord(S(el), true),
     'behavior-rule': (el) => Apps.get('behavior').ruleDialog(el.dataset.id),

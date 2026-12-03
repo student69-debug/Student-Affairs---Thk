@@ -403,12 +403,14 @@
      changeable under any table and remembered on this device. Tables in dialogs / report sheets / data-no-page are left alone. */
   const PAGE_SIZES = [5, 10, 20, 50, 100];
   const pageSize = () => { const n = Number(localStorage.getItem('sa-page-size')); return PAGE_SIZES.includes(n) ? n : 5; };
+  // a page of a table became visible: lazy cells (e.g. long screening notes) fill themselves
+  const shown = (t) => { if (t.querySelector('[data-snote]') && window.Store && Store.fillScreenNotes) Store.fillScreenNotes(t); };
   function pageTable(t) {
     const body = t.tBodies[0];
     if (!body) return;
     const rows = [...body.rows];
     const old = t.__pager;
-    if (rows.length <= 5) { if (old) old.remove(); t.__pager = null; rows.forEach((r) => r.classList.remove('pg-hide')); return; }
+    if (rows.length <= 5) { if (old) old.remove(); t.__pager = null; rows.forEach((r) => r.classList.remove('pg-hide')); shown(t); return; }
     const size = pageSize(), pages = Math.ceil(rows.length / size);
     let page = Math.min(t.__page || 1, pages);
     const bar = old || document.createElement('div');
@@ -416,6 +418,7 @@
     const draw = () => {
       rows.forEach((r, i) => r.classList.toggle('pg-hide', i < (page - 1) * size || i >= page * size));
       t.__page = page;
+      shown(t);
       const a = (page - 1) * size + 1, b = Math.min(page * size, rows.length);
       bar.innerHTML = `<span class="pg-info">แสดง ${a}–${b} จาก ${rows.length.toLocaleString()} แถว</span>
         <span class="pg-nav"><button type="button" class="btn secondary sm" data-pg="prev" ${page <= 1 ? 'disabled' : ''} aria-label="หน้าก่อนหน้า">‹ ก่อนหน้า</button>
