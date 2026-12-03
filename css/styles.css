@@ -1078,3 +1078,6 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .cf-foot .btn.ghost{background:var(--ink-100,#f1f3f7)}
 @keyframes cf-pop{from{opacity:0;transform:scale(.94) translateY(8px)}}
 @media (prefers-reduced-motion:reduce){.cf,.cf-scrim{animation:none}}
+
+/* admin temporary password, shown once (3 Dec 2026) */
+.temp-pw{font:700 30px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;padding:14px 10px;margin:8px 0 10px;border:2px dashed var(--navy-300,#9aa3d9);border-radius:12px;background:var(--ink-50,#f6f7fb);user-select:all;word-break:break-all}

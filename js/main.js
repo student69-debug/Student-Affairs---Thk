@@ -504,6 +504,32 @@
           UI.toast(n > 0 ? `ส่งแล้ว ${n} เครื่อง · ${u.name || ''}` : `${u.name || 'ครูคนนี้'} ยังไม่ได้เปิดการแจ้งเตือนบนเครื่องใด (ให้กด "เปิดการแจ้งเตือน" ที่หน้าแรกก่อน)`);
         } });
     },
+    // admin only (button shown to admins; admin_temp_password checks the role and the admin's own password)
+    'user-temp-pw': (el) => {
+      const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
+      if (!u) return;
+      UI.dialog({ title: 'ตั้งรหัสผ่านชั่วคราว', size: 'sm', submitLabel: 'สร้างรหัสชั่วคราว',
+        body: `<p style="margin:0 0 10px">ให้ <b>${UI.esc(u.name || '—')}</b> <span class="muted small">${UI.esc(u.email || '')}</span></p>
+          <div class="notice">${icon('info', 'i16')}<span>ระบบดูรหัสผ่านเดิมไม่ได้ (เก็บแบบเข้ารหัส) จะสร้าง<b>รหัสใหม่แบบสุ่ม</b>ให้ 1 ชุด ใช้ได้ 24 ชั่วโมง · รหัสเดิมของครูใช้ไม่ได้อีก และบัญชีนี้ถูกออกจากระบบทุกเครื่อง · ครูเข้าด้วยรหัสนี้แล้วต้องตั้งรหัสผ่านของตัวเองทันที</span></div>
+          <div class="field"><label>รหัสผ่านของคุณ (ผู้ดูแลระบบ) เพื่อยืนยัน</label><input name="pw" type="password" required autocomplete="current-password"></div>
+          <div class="help">ยืนยันตัวตนครูก่อน (ต่อหน้า หรือโทรถาม) แล้วค่อยบอกรหัส · บันทึกไว้ในประวัติทะเบียนครู</div>`,
+        onSubmit: async (v) => {
+          const r = await Store.adminTempPassword(u.id, v.pw);
+          if (r.result === 'locked') throw new Error('ใส่รหัสผ่านผิดหลายครั้ง · ลองใหม่ใน 15 นาที');
+          if (r.result !== 'ok') throw new Error('รหัสผ่านของคุณไม่ถูกต้อง');
+          const until = new Date(r.until).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+          setTimeout(() => {
+            const d = UI.dialog({ title: 'รหัสผ่านชั่วคราว', size: 'sm', footer: '<button type="button" class="btn primary" data-close>เสร็จ</button>',
+              body: `<p style="margin:0 0 6px">ของ <b>${UI.esc(u.name || '—')}</b> · อีเมลที่ใช้เข้า <b>${UI.esc(u.email || '')}</b></p>
+                <div class="temp-pw" id="tp-code">${UI.esc(r.password)}</div>
+                <button type="button" class="btn secondary sm" id="tp-copy">${icon('copy', 'i16')}คัดลอก</button>
+                <div class="help" style="margin-top:10px">ใช้ได้ถึง ${UI.esc(until)} · แสดงครั้งนี้ครั้งเดียว (ปิดหน้าต่างแล้วดูอีกไม่ได้ ต้องสร้างใหม่) · ให้ครูเข้าระบบด้วยอีเมลข้างบน + รหัสนี้ แล้วตั้งรหัสผ่านของตัวเอง</div>` });
+            d.form.querySelector('#tp-copy').addEventListener('click', async () => {
+                try { await navigator.clipboard.writeText(r.password); UI.toast('คัดลอกแล้ว'); } catch (e) { UI.toast('คัดลอกไม่ได้ · จดจากหน้าจอแทน'); }
+              });
+          }, 0);
+        } });
+    },
     'registry-promote': () => Pages.promoteDialog(),
     'registry-import': () => Pages.importDialog(),
     'registry-template': () => Pages.template(),
@@ -1059,8 +1085,8 @@
   }
 
   // back from the reset link: choose a new password (the link signed the user in for this)
-  function recoveryScreen(session) {
-    redraw = () => recoveryScreen(session);
+  function recoveryScreen(session, temp = false) {
+    redraw = () => recoveryScreen(session, temp);
     if (!session) {
       authGate(`<div class="login auth-form" id="login-form">${welcome(t('newPwT'), '')}${notice('alert-circle', esc(t('linkExpired')), 'danger')}
         <button type="button" class="btn primary" data-login="forgot">${t('askAgain')}</button>
@@ -1069,7 +1095,7 @@
       bindTabs(document.getElementById('login-form'));
       return;
     }
-    authGate(`<form class="login auth-form" id="login-form" novalidate>${welcome(t('newPwT'), t('newPwSub'))}
+    authGate(`<form class="login auth-form" id="login-form" novalidate>${welcome(t('newPwT'), temp ? 'คุณเข้าระบบด้วยรหัสผ่านชั่วคราวจากผู้ดูแลระบบ · กรุณาตั้งรหัสผ่านของคุณเองก่อนใช้งาน (รหัสชั่วคราวใช้ได้ครั้งนี้เท่านั้น)' : t('newPwSub'))}
       ${session.user && session.user.email ? `<div class="muted small">${icon('mail', 'i16')} ${esc(session.user.email)}</div>` : ''}
       <div class="field"><label>${t('newPw')} <span class="req">*</span></label>${field('lock', '<input class="input" type="password" name="password" required autocomplete="new-password" placeholder="••••••••">', true)}${pwRulesHtml()}</div>
       <div class="field"><label>${t('confirmPw')} <span class="req">*</span></label>${field('lock', '<input class="input" type="password" name="confirm" required autocomplete="new-password" placeholder="••••••••">', true)}</div>
@@ -1156,6 +1182,7 @@
       if (!session) return loginScreen(/^#\/?parent/.test(curHash()) ? 'parent' : 'in');
       const p = await Store.loadProfile();
       if (p && p.role === 'parent') { if (window.Push) Push.register(); return Parent.render(gate); }
+      if (p && p.pwTemp) return recoveryScreen(session, true);
       if (!p || p.role === 'pending' || p.role === 'none') return pendingScreen(p);
       // gate TV: the security account sees only this screen; staff who may watch the gate open it at #/gate (new tab from the leave app)
       if (p.role === 'security') {

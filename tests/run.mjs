@@ -562,6 +562,16 @@ const tests = {
     assert.equal(c[1].missing.length, 1);
     [d.users, d.teacherRooms, d.students] = keep;
   },
+  'temporary password (3 Dec 2026): admin sees the key button for staff, never for self / parent / TV accounts': () => {
+    const keep = Store.profile;
+    Store.profile = { id: 'me', role: 'admin', apps: {} };
+    const h = Pages.usersTable([{ id: 'me', role: 'admin', name: 'ฉัน' }, { id: 't1', role: 'teacher', name: 'ครู <b>' }, { id: 'p1', role: 'parent', name: 'ผป' }, { id: 's1', role: 'security', name: 'ทีวี' }, { id: 'w1', role: 'pending', name: 'รอ' }], true);
+    const ids = [...h.matchAll(/data-action="user-temp-pw" data-id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(JSON.stringify(ids), JSON.stringify(['t1', 'w1']));
+    assert.ok(!h.includes('ครู <b>'), 'names escaped');
+    assert.ok(!Pages.usersTable([{ id: 't1', role: 'teacher', name: 'x' }], false).includes('user-temp-pw'), 'not for non-admin view');
+    Store.profile = keep;
+  },
   'ทะเบียนครู bulk apps: keep / on / off per app, admins keep every app, teacher-only duties skip other roles': () => {
     const id = ctx.Apps.all[0].id;
     const t = { role: 'teacher', apps: { [id]: false, counsel_staff: true, counsel_grades: [3] } };

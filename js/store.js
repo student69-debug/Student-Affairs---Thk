@@ -375,6 +375,7 @@
     },
     async notices() { return check(await sb.from('notices').select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(30)); },
     async noticesSeen() { return check(await sb.rpc('notices_seen')); },
+    async adminTempPassword(user, password) { return check(await sb.rpc('admin_temp_password', { p_user: user, p_password: password })); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
     async gateBoard() { return check(await sb.rpc('gate_board')) || []; },
@@ -447,8 +448,10 @@
     async loadProfile() {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return null;
-      const rows = check(await sb.from('profiles').select('id,name,email,role,app_access,request').eq('id', user.id));
+      const rows = check(await sb.from('profiles').select('id,name,email,role,app_access,request,pw_temp_until').eq('id', user.id));
       this.profile = rows[0] ? fromRow('users', rows[0]) : { id: user.id, name: user.email, email: user.email, role: 'none' };
+      // signed in with a temporary password from the admin: must choose their own first (cleared by the database when they do)
+      this.profile.pwTemp = !!(rows[0] && rows[0].pw_temp_until && new Date(rows[0].pw_temp_until) > new Date());
       return this.profile;
     },
 
