@@ -183,13 +183,14 @@
       const c = all().find((x) => x.id === id);
       if (!c || !canReview(c)) { toast('ตรวจสอบได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ หรือผู้ดูแล'); return; }
       const fs = failed(c), n = counts(c), ab = absentOf(c);
-      dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
+      const rf = dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
         body: `<div class="form-grid">
           <div class="field full"><div class="notice">${icon('info', 'i16')}<span>ตรวจโดย ${esc(c.by)} · หัวข้อ ${esc(topicsText(c.items || []))} · ${sumHtml(n)}${c.note ? `<br>หมายเหตุ: ${esc(c.note)}` : ''}<br>ไม่มีการหักคะแนนพฤติกรรม ผลที่เลือกบันทึกไว้ในแอปนี้</span></div></div>
           ${ab.length ? `<div class="field full"><label>${icon('user-x', 'i16')} ไม่มาเรียน / ขาดเรียน <span class="badge b-danger">${ab.length} คน</span> <span class="muted small">ครูที่ปรึกษาไม่ได้ตรวจ</span></label>
             <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>หมายเหตุจากครู</th></tr></thead><tbody>
             ${ab.map((a) => `<tr><td class="num">${esc(a.s.no)}</td><td>${Apps.sLink(a.s.id)}</td><td>${esc(a.note)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${fs.length ? `<div class="field full"><label>ไม่ผ่านระเบียบ <span class="badge b-warning">${fs.length} คน</span></label><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button></div>
+          ${fs.length ? `<div class="field full"><label>ไม่ผ่านระเบียบ <span class="badge b-warning">${fs.length} คน</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button><button type="button" class="btn sm ghost" data-all="clear">${icon('rotate-ccw', 'i16')}ล้างที่เลือก</button></div>
+            <div class="muted small" style="text-align:right;margin-top:4px">กดตัวเลือกที่ติ๊กไว้ซ้ำเพื่อยกเลิก</div>
             <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ไม่ผ่าน</th><th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
             ${fs.map((f) => { const s = Store.student(f.studentId);
               return `<tr><td class="num">${s ? esc(s.no) : ''}</td><td>${s ? esc(fullName(s)) : esc(f.studentId)}</td><td>${esc(topicsText(f.topics))}</td><td>${esc(f.note)}</td>
@@ -201,9 +202,16 @@
           await Store.reviewDiscipline(c.id, { decisions: dec, seen: c.updatedAt });
           toast(`ยืนยันผลตรวจ ${room(c)} แล้ว`);
           App.render();
-        } }).form.addEventListener('click', (e) => {
+        } }).form;
+      // tap a ticked choice again to untick it (user, 3 Dec 2026); data-was = ticked before this tap
+      const radios = () => rf.querySelectorAll('input[type=radio][data-s]');
+      const mark = () => radios().forEach((x) => { x.dataset.was = x.checked ? '1' : ''; });
+      mark();
+      rf.addEventListener('click', (e) => {
+        const r = e.target.closest('input[type=radio][data-s]');
+        if (r) { if (r.dataset.was === '1') r.checked = false; mark(); return; }
         const b = e.target.closest('[data-all]');
-        if (b) b.closest('form').querySelectorAll(`input[type=radio][value=${b.dataset.all}]`).forEach((x) => { x.checked = true; });
+        if (b) { radios().forEach((x) => { x.checked = b.dataset.all !== 'clear' && x.value === b.dataset.all; }); mark(); }
       });
     },
 
