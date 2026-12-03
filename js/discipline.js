@@ -115,7 +115,7 @@
         body: `<div class="form-grid">
           ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${again ? '<br>แก้ไขได้ — บันทึกแล้วผลจะกลับไปให้หัวหน้าระดับตรวจสอบใหม่ (คนที่ยังไม่ผ่านคงผลเดิมไว้)' : ''}${ro ? '<br>ดูอย่างเดียว (แก้ได้เฉพาะห้องที่ดูแล ภายใน 60 วัน)' : ''}</span></div></div>` : ''}
           <div class="field full"><label>หัวข้อการตรวจระเบียบ</label><div class="checks">${TOPICS.map(([k, l]) => `<label><input type="checkbox" name="it" value="${k}" ${(base.items || []).includes(k) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${esc(l)}</label>`).join('')}</div></div>
-          <div class="field full"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><label style="margin:0">ผลการตรวจ <span class="muted small">กดช่อง: — → ผ่าน → ไม่ผ่าน</span></label>${ro ? '' : `<button type="button" class="btn sm" id="dc-allpass">${icon('check-check', 'i16')}ผ่านทั้งหมด</button>`}</div>
+          <div class="field full"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><label style="margin:0">ผลการตรวจ <span class="muted small">กดช่อง: — → ผ่าน → ไม่ผ่าน</span></label>${ro ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="dc-allpass">${icon('check-check', 'i16')}ผ่านทั้งหมด</button><button type="button" class="btn sm ghost" id="dc-clear">${icon('rotate-ccw', 'i16')}ยกเลิกทั้งหมด</button></span>`}</div>
             <div id="dc-grid" class="tbl-wrap"></div><div class="notice" id="dc-sum" style="margin-top:8px"></div></div>
           <div class="field full"><label>หมายเหตุ (ทั้งห้อง)</label><textarea class="textarea" name="note" maxlength="2000" style="min-height:48px" ${ro ? 'disabled' : ''}>${esc(base.note || '')}</textarea></div></div>`,
         onSubmit: ro ? undefined : async (v, form) => {
@@ -161,6 +161,8 @@
       form.addEventListener('click', (e) => {
         const b = e.target.closest('.dc-cell');
         if (b && !ro) { const o = ['', 'pass', 'fail']; setCell(b, o[(o.indexOf(b.dataset.v || '') + 1) % 3]); sum(); return; }
+        // undo: every cell back to — (notes stay), user 3 Dec 2026
+        if (e.target.closest('#dc-clear')) { if (![...form.querySelectorAll('.dc-cell')].some((x) => x.dataset.v) || confirm('ล้างผลผ่าน / ไม่ผ่านทุกช่องกลับเป็น — ?')) { form.querySelectorAll('.dc-cell').forEach((x) => setCell(x, '')); sum(); } return; }
         if (e.target.closest('#dc-allpass')) { form.querySelectorAll('.dc-cell').forEach((x) => { if (!x.dataset.v) setCell(x, 'pass'); }); sum(); }
       });
       form.querySelectorAll('[name=it]').forEach((x) => x.addEventListener('change', draw));
