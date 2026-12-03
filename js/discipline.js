@@ -232,7 +232,7 @@
     page(q) {
       const base = '#/apps/discipline';
       const reviewer = Store.isAdmin() || Store.user().role === 'grade_head';
-      const tab = q.tab || 'room';
+      const tab = q.tab || (reviewer ? 'review' : 'room'); // grade heads / admins open on รอตรวจสอบ (user, 3 Dec 2026)
       const month = monthOf(q), mq = q.from || q.to ? { from: q.from, to: q.to } : { month };
       const cur = this.filter(mq), f = cur.fs, wait = this.forMe();
       const when = q.from || q.to ? 'ช่วงที่ค้นหา' : mName(month);
@@ -243,7 +243,8 @@
         ${Apps.stat('message-circle-warning', 'ตักเตือน / ตัดคะแนน', `${f.filter((x) => x.decision === 'warn').length} / ${f.filter((x) => x.decision === 'deduct').length}`, 'คน', '', 'ไม่หักคะแนนพฤติกรรม', Apps.hashOf(base, { tab: 'people', dec: 'deduct', month, from: q.from, to: q.to }))}</div>`;
       const search = Apps.searchCard({ id: 'discipline', title: 'ค้นหาผลตรวจระเบียบวินัย', typeLabel: 'หัวข้อ', typeHtml: '<option value="">ทุกหัวข้อ</option>' + Apps.optList(TOPICS, q.type), q });
       const bindS = () => Apps.bindSearch('discipline', (v) => Apps.hashOf(base, { tab: 'people', grade: v.grade, type: v.type, from: v.from, to: v.to }));
-      const tabs = Apps.tabsBar([['room', 'ตรวจห้อง'], ...(reviewer ? [['review', `รอตรวจสอบ${wait.length ? ` (${wait.length})` : ''}`]] : []), ['people', 'นักเรียนที่ไม่ผ่าน']], tab, base);
+      const reviewTab = ['review', `รอตรวจสอบ${wait.length ? ` (${wait.length})` : ''}`];
+      const tabs = Apps.tabsBar([...(reviewer ? [reviewTab] : []), ['room', 'ตรวจห้อง'], ['people', 'นักเรียนที่ไม่ผ่าน']], tab, base);
       const out = (html, after) => ({ title: this.name, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('discipline', 'ผลตรวจระเบียบวินัย'));
       const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role === 'teacher' ? 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา' : 'คุณตรวจได้ทุกห้อง'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · แก้ไขได้ภายใน 60 วัน (กดรูปดินสอ) ถ้าหัวหน้าระดับยืนยันแล้ว ผลจะกลับไปให้ตรวจสอบใหม่</span></div>`;
