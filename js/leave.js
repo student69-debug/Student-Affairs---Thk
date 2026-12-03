@@ -276,7 +276,7 @@ ${this.phoneHtml(x, false)}
           if (!f) { toast('ถ่ายรูปผู้มารับก่อน'); return false; }
           const path = await Store.leavePhotoUpload(x.id, await UI.shrinkImage(f, 1280, 0.82));
           await Store.leaveAction(x.id, 'approve2', '', [path], await upSign(x, pad, 2));
-          toast('อนุญาตแล้ว · บันทึกรูปผู้มารับแล้ว'); App.render();
+          toast(x.parentSign ? 'อนุญาตแล้ว · ลงลายมือชื่อครบ 3 คน บันทึกออกให้อัตโนมัติ' : 'อนุญาตแล้ว · บันทึกรูปผู้มารับแล้ว'); App.render();
           if (window.Docs) Docs.archive('leave', x.id, { quiet: true }); // ปค.22 as PDF into Google Drive (background)
         } });
       const pad = signPad(d.form), inp = d.form.photo, img = d.form.querySelector('.photo-preview');

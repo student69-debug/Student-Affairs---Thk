@@ -726,6 +726,13 @@ const tests = {
     assert.ok(!h.includes('<img src=x') && !h.includes('<b>ก')); assert.match(h, /อนุญาตแล้ว · รอออก/); assert.match(h, /data-gt-lv="a\/pickup.jpg"/); assert.match(h, /ม\.1\/1/);
     assert.match(t.card({ ...row, status: 'out', out_at: new Date().toISOString() }, false), /ออกแล้ว/);
   },
+  'gate TV: a pass recorded out by itself (3 signatures, 3 Dec 2026) stays large; parent signature reaches ปค.22': () => {
+    const t = ctx.Gate._test, now = new Date().toISOString();
+    const row = { id: 'b', student_id: '40166', status: 'out', auto_out: true, out_at: now, approve_at: now, parent_sign: 'b/parent-sign-x.jpg', student: { id: '40166' } };
+    assert.ok(t.fresh(row)); assert.ok(t.fresh({ status: 'approved' })); assert.ok(!t.fresh({ ...row, auto_out: false })); assert.ok(!t.fresh({ ...row, status: 'returned' }));
+    assert.match(t.card(row, false), /อนุญาตครบ 3 ลายเซ็น · ออกได้/);
+    assert.equal(t.toPass(row).parentSign, 'b/parent-sign-x.jpg');
+  },
   'roles: executive reads everything but is read-only in the site; registry menu shown': () => {
     const keep = Store.profile;
     Store.profile = { id: 'e', role: 'executive', apps: {} };
