@@ -140,10 +140,10 @@
     const search = Apps.searchCard({ id: 'counsel', title: 'ค้นหาเคสให้คำปรึกษา', hint: 'ช่วงวันที่ = วันที่เปิดเคส', typeLabel: 'ประเภทปัญหา', typeHtml: '<option value="">ทุกประเภทปัญหา</option>' + Apps.optList(KTYPES.map(([k, l]) => [k, k + ' ' + l]), q.k), q });
     const bindS = () => Apps.bindSearch('counsel', (v) => Apps.hashOf('#/apps/counsel', { tab: 'cases', grade: v.grade, k: v.type, from: v.from, to: v.to }));
     const tabsDiv = `<div class="tabs no-print">${[['overview', 'ภาพรวม'], ['cases', 'เคสทั้งหมด'], ['io', 'นำเข้า / ส่งออก'], ['trash', `ที่ลบไว้ (30 วัน)${(D().caseTrash || []).length ? ' · ' + D().caseTrash.length : ''}`], ['guide', 'คู่มือ']].map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    const tabs = cardsHtml() + search + tabsDiv;
+    const tabs = cardsHtml() + dashHtml(cases()) + search + tabsDiv; // charts on every tab (user, 3 Dec 2026)
     const actions = `<button class="btn primary" data-action="go" data-href="#/apps/counsel?case=new">${icon('folder-plus')}เปิดเคสใหม่</button>`;
     let html = '';
-    if (tab === 'overview') return { title: 'ให้คำปรึกษา', actions, html: cardsHtml() + dashHtml(cases()) + search + tabsDiv + overview(), after: bindS };
+    if (tab === 'overview') return { title: 'ให้คำปรึกษา', actions, html: tabs + overview(), after: bindS };
     else if (tab === 'cases') return { title: 'ให้คำปรึกษา', actions, html: tabs + casesList(q), after: () => { bindS(); bindCasesFilter(); } };
     else if (tab === 'io') return { title: 'ให้คำปรึกษา', actions, html: tabs + ioPage(), after: () => { bindS(); bindIo(); } };
     else if (tab === 'trash') html = trashPage();

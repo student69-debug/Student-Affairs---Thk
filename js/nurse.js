@@ -426,7 +426,8 @@
       // app standard: summary cards → search → tabs → content, on every tab
       const search = Apps.searchCard({ id: 'nurse', title: 'ค้นหาบันทึกห้องพยาบาล', typeLabel: 'อาการ', typeHtml: '<option value="">ทุกอาการ</option>' + Apps.optList(Object.entries(GROUPS), q.group), q });
       const bindS = () => Apps.bindSearch('nurse', (v) => Apps.hashOf('#/apps/nurse', { tab: 'records', term: v.from || v.to ? 'all' : '', grade: v.grade, group: v.type, from: v.from, to: v.to }));
-      const out = (html, after, dash = '') => ({ title: this.name, actions, html: cards + dash + search + tabs + html, after: () => { bindS(); if (after) after(); } });
+      const dash = this.dashHtml(cur, t); // charts on every tab (user, 3 Dec 2026)
+      const out = (html, after) => ({ title: this.name, actions, html: cards + dash + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('nurse', 'บันทึกห้องพยาบาล'));
       if (tab === 'records') return out(this.recordsHtml(q), () => this.bindRecords());
       if (tab === 'follow') return out(this.followHtml(q), () => document.getElementById('nf-state').addEventListener('input', (e) => { location.hash = Apps.hashOf('#/apps/nurse', { tab: 'follow', fs: e.target.value }); }));
@@ -437,7 +438,7 @@
       return out(this.boardHtml() + `
         <div class="card"><div class="card-head"><h3>บันทึกวันนี้</h3><span class="muted small">${td.length} รายการ</span></div>${this.table(td.sort(byDate))}</div>
         <div class="notice">${icon('shield-check', 'i16')}<span>${this.scopeText()}</span></div>`,
-        () => this.bindBoard(), this.dashHtml(cur, t));
+        () => this.bindBoard());
     },
     dashHtml(cur, term) {
       const C = window.Charts;

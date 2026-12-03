@@ -247,7 +247,8 @@
       // app standard: summary cards → search → tabs → content, on every tab
       const search = Apps.searchCard({ id: 'drugs', title: 'ค้นหาบันทึกบุหรี่ / สารเสพติด', typeLabel: 'ประเภท', typeHtml: '<option value="">ทุกประเภท</option>' + Apps.optList(Object.entries(CATS).map(([k, c]) => [k, c.label]), q.cat), q });
       const bindS = () => Apps.bindSearch('drugs', (v) => Apps.hashOf('#/apps/drugs', { tab: 'records', term: v.from || v.to ? 'all' : '', grade: v.grade, cat: v.type, from: v.from, to: v.to }));
-      const out = (html, after, dash = '') => ({ title: this.name, actions, html: cards + dash + search + tabs + html, after: () => { bindS(); if (after) after(); } });
+      const dash = this.dashHtml(cur, t); // charts on every tab (user, 3 Dec 2026)
+      const out = (html, after) => ({ title: this.name, actions, html: cards + dash + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('drugs', 'บันทึกบุหรี่ / สารเสพติด'));
       if (tab === 'records') return out(this.recordsHtml(q), () => this.bindRecords());
       if (tab === 'report') return out(this.reportHtml(q), () => this.bindReport());
@@ -256,7 +257,7 @@
       // ภาพรวม: ภาคเรียนปัจจุบัน
       return out(`
         <div class="card"><div class="card-head"><h3>ต้องติดตาม</h3><span class="muted small">ยังไม่ปิดเรื่อง · ทุกภาคเรียน</span></div>${this.table(open.slice(0, 20))}</div>
-        <div class="notice">${icon('shield-check', 'i16')}<span>${this.scopeText()}</span></div>`, null, this.dashHtml(cur, t)
+        <div class="notice">${icon('shield-check', 'i16')}<span>${this.scopeText()}</span></div>`
         );
     },
     // สรุปภาพรวมของแอป: ภาคเรียนปัจจุบัน + 8 สัปดาห์ล่าสุด
