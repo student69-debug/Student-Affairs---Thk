@@ -40,7 +40,9 @@
     st.forEach((s) => { n[m.get(s.id) || 'none']++; });
     return n;
   }
-  const sumHtml = (n) => `ผ่าน <b>${n.pass}</b> คน · ไม่ผ่าน <b>${n.fail}</b> คน · ยังไม่ตรวจ <b>${n.none}</b> คน · รวม <b>${n.total}</b> คน`;
+  // students the teacher left unmarked = not at school that day (user, 3 Dec 2026); the grade head is told who
+  const absentOf = (c, st = roomStudents(c)) => { const m = new Map((c.results || []).map((r) => [r.student_id, r])); return st.filter((s) => !stateOf(m.get(s.id))).map((s) => ({ s, note: (m.get(s.id) || {}).note || '' })); };
+  const sumHtml = (n) => `ผ่าน <b>${n.pass}</b> คน · ไม่ผ่าน <b>${n.fail}</b> คน · ไม่มาเรียน / ขาดเรียน <b>${n.none}</b> คน · รวม <b>${n.total}</b> คน`;
   // the database lets whoever may check the room save it again within 60 days, also after the head confirmed (discipline_save)
   const editable = (grade, rm, day) => rooms().some(([g, r]) => g === Number(grade) && r === Number(rm)) && day >= new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10) && day <= today();
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
@@ -59,7 +61,7 @@
 
   const app = {
     id: 'discipline', name: 'ตรวจระเบียบวินัย', short: 'ตรวจระเบียบ', icon: 'shirt', rule: 'rule-red',
-    TOPICS, stateOf, counts,
+    TOPICS, stateOf, counts, absentOf,
     // data the page needs that is not loaded yet (main.js render waits for it); null = draw now
     need(q) {
       if (q.sid) return Store.ensureDiscipline('s:' + q.sid, null, null, q.sid);
@@ -124,7 +126,9 @@
           const res = collect(form, it);
           const n = counts({ ...base, results: res }, st);
           if (!n.pass && !n.fail) { toast('ยังไม่ได้ตรวจนักเรียนเลย'); return false; }
-          if (!(await UI.confirm(sumHtml(n).replace(/<\/?b>/g, ''), { title: again ? `แก้ผลตรวจ ${room(base)} และส่งให้หัวหน้าระดับตรวจสอบใหม่?` : `ส่งผลตรวจ ${room(base)} ให้หัวหน้าระดับ?`, ok: 'ส่งผลตรวจ' }))) return false;
+          const ab = absentOf({ ...base, results: res }, st);
+          const abText = ab.length ? `\n\nนักเรียนที่ไม่ได้ตรวจ ${ab.length} คน จะแจ้งหัวหน้าระดับว่า "ไม่มาเรียน / ขาดเรียน":\n${ab.slice(0, 12).map((a) => `${a.s.no}. ${fullName(a.s)}`).join('\n')}${ab.length > 12 ? `\nและอีก ${ab.length - 12} คน` : ''}` : '';
+          if (!(await UI.confirm(sumHtml(n).replace(/<\/?b>/g, '') + abText, { title: again ? `แก้ผลตรวจ ${room(base)} และส่งให้หัวหน้าระดับตรวจสอบใหม่?` : `ส่งผลตรวจ ${room(base)} ให้หัวหน้าระดับ?`, ok: 'ส่งผลตรวจ', tone: ab.length ? 'warn' : 'info' }))) return false;
           await Store.saveDiscipline({ grade, room: rm, day, items: it, results: res, note: v.note.trim(), seen: c ? c.updatedAt : undefined });
           toast(`ส่งผลตรวจ ${room(base)} แล้ว · รอหัวหน้าระดับตรวจสอบ`);
           App.render();
@@ -165,7 +169,7 @@
         if (e.target.closest('#dc-clear')) {
           const clear = () => { form.querySelectorAll('.dc-cell').forEach((x) => setCell(x, '')); sum(); };
           if (![...form.querySelectorAll('.dc-cell')].some((x) => x.dataset.v)) return;
-          UI.confirm('ทุกช่องจะกลับเป็น — (ยังไม่ตรวจ)\nหมายเหตุที่พิมพ์ไว้ไม่หาย', { title: 'ยกเลิกผลตรวจทั้งหมด?', ok: 'ยกเลิกทั้งหมด', cancel: 'ไม่ใช่', tone: 'warn' }).then((y) => { if (y) clear(); });
+          UI.confirm('ทุกช่องจะกลับเป็น — (ไม่ได้ตรวจ = ไม่มาเรียน)\nหมายเหตุที่พิมพ์ไว้ไม่หาย', { title: 'ยกเลิกผลตรวจทั้งหมด?', ok: 'ยกเลิกทั้งหมด', cancel: 'ไม่ใช่', tone: 'warn' }).then((y) => { if (y) clear(); });
           return;
         }
         if (e.target.closest('#dc-allpass')) { form.querySelectorAll('.dc-cell').forEach((x) => { if (!x.dataset.v) setCell(x, 'pass'); }); sum(); }
@@ -178,11 +182,14 @@
     openReview(id) {
       const c = all().find((x) => x.id === id);
       if (!c || !canReview(c)) { toast('ตรวจสอบได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ หรือผู้ดูแล'); return; }
-      const fs = failed(c), n = counts(c);
+      const fs = failed(c), n = counts(c), ab = absentOf(c);
       dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
         body: `<div class="form-grid">
           <div class="field full"><div class="notice">${icon('info', 'i16')}<span>ตรวจโดย ${esc(c.by)} · หัวข้อ ${esc(topicsText(c.items || []))} · ${sumHtml(n)}${c.note ? `<br>หมายเหตุ: ${esc(c.note)}` : ''}<br>ไม่มีการหักคะแนนพฤติกรรม ผลที่เลือกบันทึกไว้ในแอปนี้</span></div></div>
-          ${fs.length ? `<div class="field full"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button></div>
+          ${ab.length ? `<div class="field full"><label>${icon('user-x', 'i16')} ไม่มาเรียน / ขาดเรียน <span class="badge b-danger">${ab.length} คน</span> <span class="muted small">ครูที่ปรึกษาไม่ได้ตรวจ</span></label>
+            <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>หมายเหตุจากครู</th></tr></thead><tbody>
+            ${ab.map((a) => `<tr><td class="num">${esc(a.s.no)}</td><td>${Apps.sLink(a.s.id)}</td><td>${esc(a.note)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${fs.length ? `<div class="field full"><label>ไม่ผ่านระเบียบ <span class="badge b-warning">${fs.length} คน</span></label><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button></div>
             <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ไม่ผ่าน</th><th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
             ${fs.map((f) => { const s = Store.student(f.studentId);
               return `<tr><td class="num">${s ? esc(s.no) : ''}</td><td>${s ? esc(fullName(s)) : esc(f.studentId)}</td><td>${esc(topicsText(f.topics))}</td><td>${esc(f.note)}</td>
@@ -202,9 +209,9 @@
 
     checksTable(list, withRoom = true) {
       if (!list.length) return empty('ยังไม่มีผลการตรวจ', 'shirt');
-      return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่ตรวจ</th>${withRoom ? '<th>ห้อง</th>' : ''}<th>หัวข้อ</th><th class="num">ผ่าน</th><th class="num">ไม่ผ่าน</th><th class="num">ยังไม่ตรวจ</th><th>สถานะ</th><th>ผู้ตรวจ</th><th class="no-print"></th></tr></thead><tbody>
+      return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่ตรวจ</th>${withRoom ? '<th>ห้อง</th>' : ''}<th>หัวข้อ</th><th class="num">ผ่าน</th><th class="num">ไม่ผ่าน</th><th class="num">ขาดเรียน</th><th>สถานะ</th><th>ผู้ตรวจ</th><th class="no-print"></th></tr></thead><tbody>
         ${list.slice(0, 300).map((c) => { const n = counts(c);
-          return `<tr><td>${fmtDate(c.day)}</td>${withRoom ? `<td>${room(c)}</td>` : ''}<td class="small">${esc(topicsText(c.items || []))}</td><td class="num">${n.pass}</td><td class="num">${n.fail}</td><td class="num">${n.none}</td>
+          return `<tr><td>${fmtDate(c.day)}</td>${withRoom ? `<td>${room(c)}</td>` : ''}<td class="small">${esc(topicsText(c.items || []))}</td><td class="num">${n.pass}</td><td class="num">${n.fail}</td><td class="num">${n.none ? `<b style="color:var(--red-700)">${n.none}</b>` : 0}</td>
             <td>${badge(STATUS[c.status])}${c.edits && c.status === 'submitted' ? `<div class="muted small">แก้ไขโดย ${esc(c.editedName)}</div>` : ''}${c.reviewedName ? `<div class="muted small">${esc(c.reviewedName)}</div>` : ''}</td><td>${esc(c.by)}</td>
             <td style="text-align:right;white-space:nowrap" class="no-print">${editable(c.grade, c.room, c.day) ? `<button class="icon-btn" title="แก้ไขผลตรวจ" data-action="discipline-check" data-grade="${esc(c.grade)}" data-room="${esc(c.room)}" data-day="${esc(c.day)}">${icon('pencil', 'i16')}</button>` : `<button class="icon-btn" title="เปิดผลตรวจ" data-action="discipline-check" data-grade="${esc(c.grade)}" data-room="${esc(c.room)}" data-day="${esc(c.day)}">${icon('eye', 'i16')}</button>`}${canReview(c) ? `<button class="btn sm ${c.status === 'submitted' ? 'accent' : ''}" data-action="discipline-review" data-id="${esc(c.id)}">${c.status === 'submitted' ? 'ตรวจสอบ' : 'แก้ผลตรวจสอบ'}</button>` : ''}${Apps.reportBtn('discipline', 'check', c.id)}${canDel(c) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="discipline-del" data-id="${esc(c.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
         </tbody></table></div>${list.length > 300 ? `<div class="card-body muted small">แสดง 300 จาก ${list.length.toLocaleString()} รายการ — ใช้ตัวกรอง</div>` : ''}`;

@@ -880,7 +880,11 @@ const tests = {
     calls = []; answer = (q) => q.table === 'discipline_checks' ? { data: [{ ...c, status: 'reviewed', decisions: [{ student_id: st[0].id, decision: 'deduct' }] }], error: null } : { data: null, error: null };
     await Store.reviewDiscipline('c1', { decisions: [{ student_id: st[0].id, decision: 'deduct' }], seen: 'u' });
     assert.deepEqual(calls.map((q) => q.table.split(':').slice(0, 2).join(':')), ['rpc:discipline_review', 'discipline_checks'], 'no behaviour records are touched');
-    assert.match(A.studentTab(st[0].id), /ตัดคะแนน/);
+    assert.match(A.studentTab(st[0].id), /ตัดคะแนน/);    // students left unmarked = not at school: counted and listed for the head
+    const c2 = { ...c, id: 'c3', status: 'submitted', results: [{ student_id: st[0].id, r: { hair: 'fail' }, note: 'ป่วย<b>' }], decisions: [] };
+    assert.equal(A.counts(c2).none, st.length - 1);
+    assert.deepEqual(A.absentOf(c2).map((x) => x.s.id), st.slice(1).map((x) => x.id), 'the unmarked students are the absent ones');
+    assert.match(A.checksTable([c2]), new RegExp(`<b[^>]*>${st.length - 1}</b>`), 'absent count shown in red');
   },
   'discipline: only the chosen month is fetched, once; the homeroom teacher may edit a reviewed check (back to the head)': async () => {
     fresh();
