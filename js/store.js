@@ -37,7 +37,7 @@
     visitRooms: { table: 'care_visit_rooms', order: 'updated_at', desc: true, cols: [['id', 'id'], ['year', 'year'], ['grade', 'grade'], ['room', 'room'], ['uses', 'uses'], ['parentCare', 'parent_care'], ['obstacles', 'obstacles'], ['suggestions', 'suggestions'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
     needs: { table: 'care_needs', order: 'id', cols: [['id', 'id'], ['studentId', 'student_id'], ['kind', 'kind'], ['text', 'text']] },
     referrals: { table: 'care_referrals', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['type', 'type'], ['to', 'to'], ['note', 'note']] },
-    discipline: { table: 'discipline_checks', order: 'at', desc: true, cols: [['id', 'id'], ['at', 'at'], ['term', 'term'], ['grade', 'grade'], ['room', 'room'], ['items', 'items'], ['checked', 'checked'], ['findings', 'findings'], ['note', 'note'], ['by', 'by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at'], ['editedAt', 'edited_at'], ['editedName', 'edited_name'], ['edits', 'edits']] },
+    discipline: { table: 'discipline_checks', order: 'at', desc: true, cols: [['id', 'id'], ['at', 'at'], ['term', 'term'], ['grade', 'grade'], ['room', 'room'], ['day', 'day'], ['items', 'items'], ['checked', 'checked'], ['results', 'results'], ['status', 'status'], ['submittedAt', 'submitted_at'], ['decisions', 'decisions'], ['reviewedBy', 'reviewed_by'], ['reviewedName', 'reviewed_name'], ['reviewedAt', 'reviewed_at'], ['note', 'note'], ['by', 'by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at'], ['editedAt', 'edited_at'], ['editedName', 'edited_name'], ['edits', 'edits']] },
     leave: { table: 'leave_requests', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['term', 'term'], ['leaveDate', 'leave_date'], ['outPlan', 'out_plan'], ['backPlan', 'back_plan'], ['returns', 'returns'], ['reason', 'reason'], ['detail', 'detail'], ['pickup', 'pickup'], ['pickupName', 'pickup_name'], ['pickupRelation', 'pickup_relation'], ['pickupPhone', 'pickup_phone'], ['parentContacted', 'parent_contacted'], ['photos', 'photos'], ['status', 'status'], ['log', 'log'], ['advisorName', 'advisor_name'], ['approveName', 'approve_name'], ['outAt', 'out_at'], ['backAt', 'back_at'], ['by', 'by_name'], ['byUser', 'by_user'], ['docNo', 'doc_no'], ['pickupPhoto', 'pickup_photo'], ['docYear', 'doc_year'], ['advisorBy', 'advisor_by'], ['approveBy', 'approve_by'], ['advisorAt', 'advisor_at'], ['approveAt', 'approve_at'], ['advisorSign', 'advisor_sign'], ['approveSign', 'approve_sign'], ['parentSign', 'parent_sign']] },
     surveyRounds: { table: 'survey_rounds', order: 'opens_at', desc: true, cols: [['id', 'id'], ['code', 'code'], ['grade', 'grade'], ['room', 'room'], ['opensAt', 'opens_at'], ['closesAt', 'closes_at'], ['closed', 'closed'], ['by', 'by_name'], ['byUser', 'by_user']] },
     surveyResponses: { table: 'survey_responses', order: 'at', desc: true, cols: [['id', 'id'], ['roundId', 'round_id'], ['studentId', 'student_id'], ['at', 'at'], ['score', 'score'], ['result', 'result'], ['urgent', 'urgent'], ['wantsHelp', 'wants_help'], ['message', 'message']] },
@@ -223,7 +223,7 @@
     care: ['screenings', 'visits', 'needs', 'referrals', 'health', 'visitRooms', 'surveyRounds', 'surveyResponses'],
     counsel: ['cases', 'apptLog', 'progress', 'counsellors'],
     drugs: ['drugs', 'records'],
-    discipline: ['discipline', 'records'],
+    discipline: ['discipline'],
     leave: ['leave'],
     nurse: ['nurse', 'nurseFollow', 'nurseNow', 'nurseHealth'],
   };
@@ -544,7 +544,7 @@
     },
     async deleteItem(kind, id, password) {
       const r = check(await sb.rpc('delete_item', { p_kind: kind, p_id: String(id), p_password: password }));
-      const slots = { nurse: ['nurseNow', 'nurseFollow'], case: ['cases', 'progress'], subjects: ['subjects'], discipline: ['records'], inquiry: ['records'] }[kind];
+      const slots = { nurse: ['nurseNow', 'nurseFollow'], case: ['cases', 'progress'], subjects: ['subjects'], inquiry: ['records'] }[kind];
       const list = { record: 'records', health: 'health', drug: 'drugs', nurse: 'nurse', discipline: 'discipline', leave: 'leave' }[kind];
       if (r === 'ok') {
         const d = kind === 'drug' && this.data.drugs.find((x) => x.id === id);
@@ -578,7 +578,7 @@
     },
     async restoreItem(id, app) {
       const r = check(await sb.rpc('restore_item', { p_id: id }));
-      if (r === 'ok') await this.refresh(...({ behavior: ['records'], care: ['health'], drugs: ['drugs', 'records'], discipline: ['discipline', 'records'], leave: ['leave'], nurse: ['nurse', 'nurseNow', 'nurseFollow'] }[app] || []), ...(this.isAdmin() ? ['history'] : []));
+      if (r === 'ok') await this.refresh(...({ behavior: ['records'], care: ['health'], drugs: ['drugs', 'records'], discipline: ['discipline'], leave: ['leave'], nurse: ['nurse', 'nurseNow', 'nurseFollow'] }[app] || []), ...(this.isAdmin() ? ['history'] : []));
       await this.loadAppTrash(app);
       return r;
     },
@@ -647,21 +647,9 @@
       return path;
     },
     leaveUrls(paths) { return signCached('leave-photos', paths); },
-    // ตรวจระเบียบวินัย: one call saves the check and makes the deductions (the database takes the points from the rule table)
-    // after a save / edit only the check and the behaviour records it touched are fetched again (not every record)
-    async syncDiscipline(id, before = []) {
-      await this.pull('discipline', id);
-      const c = (this.data.discipline || []).find((x) => x.id === id), now = new Set((c ? c.findings || [] : []).map((f) => f.record_id).filter(Boolean));
-      before.map((f) => f.record_id).filter((r) => r && !now.has(r)).forEach((r) => this.drop('records', r));
-      // shortcut: a very large check (> 150 deductions) reloads every record, as the id list would make the request URL too long
-      if (now.size > 150) await this.refresh('records'); else if (now.size) await this.pull('records', [...now]);
-    },
-    async updateDiscipline(id, p) {
-      const before = ((this.data.discipline || []).find((x) => x.id === id) || {}).findings || [];
-      check(await sb.rpc('discipline_update', { p_id: id, p }));
-      await this.syncDiscipline(id, before);
-    },
-    async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.syncDiscipline(id); return id; },
+    // ตรวจระเบียบวินัย (3 Dec 2026): homeroom saves pass / fail, the grade head decides warn / deduct; no behaviour points
+    async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.pull('discipline', id); return id; },
+    async reviewDiscipline(id, p) { check(await sb.rpc('discipline_review', { p_id: id, p })); await this.pull('discipline', id); },
     /* ---- บุหรี่ / สารเสพติด: writes go through functions (a deduction also lands in behaviour records) ---- */
     async saveDrug(p) {
       const id = check(await sb.rpc('drug_save', { p }));

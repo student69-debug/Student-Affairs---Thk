@@ -848,33 +848,36 @@ const tests = {
     await Store.refresh('leave');
     assert.deepEqual(calls.map((c) => c.table), ['leave_requests'], 'a single list keeps its own request');
   },
-  'discipline edit: fetches only the check and the records it touched, drops removed deductions': async () => {
+  'discipline pass / fail: counts, review button only for heads of that grade, escaped, no points': async () => {
     fresh();
-    Store.data.behavior.records = [{ id: 'r1', points: -5 }, { id: 'r2', points: -5 }, { id: 'r9', points: 3 }];
-    Store.data.discipline = [{ id: 'c1', at: '2026-12-02T02:00:00Z', findings: [{ student_id: 's1', record_id: 'r1' }, { student_id: 's2', record_id: 'r2' }] }];
-    answer = (c) => c.table === 'discipline_checks'
-      ? { data: [{ id: 'c1', at: '2026-12-02T02:00:00Z', grade: 1, room: 1, findings: [{ student_id: 's1', record_id: 'r1' }, { student_id: 's3', record_id: 'r3' }] }], error: null }
-      : c.table === 'behavior_records' ? { data: [{ id: 'r1', points: -5 }, { id: 'r3', points: -5 }], error: null } : { data: null, error: null };
-    await Store.updateDiscipline('c1', { items: [], findings: [] });
-    const tables = calls.map((c) => c.table.split(':').slice(0, 2).join(':'));
-    assert.deepEqual(tables, ['rpc:discipline_update', 'discipline_checks', 'behavior_records']);
-    assert.equal(JSON.stringify(op(calls[2], 'in')), '["in","id",["r1","r3"]]');
-    assert.deepEqual(Store.data.behavior.records.map((r) => r.id).sort(), ['r1', 'r3', 'r9']);
-  },
-  'discipline edit: button only for admins and grade heads of that grade; editor shown and escaped': () => {
     const A = ctx.DisciplineApp;
-    const c = { id: 'c1', grade: 4, room: 2, at: '2026-12-02T02:00:00Z', items: [], findings: [], by: 'ครู ก', editedAt: '2026-12-02T03:00:00Z', editedName: '<b>x</b>' };
-    Store.data.teacherGrades = [{ userId: 'g', grade: 4 }];
+    const G = 4, R = 12;
+    Store.data.students.push({ id: '30002', first: 'ค', last: 'ง', grade: 4, room: 12, no: 2, status: 'studying' }, { id: '30003', first: 'จ', last: 'ฉ', grade: 4, room: 12, no: 3, status: 'studying' });
+    const st = Store.activeStudents().filter((s) => s.grade === G && s.room === R);
+    assert.equal(st.length >= 2, true, 'sample room has students');
+    const c = { id: 'c1', grade: G, room: R, day: '2026-12-03', at: '2026-12-03T02:00:00Z', term: Store.termKey(), status: 'submitted', items: ['hair', 'nails'], by: '<b>ครู</b>', updatedAt: 'u',
+      results: [{ student_id: st[0].id, r: { hair: 'fail', nails: 'pass' }, note: '<i>n</i>' }, { student_id: st[1].id, r: { hair: 'pass' } }], decisions: [] };
+    assert.equal(A.stateOf(c.results[0]), 'fail'); assert.equal(A.stateOf(c.results[1]), 'pass'); assert.equal(A.stateOf({ r: {} }), '');
+    const n = A.counts(c);
+    assert.equal(n.pass, 1); assert.equal(n.fail, 1); assert.equal(n.total, n.pass + n.fail + n.none);
+    Store.data.discipline = [c];
+    Store.data.teacherGrades = [{ userId: 'g', grade: G }];
     Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
     let h = A.checksTable([c]);
-    assert.match(h, /data-action="discipline-edit"/); assert.match(h, /แก้ไขโดย/); assert.ok(!h.includes('<b>x</b>'));
-    assert.doesNotMatch(A.checksTable([{ ...c, grade: 5 }]), /discipline-edit/);
+    assert.match(h, /data-action="discipline-review"/); assert.ok(!h.includes('<b>ครู</b>'));
+    assert.equal(A.forMe().length, 1);
+    assert.doesNotMatch(A.checksTable([{ ...c, grade: G === 6 ? 5 : G + 1 }]), /discipline-review/);
     Store.profile = { id: 't', role: 'teacher', name: 'x' };
-    assert.doesNotMatch(A.checksTable([c]), /discipline-edit/);
-    Store.profile = { id: 'i', role: 'inspector', name: 'x' };
-    assert.doesNotMatch(A.checksTable([c]), /discipline-edit/);
+    assert.doesNotMatch(A.checksTable([c]), /discipline-review/); assert.equal(A.forMe().length, 0);
     Store.profile = { id: 'a', role: 'admin', name: 'x' };
-    assert.match(A.checksTable([c]), /discipline-edit/);
+    assert.match(A.checksTable([c]), /discipline-review/);
+    const tab = A.studentTab(st[0].id);
+    assert.match(tab, /ทรงผม\/สีผม/); assert.ok(!tab.includes('<i>n</i>')); assert.match(tab, /รอหัวหน้าระดับ/);
+    assert.equal(A.list(st[1].id).length, 0, 'passed students have no entry');
+    calls = []; answer = (q) => q.table === 'discipline_checks' ? { data: [{ ...c, status: 'reviewed', decisions: [{ student_id: st[0].id, decision: 'deduct' }] }], error: null } : { data: null, error: null };
+    await Store.reviewDiscipline('c1', { decisions: [{ student_id: st[0].id, decision: 'deduct' }], seen: 'u' });
+    assert.deepEqual(calls.map((q) => q.table.split(':').slice(0, 2).join(':')), ['rpc:discipline_review', 'discipline_checks'], 'no behaviour records are touched');
+    assert.match(A.studentTab(st[0].id), /ตัดคะแนน/);
   },
   'search card: none for homeroom teachers in any app, kept for nurse-room / counselling teachers and other roles': () => {
     const card = (id) => ctx.Apps.searchCard({ id, title: 't', typeLabel: 'x', typeHtml: '' });

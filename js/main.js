@@ -75,6 +75,7 @@
       if (c) out.push(['badge-check', `ภาพวงจรปิดรอคุณยืนยัน ${c} รายการ (ตรงไหม?)`, '#/apps/cctv?tab=mine', c]);
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
+    if (window.DisciplineApp && Store.s.apps.discipline !== false && Store.appOk('discipline')) { const n = DisciplineApp.forMe().length; if (n) out.push(['shirt', `ผลตรวจระเบียบวินัยรอคุณตรวจสอบ ${n} ห้อง`, '#/apps/discipline?tab=review', n]); }
     if (inqOn()) { const n = Inquiry.forMe().length; if (n) out.push(['file-pen-line', `บันทึกการสอบสวน (ปค.03) รอคุณ ${n} รายการ`, '#/apps/behavior?tab=inquiry', n]); }
     // every app that has something waiting on this person adds a line here (user, 29 Nov 2026: "แอปไหนที่ต้องการแจ้งเตือน ให้แจ้งเตือนทุกแอป")
     const on = (a) => Store.s.apps[a] !== false && Store.appOk(a);
@@ -97,6 +98,7 @@
     noticeIds = new Set(l.map((x) => x.id));
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
+    if (fresh.some((x) => /^discipline-/.test(x.tag)) && Store.data.discipline) await Store.refresh('discipline').catch(() => {}); // a check sent / confirmed: the bell and the list follow
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
     return fresh.length > 0;
@@ -393,9 +395,9 @@
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),
     'bell': () => Bell.toggle(),
     'my-photo': () => myPhotoDialog(),
-    'discipline-check': () => Apps.get('discipline').openCheck(),
-    'discipline-edit': (el) => Apps.get('discipline').openCheck(el.dataset.id),
-    'discipline-del': (el) => UI.deleteDialog({ title: 'ลบผลตรวจระเบียบวินัย', text: `<p style="margin:0 0 10px">ต้องการลบผลตรวจครั้งนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· คะแนนที่ตัดจากการตรวจครั้งนี้จะถูกคืนด้วย<br>· เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</span></div>`,
+    'discipline-check': (el) => Apps.get('discipline').openCheck(el.dataset.grade, el.dataset.room, el.dataset.day),
+    'discipline-review': (el) => Apps.get('discipline').openReview(el.dataset.id),
+    'discipline-del': (el) => UI.deleteDialog({ title: 'ลบผลตรวจระเบียบวินัย', text: `<p style="margin:0 0 10px">ต้องการลบผลตรวจครั้งนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</span></div>`,
       run: (pw) => Store.deleteItem('discipline', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้" ของแอปตรวจระเบียบวินัย' : 'ไม่พบรายการนี้'); render(); } }),
     'nurse-record': (el) => Apps.get('nurse').openRecord(S(el)),
