@@ -1,7 +1,9 @@
 /* แอป "ตรวจระเบียบวินัย" (3 Dec 2026, teachers' request via the user)
    · ครูที่ปรึกษาตรวจห้องของตัวเอง แต่ละหัวข้อ "ผ่าน / ไม่ผ่าน" เลือกเดือน → วันที่ตรวจ → ตาราง 1 ห้องต่อ 1 วัน (discipline_save)
    · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับของระดับนั้นเลือก ตักเตือน / ตัดคะแนน ให้คนที่ไม่ผ่าน (discipline_review)
-   · ไม่มีการหักคะแนนพฤติกรรม ("ตัดคะแนน" เป็นผลที่บันทึกไว้เท่านั้น) · ยืนยันแล้วครูแก้ไม่ได้ */
+   · ไม่มีการหักคะแนนพฤติกรรม ("ตัดคะแนน" เป็นผลที่บันทึกไว้เท่านั้น)
+   · ครูแก้ได้ภายใน 60 วัน แม้หัวหน้าระดับยืนยันแล้ว (ส่งกลับไปให้ตรวจสอบใหม่, 3 Dec 2026)
+   · โหลดเฉพาะเดือนที่เลือก: ตอนเข้าระบบมีเดือนนี้ + ที่รอหัวหน้าระดับ เดือนอื่น / ช่วงวันที่ / นักเรียนรายคน โหลดเมื่อเปิด (Store.ensureDiscipline) */
 (function () {
   const { esc, fmtDate, icon, fullName, empty, dialog, toast } = UI;
   const D = () => Store.data;
@@ -15,6 +17,13 @@
   const badge = ([l, c]) => `<span class="badge ${c}">${esc(l)}</span>`;
   const room = (x) => `ม.${x.grade}/${x.room}`;
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  const thisMonth = () => today().slice(0, 7);
+  const monthEnd = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+  const monthOf = (q) => (/^\d{4}-\d{2}$/.test(q.month || '') ? q.month : thisMonth());
+  const mName = (m) => new Date(m + '-15').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  const lastMonths = () => { const [y, m] = thisMonth().split('-').map(Number); return Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(y, m - 1 - i, 1)); return d.toISOString().slice(0, 7); }); };
+  // the days a list shows: the search's from / to, else the chosen month
+  const rangeOf = (q) => (q.from || q.to ? [q.from || '2000-01-01', q.to || today()] : [monthOf(q) + '-01', monthEnd(monthOf(q))]);
   const byDay = (a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
   // one student's row: nothing marked = not checked, any fail = failed, else passed
   const stateOf = (r) => { const v = Object.values((r && r.r) || {}); return !v.length ? '' : v.includes('fail') ? 'fail' : 'pass'; };
@@ -32,6 +41,8 @@
     return n;
   }
   const sumHtml = (n) => `ผ่าน <b>${n.pass}</b> คน · ไม่ผ่าน <b>${n.fail}</b> คน · ยังไม่ตรวจ <b>${n.none}</b> คน · รวม <b>${n.total}</b> คน`;
+  // the database lets whoever may check the room save it again within 60 days, also after the head confirmed (discipline_save)
+  const editable = (grade, rm, day) => rooms().some(([g, r]) => g === Number(grade) && r === Number(rm)) && day >= new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10) && day <= today();
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
   // grade heads / deputies of the check's grade and admins decide (discipline_review checks the same)
   const canReview = (x) => !!x.status && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))));
@@ -49,6 +60,14 @@
   const app = {
     id: 'discipline', name: 'ตรวจระเบียบวินัย', short: 'ตรวจระเบียบ', icon: 'shirt', rule: 'rule-red',
     TOPICS, stateOf, counts,
+    // data the page needs that is not loaded yet (main.js render waits for it); null = draw now
+    need(q) {
+      if (q.sid) return Store.ensureDiscipline('s:' + q.sid, null, null, q.sid);
+      if (q.tab === 'review' || q.tab === 'trash') return null;
+      const [from, to] = rangeOf(q);
+      if (!q.from && !q.to && monthOf(q) === thisMonth()) return null; // at sign-in
+      return Store.ensureDiscipline(q.from || q.to ? `r:${from}:${to}` : 'm:' + monthOf(q), from, to);
+    },
     list(sid) { return all().flatMap(failed).filter((f) => f.studentId === sid).sort(byDay); },
     forMe() { return all().filter((c) => c.status === 'submitted' && canReview(c)); },
     summary(sid) {
@@ -86,14 +105,15 @@
       if (!grade) { const r = rooms()[0]; if (!r) { toast('บัญชีของคุณยังไม่มีห้องที่ปรึกษา — ตรวจได้เฉพาะห้องที่ปรึกษา'); return; } [grade, rm] = r; }
       if (!rooms().some(([g, r]) => g === grade && r === rm) && !all().some((x) => x.grade === grade && x.room === rm && x.day === day)) { toast('ตรวจได้เฉพาะห้องที่ปรึกษาของคุณ'); return; }
       const c = all().find((x) => x.grade === grade && x.room === rm && x.day === day) || null;
-      const ro = !!(c && c.status === 'reviewed') || !rooms().some(([g, r]) => g === grade && r === rm);
+      const ro = !editable(grade, rm, day);
+      const again = !ro && c && c.status === 'reviewed'; // edit after the head confirmed → back to the head
       const base = c || { grade, room: rm, day, items: TOPICS.map((t) => t[0]), results: [], decisions: [] };
       const old = new Map((base.results || []).map((r) => [r.student_id, r]));
       const st = roomStudents(base);
       const d = dialog({ title: `ตรวจระเบียบวินัย ${room(base)} · ${fmtDate(day)}`, size: 'lg', accent: true,
-        submitLabel: c ? 'บันทึกและส่งให้หัวหน้าระดับ' : 'ส่งให้หัวหน้าระดับ', submitClass: 'accent', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
+        submitLabel: again ? 'บันทึกและส่งให้หัวหน้าระดับตรวจสอบใหม่' : c ? 'บันทึกและส่งให้หัวหน้าระดับ' : 'ส่งให้หัวหน้าระดับ', submitClass: 'accent', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
         body: `<div class="form-grid">
-          ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${ro && c.status === 'reviewed' ? ' · ตรวจสอบแล้ว แก้ไขไม่ได้' : ''}</span></div></div>` : ''}
+          ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${again ? '<br>แก้ไขได้ — บันทึกแล้วผลจะกลับไปให้หัวหน้าระดับตรวจสอบใหม่ (คนที่ยังไม่ผ่านคงผลเดิมไว้)' : ''}${ro ? '<br>ดูอย่างเดียว (แก้ได้เฉพาะห้องที่ดูแล ภายใน 60 วัน)' : ''}</span></div></div>` : ''}
           <div class="field full"><label>หัวข้อการตรวจระเบียบ</label><div class="checks">${TOPICS.map(([k, l]) => `<label><input type="checkbox" name="it" value="${k}" ${(base.items || []).includes(k) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${esc(l)}</label>`).join('')}</div></div>
           <div class="field full"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><label style="margin:0">ผลการตรวจ <span class="muted small">กดช่อง: — → ผ่าน → ไม่ผ่าน</span></label>${ro ? '' : `<button type="button" class="btn sm" id="dc-allpass">${icon('check-check', 'i16')}ผ่านทั้งหมด</button>`}</div>
             <div id="dc-grid" class="tbl-wrap"></div><div class="notice" id="dc-sum" style="margin-top:8px"></div></div>
@@ -104,7 +124,7 @@
           const res = collect(form, it);
           const n = counts({ ...base, results: res }, st);
           if (!n.pass && !n.fail) { toast('ยังไม่ได้ตรวจนักเรียนเลย'); return false; }
-          if (!confirm(`ส่งผลตรวจ ${room(base)} ให้หัวหน้าระดับ?\n${sumHtml(n).replace(/<\/?b>/g, '')}`)) return false;
+          if (!confirm(`${again ? 'แก้ผลตรวจและส่งให้หัวหน้าระดับตรวจสอบใหม่' : 'ส่งผลตรวจ'} ${room(base)}${again ? '' : ' ให้หัวหน้าระดับ'}?\n${sumHtml(n).replace(/<\/?b>/g, '')}`)) return false;
           await Store.saveDiscipline({ grade, room: rm, day, items: it, results: res, note: v.note.trim(), seen: c ? c.updatedAt : undefined });
           toast(`ส่งผลตรวจ ${room(base)} แล้ว · รอหัวหน้าระดับตรวจสอบ`);
           App.render();
@@ -178,8 +198,8 @@
       return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่ตรวจ</th>${withRoom ? '<th>ห้อง</th>' : ''}<th>หัวข้อ</th><th class="num">ผ่าน</th><th class="num">ไม่ผ่าน</th><th class="num">ยังไม่ตรวจ</th><th>สถานะ</th><th>ผู้ตรวจ</th><th class="no-print"></th></tr></thead><tbody>
         ${list.slice(0, 300).map((c) => { const n = counts(c);
           return `<tr><td>${fmtDate(c.day)}</td>${withRoom ? `<td>${room(c)}</td>` : ''}<td class="small">${esc(topicsText(c.items || []))}</td><td class="num">${n.pass}</td><td class="num">${n.fail}</td><td class="num">${n.none}</td>
-            <td>${badge(STATUS[c.status])}${c.reviewedName ? `<div class="muted small">${esc(c.reviewedName)}</div>` : ''}</td><td>${esc(c.by)}</td>
-            <td style="text-align:right;white-space:nowrap" class="no-print"><button class="icon-btn" title="เปิดผลตรวจ" data-action="discipline-check" data-grade="${esc(c.grade)}" data-room="${esc(c.room)}" data-day="${esc(c.day)}">${icon('eye', 'i16')}</button>${canReview(c) ? `<button class="btn sm ${c.status === 'submitted' ? 'accent' : ''}" data-action="discipline-review" data-id="${esc(c.id)}">${c.status === 'submitted' ? 'ตรวจสอบ' : 'แก้ผลตรวจสอบ'}</button>` : ''}${Apps.reportBtn('discipline', 'check', c.id)}${canDel(c) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="discipline-del" data-id="${esc(c.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
+            <td>${badge(STATUS[c.status])}${c.edits && c.status === 'submitted' ? `<div class="muted small">แก้ไขโดย ${esc(c.editedName)}</div>` : ''}${c.reviewedName ? `<div class="muted small">${esc(c.reviewedName)}</div>` : ''}</td><td>${esc(c.by)}</td>
+            <td style="text-align:right;white-space:nowrap" class="no-print">${editable(c.grade, c.room, c.day) ? `<button class="icon-btn" title="แก้ไขผลตรวจ" data-action="discipline-check" data-grade="${esc(c.grade)}" data-room="${esc(c.room)}" data-day="${esc(c.day)}">${icon('pencil', 'i16')}</button>` : `<button class="icon-btn" title="เปิดผลตรวจ" data-action="discipline-check" data-grade="${esc(c.grade)}" data-room="${esc(c.room)}" data-day="${esc(c.day)}">${icon('eye', 'i16')}</button>`}${canReview(c) ? `<button class="btn sm ${c.status === 'submitted' ? 'accent' : ''}" data-action="discipline-review" data-id="${esc(c.id)}">${c.status === 'submitted' ? 'ตรวจสอบ' : 'แก้ผลตรวจสอบ'}</button>` : ''}${Apps.reportBtn('discipline', 'check', c.id)}${canDel(c) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="discipline-del" data-id="${esc(c.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
         </tbody></table></div>${list.length > 300 ? `<div class="card-body muted small">แสดง 300 จาก ${list.length.toLocaleString()} รายการ — ใช้ตัวกรอง</div>` : ''}`;
     },
     peopleTable(list) {
@@ -189,8 +209,9 @@
         </tbody></table></div>`;
     },
     filter(q) {
-      const inDate = (d) => (!q.from || d >= q.from) && (!q.to || d <= q.to);
-      const checks = all().filter((c) => (q.term === 'all' || q.from || q.to || c.term === Store.termKey()) && (!q.grade || String(c.grade) === String(q.grade)) && (!q.grade || !q.room || String(c.room) === String(q.room)) && inDate(c.day)).sort(byDay);
+      const [from, to] = rangeOf(q);
+      const inDate = (d) => d >= from && d <= to;
+      const checks = all().filter((c) => (!q.grade || String(c.grade) === String(q.grade)) && (!q.grade || !q.room || String(c.room) === String(q.room)) && inDate(c.day)).sort(byDay);
       const fs = checks.flatMap(failed).filter((f) => (!q.type || f.topics.includes(q.type)) && (!q.dec || (q.dec === 'wait' ? !f.decision : f.decision === q.dec)));
       return { checks: q.type ? checks.filter((c) => (c.items || []).includes(q.type)) : checks, fs };
     },
@@ -198,38 +219,41 @@
       const base = '#/apps/discipline';
       const reviewer = Store.isAdmin() || Store.user().role === 'grade_head';
       const tab = q.tab || 'room';
-      const cur = this.filter({ term: '' }), f = cur.fs, wait = this.forMe();
+      const month = monthOf(q), mq = q.from || q.to ? { from: q.from, to: q.to } : { month };
+      const cur = this.filter(mq), f = cur.fs, wait = this.forMe();
+      const when = q.from || q.to ? 'ช่วงที่ค้นหา' : mName(month);
       const cards = `<div class="grid g4">
-        ${Apps.stat('clipboard-check', 'ตรวจภาคเรียนนี้', cur.checks.length, 'ครั้ง', '', `${new Set(cur.checks.map((c) => room(c))).size} ห้อง`, base + '?tab=room')}
-        ${Apps.stat('users', 'ไม่ผ่าน', new Set(f.map((x) => x.studentId)).size, 'คน', 'amber', `${f.length} รายการ`, base + '?tab=people')}
-        ${reviewer ? Apps.stat('hourglass', 'รอคุณตรวจสอบ', wait.length, 'ห้อง', 'red', 'เลือกตักเตือน / ตัดคะแนน', base + '?tab=review') : Apps.stat('hourglass', 'รอหัวหน้าระดับ', cur.checks.filter((c) => c.status === 'submitted').length, 'ครั้ง', 'amber', '', base + '?tab=room')}
-        ${Apps.stat('message-circle-warning', 'ตักเตือน / ตัดคะแนน', `${f.filter((x) => x.decision === 'warn').length} / ${f.filter((x) => x.decision === 'deduct').length}`, 'คน', '', 'ไม่หักคะแนนพฤติกรรม', base + '?tab=people&dec=deduct')}</div>`;
+        ${Apps.stat('clipboard-check', 'ตรวจ ' + when, cur.checks.length, 'ครั้ง', '', `${new Set(cur.checks.map((c) => room(c))).size} ห้อง`, Apps.hashOf(base, { tab: 'room', month }))}
+        ${Apps.stat('users', 'ไม่ผ่าน ' + when, new Set(f.map((x) => x.studentId)).size, 'คน', 'amber', `${f.length} รายการ`, Apps.hashOf(base, { tab: 'people', month, from: q.from, to: q.to }))}
+        ${reviewer ? Apps.stat('hourglass', 'รอคุณตรวจสอบ', wait.length, 'ห้อง', 'red', 'เลือกตักเตือน / ตัดคะแนน', base + '?tab=review') : Apps.stat('hourglass', 'รอหัวหน้าระดับ', all().filter((c) => c.status === 'submitted').length, 'ครั้ง', 'amber', '', Apps.hashOf(base, { tab: 'room', month }))}
+        ${Apps.stat('message-circle-warning', 'ตักเตือน / ตัดคะแนน', `${f.filter((x) => x.decision === 'warn').length} / ${f.filter((x) => x.decision === 'deduct').length}`, 'คน', '', 'ไม่หักคะแนนพฤติกรรม', Apps.hashOf(base, { tab: 'people', dec: 'deduct', month, from: q.from, to: q.to }))}</div>`;
       const search = Apps.searchCard({ id: 'discipline', title: 'ค้นหาผลตรวจระเบียบวินัย', typeLabel: 'หัวข้อ', typeHtml: '<option value="">ทุกหัวข้อ</option>' + Apps.optList(TOPICS, q.type), q });
       const bindS = () => Apps.bindSearch('discipline', (v) => Apps.hashOf(base, { tab: 'people', grade: v.grade, type: v.type, from: v.from, to: v.to }));
       const tabs = Apps.tabsBar([['room', 'ตรวจห้อง'], ...(reviewer ? [['review', `รอตรวจสอบ${wait.length ? ` (${wait.length})` : ''}`]] : []), ['people', 'นักเรียนที่ไม่ผ่าน']], tab, base);
       const out = (html, after) => ({ title: this.name, html: search + cards + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('discipline', 'ผลตรวจระเบียบวินัย'));
-      const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role === 'teacher' ? 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา' : 'คุณตรวจได้ทุกห้อง'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · ครูแก้ไขได้จนกว่าหัวหน้าระดับยืนยัน</span></div>`;
+      const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role === 'teacher' ? 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา' : 'คุณตรวจได้ทุกห้อง'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · แก้ไขได้ภายใน 60 วัน (กดรูปดินสอ) ถ้าหัวหน้าระดับยืนยันแล้ว ผลจะกลับไปให้ตรวจสอบใหม่</span></div>`;
       if (tab === 'review') {
         const done = all().filter((c) => c.status === 'reviewed' && canReview(c)).sort(byDay).slice(0, 50);
         return out(`<div class="card" id="dc-review"><div class="card-head"><h3>รอคุณตรวจสอบ</h3><span class="muted small">${wait.length} ห้อง</span></div>${this.checksTable(wait.sort(byDay))}</div>
           <div class="card"><div class="card-head"><h3>ตรวจสอบแล้วล่าสุด</h3></div>${this.checksTable(done)}</div>`);
       }
+      const monthSel = `<select class="select" id="dc-month" aria-label="เดือน">${[...new Set([month, ...lastMonths()])].sort().reverse().map((m) => `<option value="${m}" ${m === month ? 'selected' : ''}>${esc(mName(m))}</option>`).join('')}</select>`;
       if (tab === 'people') {
         const r = this.filter(q);
-        return out(`<div class="card" id="dc-people"><div class="card-head"><h3>นักเรียนที่ไม่ผ่าน</h3><span class="muted small">${r.fs.length} รายการ · ${new Set(r.fs.map((x) => x.studentId)).size} คน${q.dec ? ' · ' + (DEC[q.dec] || ['รอหัวหน้าระดับ'])[0] : ''}${q.type ? ' · ' + esc(label(q.type)) : ''}</span></div>${this.peopleTable(r.fs.sort(byDay))}</div>`);
+        return out(`<div class="card" id="dc-people"><div class="card-body">${q.from || q.to ? `<span class="badge">${esc(fmtDate(rangeOf(q)[0]))} – ${esc(fmtDate(rangeOf(q)[1]))}</span> <a href="${Apps.hashOf(base, { tab: 'people' })}">ดูรายเดือน</a>` : monthSel}</div><div class="card-head"><h3>นักเรียนที่ไม่ผ่าน</h3><span class="muted small">${r.fs.length} รายการ · ${new Set(r.fs.map((x) => x.studentId)).size} คน${q.dec ? ' · ' + (DEC[q.dec] || ['รอหัวหน้าระดับ'])[0] : ''}${q.type ? ' · ' + esc(label(q.type)) : ''}</span></div>${this.peopleTable(r.fs.sort(byDay))}</div>`, () => {
+          const m = document.getElementById('dc-month');
+          if (m) m.addEventListener('change', () => { location.hash = Apps.hashOf(base, { tab: 'people', month: m.value, type: q.type, dec: q.dec, grade: q.grade, room: q.room }); });
+        });
       }
       // ตรวจห้อง: month + room → the room's checks of that month by date
       const rs = rooms();
-      const month = /^\d{4}-\d{2}$/.test(q.month || '') ? q.month : today().slice(0, 7);
       const pick = rs.find(([g, r]) => `${g}-${r}` === q.rm) || rs[0];
-      const months = [...new Set([today().slice(0, 7), month, ...all().map((c) => String(c.day).slice(0, 7))])].sort().reverse();
-      const mName = (m) => new Date(m + '-15').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
       const list = pick ? all().filter((c) => c.grade === pick[0] && c.room === pick[1] && String(c.day).slice(0, 7) === month).sort(byDay) : [];
       const hasToday = pick && all().some((c) => c.grade === pick[0] && c.room === pick[1] && c.day === today());
       const html = `<div class="card" id="dc-room"><div class="card-head"><h3>ตรวจห้อง</h3>${pick ? `<button class="btn accent" data-action="discipline-check" data-grade="${pick[0]}" data-room="${pick[1]}" data-day="${today()}">${icon('clipboard-check')}${hasToday ? 'เปิดผลตรวจวันนี้' : 'ตรวจวันนี้'}</button>` : ''}</div>
         <div class="card-body"><div class="toolbar" style="flex-wrap:wrap;gap:8px">
-          <select class="select" id="dc-month" aria-label="เดือน">${months.map((m) => `<option value="${m}" ${m === month ? 'selected' : ''}>${esc(mName(m))}</option>`).join('')}</select>
+          ${monthSel}
           ${rs.length > 1 ? `<select class="select" id="dc-rm" aria-label="ห้อง">${rs.map(([g, r]) => `<option value="${g}-${r}" ${pick && pick[0] === g && pick[1] === r ? 'selected' : ''}>ม.${g}/${r}</option>`).join('')}</select>` : pick ? `<span class="badge">ม.${pick[0]}/${pick[1]}</span>` : ''}
         </div></div>
         ${!pick ? empty('บัญชีของคุณยังไม่มีห้องที่ปรึกษา', 'users') : this.checksTable(list, false)}</div>${scope}`;

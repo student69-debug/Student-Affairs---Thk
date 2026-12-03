@@ -879,6 +879,32 @@ const tests = {
     assert.deepEqual(calls.map((q) => q.table.split(':').slice(0, 2).join(':')), ['rpc:discipline_review', 'discipline_checks'], 'no behaviour records are touched');
     assert.match(A.studentTab(st[0].id), /ตัดคะแนน/);
   },
+  'discipline: only the chosen month is fetched, once; the homeroom teacher may edit a reviewed check (back to the head)': async () => {
+    fresh();
+    const A = ctx.DisciplineApp;
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+    const st = Store.activeStudents()[0];
+    Store.data.teacherRooms = [{ userId: 't', grade: st.grade, room: st.room }];
+    Store.profile = { id: 't', role: 'teacher', name: 'x' };
+    assert.equal(A.need({ tab: 'room' }), null, 'this month comes with sign-in');
+    assert.equal(A.need({ tab: 'review' }), null);
+    calls = []; answer = () => ({ data: [], error: null });
+    const w = A.need({ tab: 'room', month: '2026-01' });
+    assert.ok(w, 'another month is fetched');
+    assert.equal(A.need({ tab: 'room', month: '2026-01' }), w, 'a redraw while it loads shares the request');
+    await w;
+    assert.equal(A.need({ tab: 'people', month: '2026-01' }), null, 'fetched once');
+    assert.equal(calls.filter((q) => q.table === 'discipline_checks').length, 1);
+    const c = { id: 'c9', grade: st.grade, room: st.room, day, at: day + 'T02:00:00Z', term: Store.termKey(), status: 'reviewed', items: ['hair'], by: 'x', updatedAt: 'u',
+      results: [{ student_id: st.id, r: { hair: 'fail' } }], decisions: [{ student_id: st.id, decision: 'warn' }], reviewedName: 'h' };
+    const old = { ...c, id: 'c8', day: '2026-01-05' };
+    Store.data.discipline = [c, old];
+    assert.match(A.checksTable([c]), /title="แก้ไขผลตรวจ"/, 'own room, reviewed, recent → pencil');
+    assert.doesNotMatch(A.checksTable([old]), /แก้ไขผลตรวจ/, 'older than 60 days → view only');
+    assert.doesNotMatch(A.checksTable([{ ...c, room: st.room + 40 }]), /แก้ไขผลตรวจ/, 'not own room → view only');
+    assert.equal(A.filter({ month: '2026-01' }).checks.length, 1, 'month filter');
+    assert.equal(A.filter({ from: '2026-01-01', to: day }).checks.length, 2, 'date range');
+  },
   'search card: none for homeroom teachers in any app, kept for nurse-room / counselling teachers and other roles': () => {
     const card = (id) => ctx.Apps.searchCard({ id, title: 't', typeLabel: 'x', typeHtml: '' });
     Store.profile = { id: 't', role: 'teacher', name: 'x' };

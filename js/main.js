@@ -294,6 +294,11 @@
     // app data that is not loaded at sign-in (lazy lists of one app, admin-only lists): fetched once, when its page opens
     { const wait = Store.ensurePage(path);
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; } }
+    // ตรวจระเบียบวินัย: months other than this one, a date range, or one student's checks (student page) load when asked
+    if (window.DisciplineApp && Store.loaded.has('discipline')) {
+      const wait = path === 'apps/discipline' ? DisciplineApp.need(q) : path.startsWith('student/') ? DisciplineApp.need({ sid: decodeURIComponent(path.split('/')[1] || '') }) : null;
+      if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; }
+    }
     // accident insurance list: fetched when the nurse app is entered (fresh each time it is entered, not on redraws)
     if (path !== 'apps/nurse') insIn = false;
     else {

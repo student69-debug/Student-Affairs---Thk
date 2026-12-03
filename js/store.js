@@ -175,6 +175,7 @@
       if (m.order) q = q.order(m.order, { ascending: !m.desc });
       if (m.order !== 'id' && m.cols.some((c) => c[1] === 'id')) q = q.order('id');
       if (kind === 'users') q = q.neq('role', 'parent'); // parent accounts are counted separately, not listed
+      if (kind === 'discipline') q = q.or(`day.gte.${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(0, 7)}-01,status.eq.submitted`); // like app_bundle: this month + waiting for a head
       return q;
     });
     const list = rows.map((r) => fromRow(kind, r));
@@ -212,7 +213,7 @@
     const useB = viaB.length > 1;
     const [b, rest] = await Promise.all([useB ? fetchBundle(viaB) : {}, Promise.all(kinds.map((k) => (useB && BUNDLE.has(k) ? null : fetchAll(k))))]);
     const lists = await Promise.all(kinds.map((k, i) => (rest[i] || (k in b ? b[k] : fetchAll(k)))));
-    kinds.forEach((k, i) => { if (gen[k] === mine[i]) { setSlot(k, lists[i]); Store.loaded.add(k); } });
+    kinds.forEach((k, i) => { if (gen[k] === mine[i]) { setSlot(k, lists[i]); Store.loaded.add(k); if (k === 'discipline') Store.discLoaded.clear(); } });
   }
   // which data each app reads (2 Dec 2026, lazy app data). Kinds an app needs only on its own pages are LAZY: they load when
   // the app (or the page named in PAGE_KINDS) opens. Everything else feeds the home page, the bell or the student timeline
@@ -491,6 +492,20 @@
       return share('page:' + need.join(','), false, () => fetchFresh(need)
         .then(() => need.forEach((k) => this.loaded.add(k)))
         .catch((e) => { if (window.UI) UI.toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message); need.forEach((k) => this.loaded.add(k)); }));
+    },
+    // ตรวจระเบียบวินัย (3 Dec 2026, user: load only the chosen month): sign-in has this month + checks waiting for a head;
+    // another month / date range, or one student's checks (student page), are added when asked. key = 'm:2026-11', 'r:from:to', 's:<id>'
+    discLoaded: new Set(),
+    ensureDiscipline(key, from, to, sid) {
+      if (this.discLoaded.has(key)) return null;
+      return share('disc:' + key, false, () => {
+        const m = MAPS.discipline;
+        let q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(','));
+        q = sid ? q.contains('results', [{ student_id: sid }]) : q.gte('day', from).lte('day', to);
+        return q.order('at', { ascending: false }).limit(3000)
+          .then((r) => { this.merge('discipline', check(r)); this.discLoaded.add(key); })
+          .catch((e) => { if (window.UI) UI.toast('โหลดผลตรวจระเบียบไม่สำเร็จ: ' + e.message); this.discLoaded.add(key); });
+      });
     },
     // registry / staff change history (can grow to thousands of rows): fetched when a history tab is entered, fresh each time
     ensureHistory(fresh) {
