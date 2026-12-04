@@ -1194,3 +1194,6 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .pk-pv-k{display:flex;flex-direction:column;gap:6px;min-width:0}
 @media (max-width:640px){.pk-task{flex-direction:column}.pk-task-pic{width:100%;height:180px}.pk04 .pk-2{grid-template-columns:1fr}}
 @media (max-width:900px){.rp-preview .pk-sheet{width:auto;min-height:0;padding:12px}}
+/* page head = buttons only, where the app name was (4 Dec 2026: the name is in the top bar); executive with no usable button: no empty row */
+.page-head.acts-only{justify-content:flex-start}
+body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:none}

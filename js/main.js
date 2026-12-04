@@ -384,7 +384,8 @@
     document.getElementById('page-title').textContent = page.title;
     document.querySelector('.topbar .home-btn').hidden = path === '';
     document.title = page.title + ' · Student Life – Thk';
-    const head = page.actions ? `<div class="page-head no-print"><div><h2>${esc(page.title)}</h2></div><div class="actions">${page.actions}</div></div>` : `<h2 class="sr-only">${esc(page.title)}</h2>`;
+    // the app's name is already in the top bar (user, 4 Dec 2026): no big title here, the buttons take its place (title kept for screen readers)
+    const head = `<h2 class="sr-only">${esc(page.title)}</h2>` + (page.actions ? `<div class="page-head acts-only no-print"><div class="actions">${page.actions}</div></div>` : '');
     const contentEl = document.getElementById('content');
     contentEl.classList.toggle('anim', !samePage);  // charts animate when another page/app opens, not on refresh of the same page
     contentEl.innerHTML = head + page.html;
