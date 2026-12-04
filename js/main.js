@@ -489,6 +489,17 @@
       run: (pw) => Store.deleteItem('health', el.dataset.id, pw),
       onDone: (r) => { UI.toast(r === 'ok' ? 'ลบรายการแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้" ของระบบดูแลช่วยเหลือ' : 'ไม่พบรายการนี้'); render(); } }),
     'registry-edit': (el) => Pages.studentDialog(el.dataset.id),
+    // home student card pencil (4 Dec 2026): photo for homeroom teachers, a choice when the person may also edit the registry row
+    'student-card-edit': (el) => {
+      const s = Store.student(el.dataset.id); if (!s) return;
+      const pic = Store.canPhoto(s), edit = Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade)));
+      if (pic && !edit) return ACTIONS['student-photo'](el);
+      if (edit && !pic) return Pages.studentDialog(s.id);
+      if (!pic && !edit) return UI.toast('แก้ไขได้เฉพาะนักเรียนในห้องที่ปรึกษาหรือระดับชั้นที่คุณดูแล');
+      UI.dialog({ title: 'แก้ไข · ' + UI.fullName(s), size: 'sm', footer: '<button type="button" class="btn ghost" data-close>ยกเลิก</button>',
+        body: `<div class="sc-choice"><button type="button" class="btn secondary" data-action="student-photo" data-id="${UI.esc(s.id)}">${UI.icon('camera')}${s.photoPath ? 'เปลี่ยนรูปถ่าย' : 'เพิ่มรูปถ่าย'}</button>
+          <button type="button" class="btn secondary" data-action="registry-edit" data-id="${UI.esc(s.id)}">${UI.icon('user-pen')}แก้ไขข้อมูลนักเรียน</button></div>` });
+    },
     // student photo: admin, grade head, or the homeroom teacher of the room (database checks again)
     'student-photo': (el) => {
       const s = Store.student(el.dataset.id);

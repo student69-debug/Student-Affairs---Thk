@@ -921,6 +921,7 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .stu-card .sc-top{align-items:flex-start}
 .stu-card .sc-acts{position:relative;z-index:1;display:flex;gap:2px;flex:none;margin:-4px -4px 0 0}
 .stu-card .sc-acts .icon-btn{width:36px;height:36px}
+.sc-choice{display:flex;flex-direction:column;gap:10px}.sc-choice .btn{justify-content:flex-start;min-height:48px}
 .stu-card .sc-ins{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .stu-card .sc-ins .badge{display:inline-flex;align-items:center;gap:3px}
 .stu-card .sc-info{display:flex;flex-direction:column;gap:3px;font-size:13px}

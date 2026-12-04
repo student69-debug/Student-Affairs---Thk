@@ -81,7 +81,7 @@
     const insLine = !on('nurse') || !Store.insLoaded ? '' : `<div class="sc-ins"><span>ประกันอุบัติเหตุ:</span> ${ins ? `<span class="badge b-success">${icon('shield-check', 'i16')}จ่ายแล้ว</span>${ins.insurer ? ` <span class="muted small">${esc(ins.insurer)}</span>` : ''}` : `<span class="badge b-neutral">${icon('shield-off', 'i16')}ยังไม่จ่าย</span>`}</div>`;
     return `<div class="stu-card">
       <div class="sc-top">${avatar(s)}<div class="sc-name">${lv ? `<span class="badge ${lv.cls}">${esc(lv.label)}</span>` : ''}<a class="sc-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? `<span class="muted small">(${esc(s.nick)})</span>` : ''}</div>
-        ${pic || edit ? `<div class="sc-acts">${pic ? `<button class="icon-btn" title="${s.photoPath ? 'เปลี่ยนรูปถ่าย' : 'เพิ่มรูปถ่าย'}" aria-label="${s.photoPath ? 'เปลี่ยนรูปถ่าย' : 'เพิ่มรูปถ่าย'}" data-action="student-photo" data-id="${esc(s.id)}">${icon('camera', 'i16')}</button>` : ''}${edit ? `<button class="icon-btn" title="แก้ไขข้อมูลนักเรียน" aria-label="แก้ไขข้อมูลนักเรียน" data-action="registry-edit" data-id="${esc(s.id)}">${icon('pencil', 'i16')}</button>` : ''}</div>` : ''}</div>
+        ${pic || edit ? `<div class="sc-acts"><button class="icon-btn" title="แก้ไข" aria-label="แก้ไขรูปหรือข้อมูลนักเรียน" data-action="student-card-edit" data-id="${esc(s.id)}">${icon('pencil', 'i16')}</button></div>` : ''}</div>
       <div class="sc-info"><div><span>รหัสนักเรียน:</span> <b class="mono">${esc(s.id)}</b></div>
         <div><span>เลขที่:</span> ${esc(s.no || '—')} · <span>เพศ:</span> ${SEX[sexOf(s)]}</div>
         <div class="sc-tel"><span>ผู้ปกครอง:</span> ${s.guardianPhone ? tel : '<span class="muted">—</span>'}</div>${insLine}</div>
