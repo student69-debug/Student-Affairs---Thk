@@ -32,6 +32,13 @@ const fresh = () => {
 };
 const op = (c, name) => c.ops.find((o) => o[0] === name);
 const tests = {
+  'the help owl never covers a page\'s last buttons: room under the content on computers and phones, hidden under the new-version bar (4 Dec 2026)': () => {
+    const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+    const pads = [...css.matchAll(/body:has\(>\.fb\) \.content\{padding-bottom:(\d+)px\}/g)].map((m) => +m[1]);
+    assert.equal(pads.length, 2, 'computers + phones');
+    assert.ok(pads[0] >= 64 + 20 + 16 && pads[1] >= 52 + 12 + 16, pads.join()); // owl size + its distance from the edge + a gap
+    assert.match(css, /body:has\(>\.update-bar\) \.fb\{display:none\}/);
+  },
   'ids are escaped wherever they are put into HTML': () => {
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) assert.equal((read(f).match(/\$\{(s|x|c|r)\.id\}/g) || []).length, 0, f);
   },

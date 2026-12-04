@@ -678,6 +678,11 @@ body.printing-sheet #print-sheet:has(.pk22){padding:0}
 @keyframes fb-tilt{0%,58%,100%{transform:rotate(0)}66%,84%{transform:rotate(-7deg)}}
 @keyframes fb-look{0%,22%,100%{transform:translateX(0)}30%,46%{transform:translateX(.9px)}54%,70%{transform:translateX(-1.6px)}}
 @media (prefers-reduced-motion:reduce){.fb-fab,.fb-fab *{animation:none}}
+/* the owl never covers a page's last buttons, at any width (user, 4 Dec 2026: "อย่าลืมเรื่องบังปุ่มด้วยนะทุก responsive"):
+   room for it under the content (more while the one-time hint shows); it steps aside while the new-version bar is up */
+body:has(>.fb) .content{padding-bottom:104px}
+body:has(>.fb .fb-hint:not([hidden])) .content{padding-bottom:160px}
+body:has(>.update-bar) .fb{display:none}
 .fb-hint{display:flex;align-items:center;gap:4px;background:var(--white);border:1px solid var(--ink-200);border-radius:var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);box-shadow:var(--shadow-2);padding:6px 4px 6px 14px;font:500 14px var(--font-display);color:var(--navy-800);cursor:pointer;animation:drop .26s var(--ease-out)}
 .fb-hint .icon-btn{width:28px;height:28px}
 .fb-panel{width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;box-shadow:var(--shadow-3);animation:drop .2s var(--ease-out)}
@@ -696,7 +701,8 @@ body.printing-sheet #print-sheet:has(.pk22){padding:0}
 .fb-mine-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 .fb-mine-msg{font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fb-msg-cell{white-space:pre-wrap;max-width:420px}
-@media (max-width:640px){.fb{right:12px;bottom:12px}.fb-fab{width:52px;height:52px}.fb-fab svg{width:46px;height:46px}.fb-panel{max-height:calc(100vh - 96px)}}
+@media (max-width:640px){.fb{right:12px;bottom:12px}.fb-fab{width:52px;height:52px}.fb-fab svg{width:46px;height:46px}.fb-panel{max-height:calc(100vh - 96px)}
+  body:has(>.fb) .content{padding-bottom:96px}body:has(>.fb .fb-hint:not([hidden])) .content{padding-bottom:150px}}
 @media print{.fb{display:none}}
 /* reminder count on a menu item */
 .nav-badge{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red-700);color:#fff;font:600 12px/22px var(--font-body);text-align:center}
