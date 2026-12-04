@@ -1197,3 +1197,7 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 /* page head = buttons only, where the app name was (4 Dec 2026: the name is in the top bar); executive with no usable button: no empty row */
 .page-head.acts-only{justify-content:flex-start}
 body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:none}
+/* search box right after the app name in the top bar (user, 4 Dec 2026: "มาต่อท้ายชื่อแอป ทุกแอป") */
+.topbar h1{flex:0 1 auto}
+.topbar .quick-search{flex:0 1 340px;min-width:180px;margin-right:auto}
+.topbar>.bell-wrap{margin-left:auto} /* search hidden (<1080 px): bell + user stay on the right */
