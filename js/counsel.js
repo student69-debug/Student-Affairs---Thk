@@ -116,7 +116,7 @@
     // grade heads: whole cases to read, nothing to change
     if (!isC() && isR() && q.case) {
       const r = window.CounselApp.report('case', q.case);
-      return { title: 'เคสให้คำปรึกษา', actions: `<button class="btn ghost" data-action="go" data-href="#/apps/counsel">${icon('arrow-left')}กลับ</button>${r ? `<button class="btn secondary" data-action="report" data-app="counsel" data-kind="case" data-id="${esc(q.case)}">${icon('printer')}รายงาน / พิมพ์</button>` : ''}`,
+      return { title: 'เคสให้คำปรึกษา', actions: `<button class="btn blue" data-action="go" data-href="#/apps/counsel">${icon('arrow-left')}กลับ</button>${r ? `<button class="btn green" data-action="report" data-app="counsel" data-kind="case" data-id="${esc(q.case)}">${icon('printer')}รายงาน / พิมพ์</button>` : ''}`,
         html: r ? `<div class="notice">${icon('eye', 'i16')}<span>ดูอย่างเดียว · เปิดเคสและบันทึกได้เฉพาะครูแนะแนวและผู้ดูแลระบบ</span></div><div class="card"><div class="card-body">${Apps.reportSheet(r)}</div></div>` : `<div class="card">${empty('ไม่พบเคสนี้', 'folder-x')}</div>` };
     }
     if (!isC() && isR() && !q.tab) {
@@ -126,7 +126,7 @@
     }
     if (!isC()) {
       // other roles reach the case bin only when an admin allowed their role (Settings → จัดการแอป)
-      const binBtn = Store.binOk('counsel') ? `<button class="btn secondary" data-action="go" data-href="#/apps/counsel?tab=${q.tab === 'trash' ? 'overview' : 'trash'}">${icon(q.tab === 'trash' ? 'arrow-left' : 'archive-restore')}${q.tab === 'trash' ? 'กลับ' : `ที่ลบไว้ (30 วัน)${(D().caseTrash || []).length ? ' · ' + D().caseTrash.length : ''}`}</button>` : '';
+      const binBtn = Store.binOk('counsel') ? `<button class="btn ${q.tab === 'trash' ? 'blue' : 'amber'}" data-action="go" data-href="#/apps/counsel?tab=${q.tab === 'trash' ? 'overview' : 'trash'}">${icon(q.tab === 'trash' ? 'arrow-left' : 'archive-restore')}${q.tab === 'trash' ? 'กลับ' : `ที่ลบไว้ (30 วัน)${(D().caseTrash || []).length ? ' · ' + D().caseTrash.length : ''}`}</button>` : '';
       if (q.tab === 'trash') return { title: 'ให้คำปรึกษา · ที่ลบไว้', actions: binBtn, html: trashPage() };
       const mine = new Set(Store.myStudents().map((s) => s.id));
       const list = progress().filter((p) => mine.has(p.studentId));

@@ -312,7 +312,7 @@ ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
       const bindS = () => Apps.bindSearch('leave', (v) => Apps.hashOf(base, { tab: 'list', grade: v.grade, type: v.type, from: v.from, to: v.to }));
       const tabs = Apps.tabsBar([['list', 'รายการคำขอ'], ['done', 'เสร็จสิ้นแล้ว'], ['overview', 'ภาพรวม'], ['guide', 'ขั้นตอน']], tab, base);
       // the gate TV (opens in its own tab; the TV itself signs in with a security account)
-      const tv = ['admin', 'inspector', 'executive'].includes(Store.user().role) ? `<a class="btn secondary" href="#/gate" target="_blank" rel="noopener">${icon('tv', 'i16')}จอทีวีป้อมยาม</a>` : '';
+      const tv = ['admin', 'inspector', 'executive'].includes(Store.user().role) ? `<a class="btn green" href="#/gate" target="_blank" rel="noopener">${icon('tv', 'i16')}จอทีวีป้อมยาม</a>` : '';
       const out = (html, after) => ({ title: this.name, actions: tv, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('leave', 'คำขอออกนอกโรงเรียน'));
       if (tab === 'guide') return out(`<div class="card"><div class="card-body"><ol style="margin:0;padding-left:20px;line-height:2">

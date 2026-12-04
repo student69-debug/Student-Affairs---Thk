@@ -1193,6 +1193,13 @@ const tests = {
   'no บันทึกพฤติกรรม button anywhere (user, 4 Dec 2026: deductions only through ปค.04 / ปค.03 / discipline / drugs)': () => {
     for (const f of ['apps.js', 'pages.js', 'drugs.js', 'nurse.js', 'leave.js', 'discipline.js', 'counsel.js']) assert.ok(!read(f).includes('data-action="behavior-record"'), f);
   },
+  'page-head and student-header buttons are coloured, not white / grey (user, 4 Dec 2026)': () => {
+    const all = ['apps.js', 'pages.js', 'counsel.js', 'leave.js'].map(read).join('
+');
+    for (const act of ['inquiry-new', 'pk04-new', 'room-auto', 'registry-import', 'registry-promote', 'report-export', 'drug-record', 'nurse-record', 'counsel-record', 'student-photo'])
+      assert.doesNotMatch(all, new RegExp('class="btn (secondary|ghost)" data-action="' + act + '"'), act);
+    assert.ok(read('leave.js').includes('<a class="btn green" href="#/gate"'));
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

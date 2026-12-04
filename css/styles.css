@@ -1201,3 +1201,10 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
 .topbar h1{flex:0 1 auto}
 .topbar .quick-search{flex:0 1 340px;min-width:180px;margin-right:auto}
 .topbar>.bell-wrap{margin-left:auto} /* search hidden (<1080 px): bell + user stay on the right */
+/* coloured page-head buttons (user, 4 Dec 2026: "ที่เป็นปุ่มเหมือนเมื่อกี้ ให้แก้เป็นสีทั้งหมด"): blue / green / amber beside primary (navy) + accent (red) */
+.btn.blue{background:var(--blue-600);color:var(--white)}
+.btn.blue:hover{background:var(--navy-600)}
+.btn.green{background:var(--green-600);color:var(--white)}
+.btn.green:hover{background:var(--green-700)}
+.btn.amber{background:var(--amber-700);color:var(--white)}
+.btn.amber:hover{background:var(--amber-500)}
