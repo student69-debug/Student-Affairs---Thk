@@ -416,6 +416,7 @@
     print: () => window.print(),
     report: async (el) => { if (el.dataset.app === 'care' && el.dataset.kind === 'screen') await Store.ensureScreenNotes(null, [el.dataset.id]); Apps.openReport(el.dataset.app, el.dataset.kind, el.dataset.id); },
     'behavior-record': (el) => Apps.get('behavior').openRecord(S(el)),
+    'inquiry-new': (el) => Inquiry.openNew(S(el)), // ปค.03 button at the top too (user, 4 Dec 2026)
     'pk04-new': (el) => Pk04.openNew(S(el)), // ปค.04 button next to บันทึกพฤติกรรม (user, 4 Dec 2026: used often)
     'behavior-restore': (el) => Apps.get('behavior').openRecord(S(el), true),
     'behavior-rule': (el) => Apps.get('behavior').ruleDialog(el.dataset.id),
