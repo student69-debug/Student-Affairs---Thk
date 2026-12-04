@@ -105,12 +105,25 @@
     return fresh.length > 0;
   }
   const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชั่วโมงที่แล้ว' : UI.fmtDate(t); };
+  // opening the bell clears the red number (user, 4 Dec 2026: "กดเข้าไปดูแล้วกระดิ่งต้องหาย"): the waiting lines stay in the list,
+  // but count again only when a line grows past what was seen. A line that dropped to 0 keeps its mark: new work also sends a notice
+  const seenKey = () => 'bell-seen:' + ((Store.profile || {}).id || '');
+  const taskTotals = (items) => items.reduce((m, x) => { m[x[0] + x[2]] = (m[x[0] + x[2]] || 0) + x[3]; return m; }, {});
+  const taskSeenGet = () => { try { return JSON.parse(localStorage.getItem(seenKey())) || {}; } catch (e) { return {}; } };
+  const taskSeenSet = (items) => { try { localStorage.setItem(seenKey(), JSON.stringify(taskTotals(items))); } catch (e) { /* storage blocked */ } };
+  function taskCount(items) {
+    const cur = taskTotals(items), seen = taskSeenGet();
+    let n = 0, low = false;
+    Object.keys(cur).forEach((k) => { const s = seen[k] || 0; n += Math.max(0, cur[k] - s); if (cur[k] < s) { seen[k] = cur[k]; low = true; } });
+    if (low) try { localStorage.setItem(seenKey(), JSON.stringify(seen)); } catch (e) { /* storage blocked */ }
+    return n;
+  }
   const Bell = window.Bell = {
     load: (first) => checkNotices(first),
     update() {
       const b = document.querySelector('.topbar .bell-btn');
       if (!b) return;
-      const n = bellItems().reduce((a, x) => a + x[3], 0) + notices.filter((x) => !x.read_at && !x.seen).length;
+      const n = taskCount(bellItems()) + notices.filter((x) => !x.read_at && !x.seen).length;
       b.hidden = !Store.data;
       b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
       if (window.Push && Store.data) Push.badge(n); // same number on the home-screen icon
@@ -132,6 +145,7 @@
       if (!box.hidden) {
         Bell.fill();
         // opening the bell marks them read (the bold stays until the next look)
+        taskSeenSet(bellItems()); Bell.update();
         if (notices.some((x) => !x.read_at && !x.seen)) Store.noticesSeen().then(() => { notices.forEach((x) => { x.seen = true; }); Bell.update(); }).catch(() => {});
       }
     },
