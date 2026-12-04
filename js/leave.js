@@ -369,17 +369,31 @@ ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
     const btn = (k) => box.querySelector(`[data-lc="${k}"]`), show = (...ks) => ['open', 'shot', 'flip', 'again'].forEach((k) => { btn(k).hidden = !ks.includes(k); });
     const framed = window.top !== window.self, direct = location.origin + location.pathname;
     let stream = null, facing = 'environment', blob = null;
+    // the school address (studentaffairs.thkschool2.com) shows this site inside a <frame>, where browsers refuse the camera:
+    // one tap opens the same page outside the frame (the browser keeps framed storage apart, so a new sign-in may be needed). Fixed for good by the CNAME / an iframe with allow="camera".
+    const outside = () => {
+      const url = direct + ((window.App && App.hash()) || '#/');
+      try { window.top.location.href = url; } catch (e) { window.open(url, '_blank', 'noopener'); }
+    };
+    const framedMsg = () => {
+      msg.innerHTML = `ลิงก์โรงเรียนเปิดกล้องไม่ได้ (หน้าเว็บอยู่ในกรอบ) · กดปุ่มด้านล่างเพื่อเปิดหน้านี้โดยตรง แล้วยื่นขออนุญาตออกอีกครั้ง (อาจต้องเข้าระบบใหม่ 1 ครั้ง)
+        <div style="margin-top:8px"><button type="button" class="btn primary" data-lc="top">${icon('external-link', 'i16')}เปิดหน้านี้โดยตรง (ใช้กล้องได้)</button></div>`;
+      msg.querySelector('[data-lc="top"]').addEventListener('click', outside);
+      if (window.lucide) lucide.createIcons();
+    };
+    if (framed) setTimeout(framedMsg); // say it before anything is filled in
     const stop = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; v.hidden = true; };
     async function open() {
       stop();
-      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { msg.textContent = framed ? 'เปิดกล้องในหน้านี้ไม่ได้ ให้เปิดระบบจากลิงก์ ' + direct + ' โดยตรง' : 'เบราว์เซอร์นี้เปิดกล้องไม่ได้ ใช้ Chrome หรือ Safari'; return; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { if (framed) framedMsg(); else msg.textContent = 'เบราว์เซอร์นี้เปิดกล้องไม่ได้ ใช้ Chrome หรือ Safari'; return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 } }, audio: false });
         v.srcObject = stream; v.hidden = false; img.hidden = true; blob = null; msg.textContent = '';
         await v.play().catch(() => {});
         show('shot', 'flip');
       } catch (e) {
-        msg.textContent = e.name === 'NotAllowedError' ? (framed ? 'เปิดกล้องในหน้านี้ไม่ได้ ให้เปิดระบบจากลิงก์ ' + direct + ' โดยตรง' : 'ยังไม่อนุญาตให้ใช้กล้อง: อนุญาตกล้องในการตั้งค่าเบราว์เซอร์ แล้วกด "เปิดกล้อง" อีกครั้ง')
+        if (framed && e.name !== 'NotFoundError') framedMsg();
+        else msg.textContent = e.name === 'NotAllowedError' ? 'ยังไม่อนุญาตให้ใช้กล้อง: อนุญาตกล้องในการตั้งค่าเบราว์เซอร์ แล้วกด "เปิดกล้อง" อีกครั้ง'
           : e.name === 'NotFoundError' ? 'ไม่พบกล้องในเครื่องนี้ ใช้มือถือยื่นคำขอ' : 'เปิดกล้องไม่สำเร็จ: ' + e.message;
         show('open');
       }
