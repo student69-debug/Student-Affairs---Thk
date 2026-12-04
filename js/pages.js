@@ -491,13 +491,20 @@
     const pct = (v) => (act.length ? Math.round((v / act.length) * 100) + '% ของทั้งหมด' : '');
     const cell = (g, x) => `<a href="${href(g, x)}">${n(g, x).toLocaleString()}</a>`;
     const unknown = n(0, 'x');
+    const C = window.Charts;
+    const parts = [{ k: 'm', l: 'ชาย', c: 'var(--blue-600)' }, { k: 'f', l: 'หญิง', c: 'var(--red-600)' }, ...(unknown ? [{ k: 'x', l: 'ไม่ระบุ', c: 'var(--amber-500)' }] : [])];
+    const chartsHtml = C && act.length ? `<div class="grid g-dash">
+        ${C.chartCard('สัดส่วนนักเรียนชาย / หญิง', grades.length < 6 ? 'เฉพาะระดับชั้นที่ดูแล' : 'ทั้งโรงเรียน', C.donut(parts.map((p) => ({ l: p.l, c: p.c, v: n(0, p.k) })), { center: 'คน', unit: 'คน' }))}
+        ${C.chartCard('ชาย / หญิง ตามระดับชั้น', 'ความยาวแถบ = สัดส่วนในระดับชั้นนั้น', C.stack(grades.map((g) => ({ k: 'ม.' + g, v: Object.fromEntries(parts.map((p) => [p.k, n(g, p.k)])) })), parts))}
+        ${C.chartCard('จำนวนนักเรียนแต่ละระดับชั้น', 'กำลังศึกษา', C.vbars(grades.map((g) => ({ k: 'ม.' + g, v: n(g, '') })), { unit: 'คน' }))}</div>` : '';
     return `<div class="grid g${unknown ? 4 : 3}">
         ${stat('users', 'นักเรียนกำลังศึกษา', act.length.toLocaleString(), 'คน', '', grades.length < 6 ? 'เฉพาะระดับชั้นที่ดูแล' : 'ทุกระดับชั้น', href('', ''))}
         ${stat('user', 'ชาย', n(0, 'm').toLocaleString(), 'คน', 'blue', pct(n(0, 'm')), href('', 'm'))}
         ${stat('user', 'หญิง', n(0, 'f').toLocaleString(), 'คน', 'red', pct(n(0, 'f')), href('', 'f'))}
         ${unknown ? stat('circle-help', 'ไม่ระบุเพศ', unknown, 'คน', 'amber', 'คำนำหน้าไม่ใช่ ด.ช. ด.ญ. นาย นางสาว', href('', 'x')) : ''}</div>
-      <div class="card"><div class="card-head"><h3>จำนวนนักเรียนแยกตามระดับชั้นและเพศ</h3><span class="muted small">กำลังศึกษา · เพศดูจากคำนำหน้าชื่อ</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ระดับชั้น</th><th class="num">ชาย</th><th class="num">หญิง</th>${unknown ? '<th class="num">ไม่ระบุ</th>' : ''}<th class="num">รวม</th></tr></thead><tbody>
+      ${chartsHtml}
+      <div class="card"><div class="card-head"><h3>จำนวนนักเรียนแยกตามระดับชั้นและเพศ</h3><span class="muted small">กำลังศึกษา · เพศดูจากคำนำหน้าชื่อ · กดตัวเลขเพื่อดูรายชื่อ</span></div>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ระดับชั้น</th><th class="num">ชาย</th><th class="num">หญิง</th>${unknown ? '<th class="num">ไม่ระบุ</th>' : ''}<th class="num">รวม</th></tr></thead><tbody>
         ${grades.map((g) => `<tr><td>ม.${g}</td><td class="num">${cell(g, 'm')}</td><td class="num">${cell(g, 'f')}</td>${unknown ? `<td class="num">${cell(g, 'x')}</td>` : ''}<td class="num"><b>${cell(g, '')}</b></td></tr>`).join('')}
         <tr><td><b>รวม</b></td><td class="num"><b>${cell(0, 'm')}</b></td><td class="num"><b>${cell(0, 'f')}</b></td>${unknown ? `<td class="num"><b>${cell(0, 'x')}</b></td>` : ''}<td class="num"><b>${cell(0, '')}</b></td></tr></tbody></table></div></div>`;
   }
