@@ -38,6 +38,27 @@ const tests = {
   'no browser pop-ups: confirm / alert / prompt go through UI.confirm (centred box)': () => {
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) assert.equal((read(f).replace(/UI\.confirm\(|\.confirm = /g, '').match(/(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/gm) || []).length, 0, f);
   },
+  'sign-in: an approved teacher never lands on the pending screen when the auth server is slow (4 Dec 2026)': async () => {
+    fresh();
+    sb.auth.getUser = async () => ({ data: { user: null }, error: { message: 'network' } }); // must not be used
+    sb.auth.getSession = async () => ({ data: { session: { user: { id: 't1', email: 'a@thk.ac.th' } } }, error: null });
+    answer = (c) => (c.table === 'profiles' ? { data: [{ id: 't1', name: 'ครู', email: 'a@thk.ac.th', role: 'teacher' }], error: null } : { data: [], error: null });
+    assert.equal((await Store.loadProfile()).role, 'teacher');
+    answer = (c) => (c.table === 'profiles' ? { data: null, error: { message: 'network' } } : { data: [], error: null });
+    await assert.rejects(() => Store.loadProfile()); // an error is an error screen, not role "none"
+    sb.auth.getSession = async () => ({ data: { session: null }, error: null });
+    assert.equal(await Store.loadProfile(), null);
+    assert.match(read('main.js'), /if \(!p\) return loginScreen/);
+  },
+  'ทะเบียนครู: a pending account whose name already has an approved account is flagged (4 Dec 2026)': () => {
+    fresh();
+    Store.data.users = [{ id: 'old', role: 'teacher', name: 'นางสาวสมศรี วงศ์ใหญ่', email: 'old@thk.ac.th' },
+      { id: 'new', role: 'pending', name: 'x', email: 'x<b>@gmail.com', request: { name: 'สมศรี  วงศ์ใหญ่' } },
+      { id: 'other', role: 'pending', name: 'y', email: 'y@thk.ac.th', request: { name: 'สมชาย ใจดี' } }];
+    const h = Pages.usersTable(Store.data.users, true);
+    assert.match(h, /ชื่อนี้มีบัญชีอยู่แล้ว: old@thk\.ac\.th/); assert.equal((h.match(/ชื่อนี้มีบัญชีอยู่แล้ว/g) || []).length, 1);
+    assert.doesNotMatch(h, /x<b>@/);
+  },
   'leave pickup photo: live camera only, no file picker in the parent leave form (4 Dec 2026)': () => {
     const f = read('parent.js'), form = f.slice(f.indexOf('function openLeave'), f.indexOf('function showDoc'));
     assert.doesNotMatch(form, /type="file"/); assert.match(form, /liveCamField\(/); assert.match(form, /cam\.empty\(\)/);

@@ -455,7 +455,12 @@
     },
 
     async loadProfile() {
-      const { data: { user } } = await sb.auth.getUser();
+      // the stored session's user (no call to the auth server): a failed getUser() used to return null here and an APPROVED teacher saw
+      // the "ยืนยันตัวตนครู" screen with a blank e-mail (user's screenshot, 4 Dec 2026). The profile select below still checks the token;
+      // a network / token error throws → boot shows "เชื่อมต่อฐานข้อมูลไม่ได้ · ลองอีกครั้ง".
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      const user = data.session && data.session.user;
       if (!user) return null;
       const rows = check(await sb.from('profiles').select('id,name,email,role,app_access,request,pw_temp_until').eq('id', user.id));
       this.profile = rows[0] ? fromRow('users', rows[0]) : { id: user.id, name: user.email, email: user.email, role: 'none' };

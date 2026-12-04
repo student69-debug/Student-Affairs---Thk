@@ -1165,6 +1165,7 @@
         <div class="pending-req"><div class="muted small">ชื่อ – นามสกุล</div><div><b>${esc(rq.name)}</b></div></div>
         <ol class="pending-steps"><li>ระบบจะจับคู่ชื่อกับรายชื่อครูของโรงเรียน และกำหนดห้องที่ปรึกษา / ระดับชั้นให้เมื่อผู้ดูแลระบบอนุมัติ</li><li>เมื่อได้รับอนุมัติ กด <b>ตรวจสอบอีกครั้ง</b> หรือเข้าสู่ระบบใหม่</li></ol>
         <button class="btn ghost sm" type="button" id="req-edit">${icon('pencil', 'i16')}แก้ไขชื่อ</button>
+        <div class="notice" style="text-align:left">${icon('info', 'i16')}<span>เคยใช้ระบบแล้ว? หน้านี้ขึ้นเพราะเข้าด้วย<b>อีเมลหรือบัญชี Google คนละบัญชีกับที่เคยใช้</b> (ระบบสร้างบัญชีใหม่ให้) · กด <b>ออกจากระบบ</b> แล้วเข้าด้วยอีเมล / วิธีเดิม · จำไม่ได้ ติดต่อผู้ดูแลระบบ</span></div>
         ${buttons}</div>`);
       document.getElementById('req-edit').addEventListener('click', () => pendingScreen(p, true));
       return bindCommon();
@@ -1177,6 +1178,7 @@
         <input class="input" name="name" required maxlength="100" value="${esc(v)}" placeholder="เช่น นางสาวสมศรี วงศ์ใหญ่" autocomplete="name"></div>
       <button class="btn primary block" type="submit">${icon('send', 'i16')}ส่งข้อมูลให้ผู้ดูแลระบบ</button>
       ${rq ? '<button class="btn ghost sm" type="button" id="req-cancel">ยกเลิกการแก้ไข</button>' : ''}
+      <div class="notice" style="text-align:left">${icon('info', 'i16')}<span>เคยใช้ระบบแล้ว? หน้านี้ขึ้นเพราะเข้าด้วย<b>อีเมลหรือบัญชี Google คนละบัญชีกับที่เคยใช้</b> (ระบบสร้างบัญชีใหม่ให้) · กด <b>ออกจากระบบ</b> แล้วเข้าด้วยอีเมล / วิธีเดิม · จำไม่ได้ ติดต่อผู้ดูแลระบบ</span></div>
       ${buttons}</form>`);
     const f = document.getElementById('req-form');
     if (rq) document.getElementById('req-cancel').addEventListener('click', () => pendingScreen(p));
@@ -1209,7 +1211,8 @@
       const p = await Store.loadProfile();
       if (p && p.role === 'parent') { if (window.Push) Push.register(); return Parent.render(gate); }
       if (p && p.pwTemp) return recoveryScreen(session, true);
-      if (!p || p.role === 'pending' || p.role === 'none') return pendingScreen(p);
+      if (!p) return loginScreen('in'); // session gone between the two reads: sign in again (never the pending screen)
+      if (p.role === 'pending' || p.role === 'none') return pendingScreen(p);
       // gate TV: the security account sees only this screen; staff who may watch the gate open it at #/gate (new tab from the leave app)
       if (p.role === 'security') {
         // a revoked TV (account deleted) loses its sign-in: back to the pairing code

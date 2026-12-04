@@ -1170,7 +1170,15 @@
       : pl.role
       ? `<span class="badge b-info">ชื่อตรงกับรายชื่อ: ${esc(planText(pl))}</span>`
       : `<span class="badge b-warning">✗ ไม่พบชื่อนี้ในรายชื่อครูที่ปรึกษา / หัวหน้าระดับ · ตรวจการสะกด หรือเลือกบทบาทเอง (เช่น ครูประจำวิชา)</span>`;
-    return `<div class="req-line">${icon('id-card', 'i16')} ชื่อที่กรอก <b>${esc(rq.name)}</b></div><div class="req-line chips">${match}${schoolMail(u) ? '' : '<span class="badge b-danger">ไม่ใช่อีเมลโรงเรียน</span>'}</div>`;
+    const dup = sameAccount(u);
+    return `<div class="req-line">${icon('id-card', 'i16')} ชื่อที่กรอก <b>${esc(rq.name)}</b></div><div class="req-line chips">${match}${schoolMail(u) ? '' : '<span class="badge b-danger">ไม่ใช่อีเมลโรงเรียน</span>'}</div>${dup.length
+      ? `<div class="req-line chips"><span class="badge b-danger">ชื่อนี้มีบัญชีอยู่แล้ว: ${dup.map((x) => esc(x.email || '')).join(', ')}</span> <span class="muted small">ครูน่าจะเข้าด้วยอีเมล / Google คนละบัญชี · บอกครูให้เข้าด้วยบัญชีเดิม แล้วลบบัญชีนี้ แทนการอนุมัติซ้ำ</span></div>` : ''}`;
+  }
+  // a teacher who signs in with another e-mail or with Google gets a NEW pending account (4 Dec 2026: 8 such pairs); show the admin the old one
+  const nameKey = (n) => normName(n || '');
+  function sameAccount(u) {
+    const k = nameKey(u.request ? u.request.name : u.name);
+    return k ? D().users.filter((x) => x.id !== u.id && !['pending', 'parent', 'security'].includes(x.role) && nameKey(x.name) === k) : [];
   }
   const schoolMail = (u) => /@thk\.ac\.th$/i.test(u.email || '');
   const canApprove = (u) => { const pl = planFor(u); return !!(pl && pl.role); };
