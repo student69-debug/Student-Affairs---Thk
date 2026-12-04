@@ -99,7 +99,7 @@
   }
   // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
   let notices = [], noticeIds = null;
-  let lostNews = false;
+  let lostNews = false, cctvNews = false, inqNews = false;
   async function checkNotices(first) {
     if (!first && document.hidden) return;
     let l; try { l = await Store.notices(); } catch (e) { return; }
@@ -108,6 +108,8 @@
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
+    if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
+    if (fresh.some((x) => /^inquiry/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
     if (fresh.some((x) => /^discipline-/.test(x.tag)) && Store.data.discipline) await Store.refresh('discipline').catch(() => {}); // a check sent / confirmed: the bell and the list follow
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
@@ -200,9 +202,12 @@
     // perf (2 Dec 2026): the inbox is read every minute (1 request); the leave / ปค.03 / CCTV lists are re-read
     // only when a new notification arrived, on their own page or home, or every 5 minutes (was 3 extra requests every minute)
     const news = await checkNotices(false);
-    const h = curHash(), due = force === true || news || ++tick % 5 === 0;
-    if (due || /^#\/apps\/behavior/.test(h)) checkInquiries(false);
-    if (due || /^#\/apps\/cctv/.test(h)) checkCctv(false);
+    tick++; // every minute, also when a notice arrived (the 5 / 15-minute fallbacks below count real minutes)
+    const h = curHash(), due = force === true || news || tick % 5 === 0;
+    // perf (4 Dec 2026): ปค.03 and CCTV lists only on their own notice, their page, a return to the tab or every 15 minutes
+    // (someone else finishing a step sends no notice to this person, so the bell may lag up to 15 minutes)
+    if (force === true || inqNews || tick % 15 === 0 || /^#\/apps\/behavior/.test(h)) { inqNews = false; checkInquiries(false); }
+    if (force === true || cctvNews || tick % 15 === 0 || /^#\/apps\/cctv/.test(h)) { cctvNews = false; checkCctv(false); }
     // perf (4 Dec 2026): ของหายได้คืน only on its own notice (new item / claim), on its page, on return to the tab,
     // or every 15 minutes (another teacher may have handled an item: no notice for that)
     if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }

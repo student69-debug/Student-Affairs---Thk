@@ -1104,6 +1104,15 @@ const tests = {
     assert.ok(m.includes(String.raw`if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }`));
     assert.ok(!m.includes(String.raw`due || /^#\/apps\/lost/`));
   },
+  'ปค.03 and CCTV reminders read their lists only on their own notice, their page, a return to the tab or every 15 minutes (perf, 4 Dec 2026)': () => {
+    const m = read('main.js');
+    assert.ok(m.includes(String.raw`if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true;`));
+    assert.ok(m.includes(String.raw`if (fresh.some((x) => /^inquiry/.test(x.tag || ''))) inqNews = true;`));
+    assert.ok(m.includes(String.raw`if (force === true || inqNews || tick % 15 === 0 || /^#\/apps\/behavior/.test(h)) { inqNews = false; checkInquiries(false); }`));
+    assert.ok(m.includes(String.raw`if (force === true || cctvNews || tick % 15 === 0 || /^#\/apps\/cctv/.test(h)) { cctvNews = false; checkCctv(false); }`));
+    assert.ok(!m.includes(String.raw`due || /^#\/apps\/behavior/`) && !m.includes(String.raw`due || /^#\/apps\/cctv/`));
+    assert.ok(m.includes('    tick++;') && !m.includes('++tick % 5'));
+  },
   'lost & found: the every-minute check reads only waiting items (id + status), then the page reads the full list again (perf, 4 Dec 2026)': async () => {
     const L = ctx.LostApp;
     Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} };
