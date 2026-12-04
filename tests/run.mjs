@@ -1190,6 +1190,9 @@ const tests = {
     assert.ok(k.includes('<span class="mono">api_staff</span>') && k.includes('120 ครั้งต่อนาที'));
     assert.ok(!/[^\\]\\\n  -H/.test(k), 'a single backslash at a line end inside a template literal joins the lines');
   },
+  'no บันทึกพฤติกรรม button anywhere (user, 4 Dec 2026: deductions only through ปค.04 / ปค.03 / discipline / drugs)': () => {
+    for (const f of ['apps.js', 'pages.js', 'drugs.js', 'nurse.js', 'leave.js', 'discipline.js', 'counsel.js']) assert.ok(!read(f).includes('data-action="behavior-record"'), f);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;
