@@ -1181,6 +1181,7 @@ const tests = {
     assert.match(c, /data-pv-pk="report" data-id="p1"/); assert.ok(!c.includes('<b>ชัด</b>')); assert.equal(P.pkCard({ id: '99999' }), '');
     const keys = Array.from(P.pvBellItems()).map((i) => i.key); assert.ok(keys.includes('pko:p1') && keys.includes('pk:r'));
     const a = read('apps.js'); assert.equal((a.match(/\['pk04', 'แบบบันทึกพฤติกรรม \(ปค\.04\)'\]/g) || []).length, 2, 'tab in both tab bars');
+    assert.equal((a.match(/data-action="pk04-new"/g) || []).length, 2, 'button next to บันทึกพฤติกรรม on every tab'); assert.ok(read('main.js').includes("'pk04-new': (el) => Pk04.openNew(S(el))"));
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {

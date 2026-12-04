@@ -213,5 +213,5 @@
   }
   const sheetReport = (x, kind) => ({ title: 'แบบลงชื่อ' + KIND[kind], studentId: x.student_id, html: sheet(x, kind) });
 
-  window.Pk04 = { load, loadWaiting, html, after, forMe, openNew, report, KIND, _test: { pk04, sheet, set: (l, t) => { list = l; tasks = t; waiting = t.filter((y) => y.status === 'pending'); }, canReview } };
+  window.Pk04 = { load, loadWaiting, html, after, forMe, openNew, canFile, report, KIND, _test: { pk04, sheet, set: (l, t) => { list = l; tasks = t; waiting = t.filter((y) => y.status === 'pending'); }, canReview } };
 })();

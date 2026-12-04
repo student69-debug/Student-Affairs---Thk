@@ -416,6 +416,7 @@
     print: () => window.print(),
     report: async (el) => { if (el.dataset.app === 'care' && el.dataset.kind === 'screen') await Store.ensureScreenNotes(null, [el.dataset.id]); Apps.openReport(el.dataset.app, el.dataset.kind, el.dataset.id); },
     'behavior-record': (el) => Apps.get('behavior').openRecord(S(el)),
+    'pk04-new': (el) => Pk04.openNew(S(el)), // ปค.04 button next to บันทึกพฤติกรรม (user, 4 Dec 2026: used often)
     'behavior-restore': (el) => Apps.get('behavior').openRecord(S(el), true),
     'behavior-rule': (el) => Apps.get('behavior').ruleDialog(el.dataset.id),
     'behavior-del': (el) => UI.deleteDialog({ title: 'ลบรายการบันทึก', text: `<p style="margin:0 0 10px">ต้องการลบรายการบันทึกพฤติกรรมนี้ใช่หรือไม่?</p><div class="notice warn">${UI.icon('info', 'i16')}<span>· รายการจะหายทันที และคะแนนจะถูกคำนวณใหม่<br>· ระบบ<b>เก็บไว้ 30 วัน</b> กู้คืนได้ที่แท็บ "ที่ลบไว้ (30 วัน)" ของแอปนี้<br>· ครบ 30 วันแล้วลบถาวร · การลบถูกบันทึกพร้อมชื่อคุณ</span></div>`, label: 'ลบรายการ',
