@@ -1115,3 +1115,4 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .lc-box video[hidden],.lc-box img[hidden]{display:none}
 .lc-msg{padding:12px;text-align:center}
 .lc-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+@media (max-width:640px){.lc-btns .btn{min-height:44px;padding-inline:14px}}
