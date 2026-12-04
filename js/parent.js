@@ -105,11 +105,60 @@
     parts.push(leaveCard(c));
     parts.push(nurseCard(c));
     parts.push(inquiryCard(c));
+    parts.push(pkCard(c));
     return `<section class="pv-child">${parts.join('')}</section>`;
   }
 
   /* ---- ห้องพยาบาล (user, 3 Dec 2026: "ให้เก็บเป็นข้อมูลให้ ครูที่ปรึกษาหรือให้ผู้ปกครองได้รับรู้"): times in / out and whether the child
      went home or to hospital, and who confirmed — parent_nurse_list gives nothing else (no symptoms, care or medicine) ---- */
+  /* ---- ปค.04 การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม (4 Dec 2026): only children with a รายงานตัว / บำเพ็ญประโยชน์ order; one photo a day per kind,
+     the grade head approves = 1 day. parent_pk04_list / pk04_task_submit check everything in the database ---- */
+  let pk = [];
+  const PK_KIND = { report: 'รายงานตัว', service: 'บำเพ็ญประโยชน์' };
+  const PK_ST = { pending: ['b-warning', 'รอหัวหน้าระดับอนุมัติ'], approved: ['b-success', 'อนุมัติแล้ว · นับ 1 วัน'], rejected: ['b-danger', 'ไม่อนุมัติ'] };
+  const bkkDay = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  function pkCard(c) {
+    const l = pk.filter((x) => x.student_id === c.id);
+    if (!l.length) return '';
+    const kinds = (x) => ['report', 'service'].filter((k) => x[k + '_days'] > 0).map((k) => {
+      const t = (x.tasks || []).filter((y) => y.kind === k), ok = t.filter((y) => y.status === 'approved').length, d = x[k + '_days'];
+      const sentToday = t.some((y) => y.day === bkkDay() && y.status !== 'rejected');
+      return `<div class="pk-pv-k"><div><b>${PK_KIND[k]}</b> ${ok} / ${d} วัน ${ok >= d ? '<span class="badge b-success">ครบแล้ว</span>' : ''}</div>
+        <div class="meter"><span class="bar"><i style="width:${Math.min(100, Math.round((ok / d) * 100))}%;background:#16a34a"></i></span></div>
+        ${ok < d ? (sentToday ? '<div class="muted small">ส่งของวันนี้แล้ว · ส่งได้อีกครั้งพรุ่งนี้</div>' : `<button class="btn primary sm" data-pv-pk="${k}" data-id="${esc(x.id)}">${icon('camera', 'i16')}ส่งรูป${PK_KIND[k]}วันนี้</button>`) : ''}</div>`;
+    }).join('');
+    const tasks = (x) => (x.tasks || []).slice().reverse().slice(0, 10).map((t) => `<div class="list-row" id="pv-pk-${esc(t.id)}">${UI.picImg('behavior-tasks', t.photo, 'class="lf-thumb" alt=""')}
+      <div class="grow"><div>${PK_KIND[t.kind] || ''} · ${fmtDate(t.day)}</div><div class="small"><span class="badge ${PK_ST[t.status][0]}">${PK_ST[t.status][1]}</span>${t.review_name ? ' · ' + esc(t.review_name) : ''}</div>
+      ${t.status === 'rejected' && t.review_note ? `<div class="small">เหตุผล: ${esc(t.review_note)}</div>` : ''}</div></div>`).join('');
+    return `<div class="card" id="pv-pk"><div class="card-head"><h3>${icon('calendar-check', 'i16')} การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม</h3></div>
+      ${l.map((x) => `<div class="card-body" id="pv-pko-${esc(x.id)}"><div class="muted small">ตามแบบบันทึกพฤติกรรม (ปค.04) วันที่ ${fmtDate(x.day)}${x.rule_name ? ' · ' + esc(x.rule_name) : ''}</div>
+        <div class="pk-pv-ks">${kinds(x)}</div>${(x.tasks || []).length ? `<div class="list">${tasks(x)}</div>` : ''}</div>`).join('')}
+      <div class="card-body muted small">ถ่ายรูปตอนรายงานตัว / ทำกิจกรรม วันละ 1 ครั้ง หัวหน้าระดับอนุมัติแล้วนับเป็น 1 วัน</div></div>`;
+  }
+  function bindPk(root, gate) {
+    root.querySelectorAll('[data-pv-pk]').forEach((b) => b.addEventListener('click', () => {
+      const kind = b.dataset.pvPk, id = b.dataset.id;
+      UI.dialog({ title: 'ส่งรูป' + PK_KIND[kind], submitLabel: 'ส่งให้หัวหน้าระดับ',
+        body: `<div class="field"><label>รูปตอน${PK_KIND[kind]} <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+          <img id="pk-prev" class="lf-big" alt="รูปที่จะส่ง" hidden></div>
+          <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="เช่น รายงานตัวที่ห้องปกครอง 07:30 น."></div>`,
+        onSubmit: async (v, form) => {
+          const f = form.querySelector('[name=photo]').files[0];
+          if (!f) { UI.toast('ถ่ายรูปก่อนส่ง'); return false; }
+          const path = `${id}/${kind}-${Date.now().toString(36)}.jpg`;
+          const up = await Store.sb.storage.from('behavior-tasks').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' });
+          if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+          const r = await Store.sb.rpc('pk04_task_submit', { p_pk04: id, p_kind: kind, p_photo: path, p_note: (v.note || '').trim() || null });
+          if (r.error) throw new Error(r.error.message);
+          Store.driveSync('behavior-tasks', path); // Drive copy, like every picture
+          UI.toast('ส่งแล้ว · รอหัวหน้าระดับอนุมัติ');
+          setTimeout(() => render(gate, true), 50);
+        } });
+      const inp = document.querySelector('#dialog-root [name=photo]'), prev = document.getElementById('pk-prev');
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (f) { prev.src = URL.createObjectURL(f); prev.hidden = false; } });
+    }));
+  }
+
   let nurse = [];
   const NURSE_OUT = { home: 'ผู้ปกครองรับกลับบ้าน', hospital: 'ส่งโรงพยาบาล' };
   const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : '');
@@ -377,6 +426,11 @@
     const LF_NEWS = { stored: 'ครูรับของที่เก็บได้แล้ว ขอบคุณที่นำมาส่ง', cancelled: 'ครูยังไม่ได้รับของที่แจ้งเก็บได้ · ดูเหตุผล', handed: 'ครูบันทึกคืนของแล้ว · กด "ได้รับของคืนแล้ว"' };
     ((lost && lost.mine) || []).filter((x) => ((x.role === 'finder' && (x.status === 'stored' || (x.status === 'cancelled' && x.cancel_note !== 'นักเรียนยกเลิกเอง'))) || (x.role === 'owner' && x.status === 'handed')) && m['lf:' + x.id] !== x.status)
       .forEach((x) => out.push({ key: 'lf:' + x.id, val: x.status, ic: 'package-search', text: `ของหายได้คืน: ${LF_NEWS[x.status]} · ${(LC()[x.category] || '')}`, target: 'pv-lf-' + x.id }));
+    const PK_NEWS = { approved: 'อนุมัติแล้ว นับ 1 วัน', rejected: 'ไม่อนุมัติ · ดูเหตุผลแล้วส่งใหม่' };
+    pk.forEach((x) => {
+      if (!m['pko:' + x.id]) out.push({ key: 'pko:' + x.id, val: 1, ic: 'calendar-check', text: `ต้อง${[x.report_days ? 'รายงานตัว ' + x.report_days + ' วัน' : '', x.service_days ? 'บำเพ็ญประโยชน์ ' + x.service_days + ' วัน' : ''].filter(Boolean).join(' และ ')} (ปค.04) · ส่งรูปวันละครั้ง`, target: 'pv-pko-' + x.id });
+      (x.tasks || []).filter((t) => PK_NEWS[t.status] && m['pk:' + t.id] !== t.status).forEach((t) => out.push({ key: 'pk:' + t.id, val: t.status, ic: 'calendar-check', text: `${PK_KIND[t.kind] || ''} วันที่ ${fmtDate(t.day)}: ${PK_NEWS[t.status]}`, target: 'pv-pk-' + t.id }));
+    });
     inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
     return out;
   }
@@ -415,6 +469,7 @@
     try { v = await Store.parentView(); } catch (e) { v = { error: e.message }; }
     try { leaves = await Store.parentLeaves(); } catch (e) { leaves = []; }
     try { const r = await Store.sb.rpc('parent_nurse_list'); nurse = r.error ? [] : r.data || []; } catch (e) { nurse = []; }
+    try { const r = await Store.sb.rpc('parent_pk04_list'); pk = r.error ? [] : r.data || []; } catch (e) { pk = []; }
     try { const r = await Store.sb.rpc('parent_inquiry_list'); inquiries = r.error ? [] : r.data || []; } catch (e) { inquiries = []; }
     try { const r = await Store.sb.rpc('parent_lost_list'); lost = r.error ? null : r.data; } catch (e) { lost = null; } // null = app off / failed: the card is hidden
     students = (v && v.students) || [];
@@ -433,9 +488,10 @@
     bindFilters(document.getElementById('gate'));
     bindLeave(document.getElementById('gate'), gate);
     bindLost(document.getElementById('gate'), gate);
+    bindPk(document.getElementById('gate'), gate);
     pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
   }
 
-  window.Parent = { render, _test: { pvBellItems, lostCard, set: (l, i, s, n, lf) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; } } };
+  window.Parent = { render, _test: { pvBellItems, lostCard, set: (l, i, s, n, lf, p) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; }, pkCard } };
 })();

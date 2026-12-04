@@ -40,10 +40,12 @@
   // ปค.03 inquiries waiting on this person: red count on the behaviour menu (27 Nov 2026)
   let inqSeen = null;
   const inqOn = () => window.Inquiry && Store.s.apps.behavior !== false && Store.appOk('behavior');
+  // ปค.04 (4 Dec 2026): students' รายงานตัว / บำเพ็ญประโยชน์ photos waiting on a grade head / admin
+  const pk04Mine = () => (window.Pk04 && ['admin', 'grade_head'].includes((Store.user() || {}).role) ? Pk04.forMe() : []);
   function inqBadge() {
     const a = document.querySelector('#nav a[href="#/apps/behavior"]');
     if (!a) return;
-    const n = inqOn() ? Inquiry.forMe().length : 0;
+    const n = inqOn() ? Inquiry.forMe().length + pk04Mine().length : 0;
     let b = a.querySelector('.nav-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'nav-badge'; a.appendChild(b); }
@@ -53,13 +55,13 @@
   }
   async function checkInquiries(first) {
     if (!inqOn() || document.hidden) return;
-    try { await Inquiry.load(); } catch (e) { return; }
-    const ids = Inquiry.forMe().map((x) => x.id + ':' + x.status);
+    try { await Inquiry.load(); if (window.Pk04 && ['admin', 'grade_head'].includes((Store.user() || {}).role)) await Pk04.loadWaiting(); } catch (e) { return; }
+    const ids = Inquiry.forMe().map((x) => x.id + ':' + x.status).concat(pk04Mine().map((t) => 'pk:' + t.id));
     const fresh = inqSeen && !first ? ids.filter((k) => !inqSeen.has(k)) : [];
     inqSeen = new Set(ids);
     inqBadge();
     Bell.update();
-    if (fresh.length) UI.toast(`บันทึกการสอบสวน (ปค.03) รอคุณ ${fresh.length} รายการใหม่ · เมนูพฤติกรรม → สอบสวน`, 'info');
+    if (fresh.length) UI.toast(`งานพฤติกรรมรอคุณ ${fresh.length} รายการใหม่ (ปค.03 / รายงานตัว ปค.04) · กดกระดิ่งมุมขวาบน`, 'info');
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     if ((first || fresh.length) && !typing && !document.getElementById('dialog-root').innerHTML && /^#\/?(\?|$)/.test(curHash())) render();
   }
@@ -85,6 +87,7 @@
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (window.DisciplineApp && Store.s.apps.discipline !== false && Store.appOk('discipline')) { const n = DisciplineApp.forMe().length; if (n) out.push(['shirt', `ผลตรวจระเบียบวินัยรอคุณตรวจสอบ ${n} ห้อง`, '#/apps/discipline?tab=review', n]); }
     if (inqOn()) { const n = Inquiry.forMe().length; if (n) out.push(['file-pen-line', `บันทึกการสอบสวน (ปค.03) รอคุณ ${n} รายการ`, '#/apps/behavior?tab=inquiry', n]); }
+    if (inqOn()) { const n = pk04Mine().length; if (n) out.push(['calendar-check', `นักเรียนส่งรายงานตัว / บำเพ็ญประโยชน์ รออนุมัติ ${n} รายการ`, '#/apps/behavior?tab=adjust', n]); }
     // every app that has something waiting on this person adds a line here (user, 29 Nov 2026: "แอปไหนที่ต้องการแจ้งเตือน ให้แจ้งเตือนทุกแอป")
     const on = (a) => Store.s.apps[a] !== false && Store.appOk(a);
     if (on('counsel') && window.CounselApp && CounselApp.apptDue) { const n = CounselApp.apptDue().length; if (n) out.push(['calendar-clock', `นัดให้คำปรึกษาวันนี้ / เลยนัด ${n} เคส`, '#/apps/counsel', n]); }
@@ -109,7 +112,7 @@
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
-    if (fresh.some((x) => /^inquiry/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
+    if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
     if (fresh.some((x) => /^discipline-/.test(x.tag)) && Store.data.discipline) await Store.refresh('discipline').catch(() => {}); // a check sent / confirmed: the bell and the list follow
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');

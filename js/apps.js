@@ -298,7 +298,7 @@
           </tbody></table></div>${more(shown.length, 'คน (เรียงจากคะแนนน้อยสุด)')}</div>`;
       } else if (tab === 'records') {
         return { title: this.name, actions: `<button class="btn accent" data-action="behavior-record">${icon('clipboard-pen')}บันทึกพฤติกรรม</button>`,
-          html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + this.recordsSearch(q),
+          html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ...(window.Pk04 ? [['pk04', 'แบบบันทึกพฤติกรรม (ปค.04)'], ['adjust', 'การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม']] : []), ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + this.recordsSearch(q),
           after: () => { this.bindSearchCard(); this.bindRecordsSearch(); } };
       } else if (tab === 'rules') {
         const admin = Store.user().role === 'admin';
@@ -323,6 +323,8 @@
           </div></div><div class="dialog-foot"><button class="btn primary" type="submit">บันทึกเกณฑ์</button></div></form>`;
       } else if (tab === 'inquiry' && window.Inquiry) {
         body = Inquiry.html(); extra = () => Inquiry.after();
+      } else if ((tab === 'pk04' || tab === 'adjust') && window.Pk04) {
+        body = Pk04.html(tab); extra = () => Pk04.after();
       } else if (tab === 'trash') {
         body = trashView('behavior', 'บันทึกพฤติกรรม');
       } else if (tab === 'restore') {
@@ -333,7 +335,7 @@
           ${rec.map((r) => `<tr><td>${fmtDate(r.at)}</td><td>${sLink(r.studentId)}</td><td>${esc(r.title)}${r.note ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td><td class="num pts-pos">${signed(r.points)}</td><td>${esc(r.by)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีกิจกรรมคืนคะแนน', 'heart-handshake')}</div>`;
       }
       return { title: this.name, actions: `<button class="btn accent" data-action="behavior-record">${icon('clipboard-pen')}บันทึกพฤติกรรม</button>`,
-        html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + body,
+        html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ...(window.Pk04 ? [['pk04', 'แบบบันทึกพฤติกรรม (ปค.04)'], ['adjust', 'การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม']] : []), ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + body,
         after: () => { this.bindSearchCard(); if (extra) extra(); } };
     },
     // รายการบันทึก: กรองตามประเภทพฤติกรรม ภาคเรียน ชั้น ช่วงวันที่ และชื่อ/รหัส — ดูได้ทั้งรายรายการและสรุปรายคน

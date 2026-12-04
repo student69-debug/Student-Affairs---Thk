@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'lost.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -1126,7 +1126,7 @@ const tests = {
   'ปค.03 and CCTV reminders read their lists only on their own notice, their page, a return to the tab or every 15 minutes (perf, 4 Dec 2026)': () => {
     const m = read('main.js');
     assert.ok(m.includes(String.raw`if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true;`));
-    assert.ok(m.includes(String.raw`if (fresh.some((x) => /^inquiry/.test(x.tag || ''))) inqNews = true;`));
+    assert.ok(m.includes(String.raw`if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true;`));
     assert.ok(m.includes(String.raw`if (force === true || inqNews || tick % 15 === 0 || /^#\/apps\/behavior/.test(h)) { inqNews = false; checkInquiries(false); }`));
     assert.ok(m.includes(String.raw`if (force === true || cctvNews || tick % 15 === 0 || /^#\/apps\/cctv/.test(h)) { cctvNews = false; checkCctv(false); }`));
     assert.ok(!m.includes(String.raw`due || /^#\/apps\/behavior/`) && !m.includes(String.raw`due || /^#\/apps\/cctv/`));
@@ -1159,6 +1159,28 @@ const tests = {
     assert.ok(src.includes("Store.markDiscipline({ grade, room: rm, day, ...p })"));
     assert.ok(src.includes("filter: 'day=eq.' + day") && src.includes('Store.sb.removeChannel(chan)'));
     assert.ok(read('inforeport.js').includes("c.status !== 'draft'"));
+  },
+  'ปค.04: print escapes the form, blank pen-signature lines with the new deputy name; check-in sheet numbers approved days; review buttons only for the own-grade head; student card + bell': () => {
+    const K = ctx.Pk04._test; Store.data.behavior.rules = [{ id: 'r1', code: '50.1.1', name: 'ทะเลาะวิวาท', points: -20 }];
+    const x = { id: 'p1', student_id: '30001', day: '2026-12-04', term: '2/2569', house: '<i>แดง</i>', offense: 'ต่อย <script>', rule_id: 'r1', points: -20, warn: false, probation: true,
+      report_days: 3, service_days: 0, activity: '', by_user: 'h', info: { prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 2, room: 5, no: 7, advisor: 'ครู ก, ครู ข', address: '1 <b>ถนน</b>', guardian: 'นาง ค (มารดา)', guardian_phone: '081-111-1111' } };
+    const h = K.pk04(x);
+    assert.ok(!h.includes('<script>') && !h.includes('<b>ถนน</b>') && !h.includes('<i>แดง</i>'));
+    assert.match(h, /นายชาญณรงค์ รุ่งแสง/); assert.match(h, /รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน/); assert.doesNotMatch(h, /อุดมทรัพย์|ครูปฏิบัติหน้าที่/);
+    assert.doesNotMatch(h, /<img/, 'no on-screen signatures'); assert.match(h, /มารดา/); assert.match(h, /รายงานตัว 3 วัน/);
+    const t = [{ id: 'a', pk04_id: 'p1', student_id: '30001', kind: 'report', day: '2026-12-05', at: '2026-12-05T00:30:00Z', status: 'approved', review_name: '<b>หน</b>', review_at: '2026-12-05T02:00:00Z' },
+      { id: 'b', pk04_id: 'p1', student_id: '30001', kind: 'report', day: '2026-12-06', at: '2026-12-06T00:30:00Z', status: 'pending' }];
+    K.set([x], t);
+    const sh = K.sheet(x, 'report');
+    assert.equal((sh.split('pk-days-tbl')[1].match(/<tr><td>/g) || []).length, 3, 'one row per day ordered'); assert.ok(!sh.includes('<b>หน</b>')); assert.match(sh, /รออนุมัติ/);
+    Store.data.teacherGrades = [{ userId: 'g', grade: 2 }]; Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
+    assert.equal(K.canReview('30001'), Store.student('30001') ? Number(Store.student('30001').grade) === 2 : false);
+    Store.profile = { id: 't', role: 'teacher', name: 'x' }; assert.equal(K.canReview('30001'), false); assert.equal(ctx.Pk04.forMe().length, 0);
+    const P = ctx.Parent._test; P.set([], [], [], [], null, [{ id: 'p1', student_id: '30001', day: '2026-12-04', report_days: 3, service_days: 0, tasks: [{ id: 'r', kind: 'report', day: '2026-12-01', status: 'rejected', review_note: '<b>ชัด</b>' }] }]);
+    const c = P.pkCard({ id: '30001' });
+    assert.match(c, /data-pv-pk="report" data-id="p1"/); assert.ok(!c.includes('<b>ชัด</b>')); assert.equal(P.pkCard({ id: '99999' }), '');
+    const keys = Array.from(P.pvBellItems()).map((i) => i.key); assert.ok(keys.includes('pko:p1') && keys.includes('pk:r'));
+    const a = read('apps.js'); assert.equal((a.match(/\['pk04', 'แบบบันทึกพฤติกรรม \(ปค\.04\)'\]/g) || []).length, 2, 'tab in both tab bars');
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
