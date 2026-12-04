@@ -1116,3 +1116,22 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .lc-msg{padding:12px;text-align:center}
 .lc-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 @media (max-width:640px){.lc-btns .btn{min-height:44px;padding-inline:14px}}
+
+/* ของหายได้คืน (4 Dec 2026): picture gallery, 2 per row on phones */
+.lf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.lf-tile{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--ink-200);border-radius:var(--radius-md);background:#fff;overflow:hidden;cursor:pointer;font:inherit;color:inherit;min-width:0}
+.lf-tile:hover,.lf-tile:focus-visible{border-color:var(--navy-500,#111770);box-shadow:0 2px 8px rgba(17,23,112,.12)}
+.lf-tile img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--ink-100,#f1f3f7);display:block}
+.lf-cap{display:flex;flex-direction:column;gap:2px;padding:8px 10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.lf-place{display:flex;gap:4px;align-items:center;color:var(--ink-600,#555)}
+.lf-big{display:block;width:100%;max-height:50vh;object-fit:contain;border-radius:var(--radius-md);background:var(--ink-100,#f1f3f7);margin:6px 0}
+.lf-detail .lf-row{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px;padding:5px 0;border-bottom:1px dashed var(--ink-200);overflow-wrap:anywhere}
+.lf-ret{margin-top:10px}
+.lf-mini{display:flex;gap:10px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.lf-mini img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
+.lf-who{margin:6px 0;padding:8px;border:1px solid var(--ink-200);border-radius:var(--radius-md)}
+.lf-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
+.lf-me{padding:6px 0;overflow-wrap:anywhere}
+.lf-filter{flex-wrap:wrap}
+.lf-cap .badge{white-space:normal;align-self:flex-start;max-width:100%}
+@media (max-width:640px){.lf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lf-cap{font-size:12px;padding:6px 8px}}

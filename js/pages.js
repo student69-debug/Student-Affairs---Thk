@@ -1007,11 +1007,11 @@
   /* ---- Per-person app access ---- */
   function appsCell(u, admin) {
     // admins use every app; they may still hold a ปค.03 signing post (27 Nov 2026)
-    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}
+    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
     if (u.role === 'pending') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
-    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}
+    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}
       ${admin ? `<button class="icon-btn" title="กำหนดแอปที่ใช้ได้" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
   }
   // grades a counselling teacher handles (user, 27 Nov 2026); none = every grade
@@ -1038,7 +1038,9 @@
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">ครูปฏิบัติหน้าที่รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</div></div>
           <span class="switch"><input type="checkbox" name="deputy_director" ${cur.deputy_director === true ? 'checked' : ''}><span></span></span></label>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('cctv')}</span><div class="grow"><div class="t">ผู้ตรวจภาพวงจรปิด</div><div class="s">เห็นคำร้องขอภาพวงจรปิดของครูทุกคน แนบภาพและอนุมัติ หรือแจ้งไม่พบภาพ (เป็นครูที่ปรึกษา / สารวัตร หรือบทบาทใดก็ได้)</div></div>
-          <span class="switch"><input type="checkbox" name="cctv_staff" ${cur.cctv_staff === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
+          <span class="switch"><input type="checkbox" name="cctv_staff" ${cur.cctv_staff === true ? 'checked' : ''}><span></span></span></label>
+          <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('package-search')}</span><div class="grow"><div class="t">เจ้าหน้าที่ของหาย</div><div class="s">รับของที่นักเรียนนำมาส่ง และบันทึกการคืนของ ในแอปของหายได้คืน (สารวัตรและผู้ดูแลทำได้อยู่แล้ว)</div></div>
+          <span class="switch"><input type="checkbox" name="lost_staff" ${cur.lost_staff === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
         <div class="notice">${icon('shield', 'i16')}<span>ปิดแล้ว แอปนั้นจะหายจากเมนูและหน้านักเรียนของคนนี้ และฐานข้อมูลจะไม่ให้อ่านหรือบันทึกข้อมูลของแอปนั้น — ผู้ดูแลระบบใช้ได้ทุกแอปเสมอ</span></div>`,
       onSubmit: async (v) => {
         const apps = {};
@@ -1047,6 +1049,7 @@
         if (v.affairs_head) apps.affairs_head = true;
         if (v.deputy_director) apps.deputy_director = true;
         if (v.cctv_staff) apps.cctv_staff = true;
+        if (v.lost_staff) apps.lost_staff = true;
         if (v.counsel_staff) { apps.counsel_staff = true; const g = [1, 2, 3, 4, 5, 6].filter((x) => v['cg_' + x]); if (g.length) apps.counsel_grades = g; }
         await Store.update('users', userId, { apps });
         UI.toast('บันทึกแอปที่ใช้ได้แล้ว · ' + u.name); App.render();
@@ -1259,8 +1262,8 @@
   function mergeApps(u, v) {
     const a = { ...(u.apps || {}) };
     if (u.role !== 'admin') Apps.all.forEach((x) => { if (v['app_' + x.id] === 'on') delete a[x.id]; if (v['app_' + x.id] === 'off') a[x.id] = false; });
-    ['nurse_staff', 'counsel_staff', 'cctv_staff'].forEach((k) => {
-      if (!v[k] || (k !== 'cctv_staff' && u.role !== 'teacher')) return;
+    ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff'].forEach((k) => {
+      if (!v[k] || (k !== 'cctv_staff' && k !== 'lost_staff' && u.role !== 'teacher')) return;
       if (v[k] === 'on') a[k] = true; else { delete a[k]; if (k === 'counsel_staff') delete a.counsel_grades; }
     });
     return a;
@@ -1270,7 +1273,7 @@
     const l = pickedUsers();
     if (!l.length) return;
     const opt = (name) => `<select class="select" name="${name}" style="height:32px;width:auto"><option value="">ไม่เปลี่ยน</option><option value="on">เปิด</option><option value="off">ปิด</option></select>`;
-    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูให้คำปรึกษา (ทุกระดับชั้น)', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท']];
+    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูให้คำปรึกษา (ทุกระดับชั้น)', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท']];
     UI.dialog({ title: `แอปที่ใช้ได้ ${l.length} คน`, size: 'sm', submitLabel: 'บันทึก',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
         <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div></div>${opt('app_' + a.id)}</div>`).join('')}

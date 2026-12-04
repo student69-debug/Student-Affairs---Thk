@@ -244,6 +244,108 @@
     }, true)));
   }
 
+  /* ---- ของหายได้คืน (user, 4 Dec 2026): the student files a found item from their own phone, browses items waiting for owners,
+     asks for one back, and confirms receiving it; parent_lost_list gives only the family's own items + the gallery without finder names ---- */
+  let lost = null;
+  const LC = () => (window.LostApp ? LostApp.CATS : {});
+  const hmT = (t) => (t ? String(t).slice(0, 5) + ' น.' : '');
+  function lostState(x) {
+    if (x.role === 'finder') return { submitted: ['b-warning', 'ส่งแล้ว · นำของไปส่งที่ห้องปกครอง รอครูกดรับของ'], cancelled: ['b-neutral', 'ยกเลิก' + (x.cancel_note ? ' · ' + x.cancel_note : '')] }[x.status]
+      || ['b-success', `ครูรับของแล้ว${x.received_name ? ' (' + x.received_name + ')' : ''} · ขอบคุณที่นำมาส่ง`];
+    return { claimed: ['b-warning', 'ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง (นำบัตรนักเรียนไปด้วย)'], handed: ['b-danger', 'ครูบันทึกการคืนแล้ว · กด "ได้รับของคืนแล้ว"'],
+      returned: ['b-success', 'ได้รับของคืนแล้ว'] }[x.status] || ['b-neutral', 'ยกเลิก'];
+  }
+  function lostCard() {
+    if (!lost) return '';
+    const mine = lost.mine || [], n = (lost.gallery || []).length;
+    return `<div class="card" id="pv-lost"><div class="card-head"><h3>${icon('package-search', 'i16')} ของหายได้คืน</h3>
+      <div class="actions"><button class="btn primary sm" data-pv-lf="found">${icon('plus', 'i16')}เก็บของได้</button>
+      <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}ดูของที่มีคนเก็บได้ (${n})</button></div></div>
+      <div class="card-body muted small">เก็บของได้: กรอกแล้วนำของไปส่งที่ห้องปกครอง · ของหาย: ดูรูปของที่มีคนเก็บได้ กด "ขอรับคืน" แล้วไปรับที่ห้องปกครอง</div>
+      ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
+        ${UI.picImg('lost-photos', x.photo, 'class="lf-thumb" alt=""')}<div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)} · ${esc(x.place)}</div>
+        <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+        ${x.role === 'finder' && x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-lfa="cancel" data-id="${esc(x.id)}">ยกเลิก</button>` : ''}
+        ${x.role === 'owner' && x.status === 'claimed' && x.mine_claim ? `<button class="btn ghost sm" data-pv-lfa="unclaim" data-id="${esc(x.id)}">ยกเลิกคำขอ</button>` : ''}
+        ${x.role === 'owner' && x.status === 'handed' ? `<button class="btn primary sm" data-pv-lfa="confirm" data-id="${esc(x.id)}">${icon('check', 'i16')}ได้รับของคืนแล้ว</button>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
+  }
+  const lostAct = async (id, action, p) => { const r = await Store.sb.rpc('lost_action', { p_id: id, p_action: action, p: p || {} }); if (r.error) throw new Error(r.error.message); };
+  function openFound(gate) {
+    const me = lost.me || [];
+    if (!me.length) { UI.toast('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน'); return; }
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), min = new Date(Date.now() + 7 * 36e5 - 30 * 864e5).toISOString().slice(0, 10);
+    const d = new Date(), now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const meRow = (s) => `<b>${esc(s.name)}</b><div class="muted small">ม.${esc(s.grade)}/${esc(s.room)} เลขที่ ${esc(s.no ?? '')} · ${esc(s.id)} · โทร ${esc(s.phone || '— (ไม่มีในทะเบียน)')}</div>`;
+    const dlg = UI.dialog({ title: 'เก็บของได้', submitLabel: 'บันทึก · แจ้งครูห้องปกครอง',
+      body: `<div class="form-grid">
+        <div class="field full"><label>นักเรียนที่เก็บของได้</label>${me.length > 1 ? `<select class="select" name="student_id">${me.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select>` : ''}<div class="lf-me">${meRow(me[0])}</div></div>
+        <div class="field"><label>วันที่เก็บได้ <span class="req">*</span></label><input class="input" type="date" name="found_date" value="${today}" min="${min}" max="${today}" required></div>
+        <div class="field"><label>เวลา</label><input class="input" type="time" name="found_time" value="${now}"></div>
+        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${Object.entries(LC()).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+        <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ มีพวงกุญแจ"></div>
+        <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น โรงอาหาร โต๊ะริมหน้าต่าง"></div>
+        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+          <img id="lf-prev" class="lf-big" alt="รูปสิ่งของ" hidden></div></div>
+        <div class="notice">${icon('info', 'i16')}<span>บันทึกแล้วนำของไปส่งที่<b>ห้องปกครอง</b> ครูจะกด "รับของแล้ว" และแจ้งกลับมาที่หน้านี้</span></div>`,
+      onSubmit: async (v, form) => {
+        const f = form.querySelector('[name=photo]').files[0];
+        if (!f) { UI.toast('แนบรูปสิ่งของที่เก็บได้ก่อน'); return false; }
+        if (!(v.place || '').trim()) { UI.toast('ระบุสถานที่ที่พบของ'); return false; }
+        const id = crypto.randomUUID(), path = `${id}/found-${Date.now().toString(36)}.jpg`;
+        const up = await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' });
+        if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+        const r = await Store.sb.rpc('lost_found_save', { p: { id, photo: path, student_id: v.student_id || me[0].id, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } });
+        if (r.error) throw new Error(r.error.message);
+        Store.driveSync('lost-photos', path); // Drive copy, like every picture
+        UI.toast('บันทึกแล้ว · นำของไปส่งที่ห้องปกครอง');
+        render(gate, true);
+      } });
+    const form = dlg.form, sel = form.querySelector('[name=student_id]'), box = form.querySelector('.lf-me');
+    if (sel) sel.addEventListener('change', () => { box.innerHTML = meRow(me.find((s) => s.id === sel.value) || me[0]); });
+    const fl = form.querySelector('[name=photo]'), im = form.querySelector('#lf-prev');
+    fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
+  }
+  function openGallery(gate) {
+    const all = lost.gallery || [];
+    const dlg = UI.dialog({ title: 'ของที่มีคนเก็บได้ (อยู่ที่ห้องปกครอง)', size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `<div class="toolbar lf-filter">
+        <div class="field"><label>หมวดสิ่งของ</label><select class="select" id="lf-cat"><option value="">ทุกหมวด</option>${Object.entries(LC()).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+        <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="lf-from"></div>
+        <div class="field"><label>ถึงวันที่</label><input class="input" type="date" id="lf-to"></div>
+        <div class="field grow"><label>สถานที่</label><input class="input" id="lf-place" maxlength="100" placeholder="เช่น โรงอาหาร"></div></div>
+        <div id="lf-g"></div><p class="muted small">กดที่รูปของที่เป็นของคุณ → ขอรับคืน แล้วไปรับที่ห้องปกครอง</p>` });
+    const root = dlg.form, box = root.querySelector('#lf-g');
+    const draw = () => {
+      const f = { cat: root.querySelector('#lf-cat').value, from: root.querySelector('#lf-from').value, to: root.querySelector('#lf-to').value, place: root.querySelector('#lf-place').value.trim() };
+      const l = all.filter((x) => LostApp._test.match(x, f));
+      box.innerHTML = l.length ? `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+        <span class="lf-cap"><b>${esc(LC()[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span><span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span></span></button>`).join('')}</div>`
+        : empty('ไม่มีของที่ตรงกับที่เลือก', 'package-search');
+      UI.refreshIcons(); UI.hydratePhotos(box);
+      box.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => claim(all.find((x) => x.id === b.dataset.g), b.querySelector('img'), gate)));
+    };
+    root.querySelector('.lf-filter').addEventListener('input', draw); root.querySelector('.lf-filter').addEventListener('change', draw); draw();
+  }
+  function claim(x, img, gate) {
+    if (!x) return;
+    const me = lost.me || [];
+    UI.dialog({ title: 'ขอรับของคืน', submitLabel: 'นี่ของฉัน · ขอรับคืน',
+      body: `${img && img.src ? `<img class="lf-big" src="${esc(img.src)}" alt="">` : ''}<p><b>${esc(LC()[x.category] || '')}</b> · ${fmtDate(x.found_date)} · ${esc(x.place)}${x.detail ? `<br><span class="muted">${esc(x.detail)}</span>` : ''}</p>
+        ${me.length > 1 ? `<div class="field"><label>นักเรียนที่เป็นเจ้าของ</label><select class="select" name="student_id">${me.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select></div>` : ''}
+        <div class="field"><label>บอกลักษณะเพื่อยืนยันว่าเป็นของคุณ</label><input class="input" name="note" maxlength="300" placeholder="เช่น มีสติกเกอร์รูปแมวด้านหลัง"></div>
+        <div class="notice">${icon('info', 'i16')}<span>ขอรับคืนแล้วไปรับที่<b>ห้องปกครอง</b> (นำบัตรนักเรียนไปด้วย) ครูจะถ่ายรูปตอนส่งของ แล้วกด "ได้รับของคืนแล้ว" ที่หน้านี้</span></div>`,
+      onSubmit: async (v) => { await lostAct(x.id, 'claim', { note: (v.note || '').trim(), student_id: v.student_id || (me[0] && me[0].id) }); UI.toast('ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง'); render(gate, true); } });
+  }
+  function bindLost(root, gate) {
+    root.querySelectorAll('[data-pv-lf]').forEach((b) => b.addEventListener('click', () => (b.dataset.pvLf === 'found' ? openFound(gate) : openGallery(gate))));
+    const TXT = { cancel: ['ยกเลิกการแจ้งเก็บของได้?', 'ยกเลิก'], unclaim: ['ยกเลิกคำขอรับคืน?', 'ยกเลิกคำขอ'], confirm: ['ยืนยันว่าได้รับของคืนแล้ว?', 'ได้รับของคืนแล้ว'] };
+    root.querySelectorAll('[data-pv-lfa]').forEach((b) => b.addEventListener('click', async () => {
+      const [t, ok] = TXT[b.dataset.pvLfa];
+      if (await UI.confirm(t, { title: 'ของหายได้คืน', ok, tone: b.dataset.pvLfa === 'confirm' ? 'info' : 'warn', run: () => lostAct(b.dataset.id, b.dataset.pvLfa) })) { UI.toast(b.dataset.pvLfa === 'confirm' ? 'ขอบคุณ · คืนของเรียบร้อย' : 'ยกเลิกแล้ว'); render(gate, true); }
+    }));
+  }
+
   // filter chips above the behaviour list (all / good deeds / deductions)
   function bindFilters(root) {
     root.querySelectorAll('.pv-behavior').forEach((card) => {
@@ -272,6 +374,9 @@
       const s = students.find((c) => c.id === x.student_id);
       out.push({ key: 'nv:' + x.id, val: 1, ic: 'heart-pulse', text: `${nurseText(x)} · ${fmtDate(x.at)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-nv-' + x.id });
     });
+    const LF_NEWS = { stored: 'ครูรับของที่เก็บได้แล้ว ขอบคุณที่นำมาส่ง', cancelled: 'ครูยังไม่ได้รับของที่แจ้งเก็บได้ · ดูเหตุผล', handed: 'ครูบันทึกคืนของแล้ว · กด "ได้รับของคืนแล้ว"' };
+    ((lost && lost.mine) || []).filter((x) => ((x.role === 'finder' && (x.status === 'stored' || (x.status === 'cancelled' && x.cancel_note !== 'นักเรียนยกเลิกเอง'))) || (x.role === 'owner' && x.status === 'handed')) && m['lf:' + x.id] !== x.status)
+      .forEach((x) => out.push({ key: 'lf:' + x.id, val: x.status, ic: 'package-search', text: `ของหายได้คืน: ${LF_NEWS[x.status]} · ${(LC()[x.category] || '')}`, target: 'pv-lf-' + x.id }));
     inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
     return out;
   }
@@ -311,6 +416,7 @@
     try { leaves = await Store.parentLeaves(); } catch (e) { leaves = []; }
     try { const r = await Store.sb.rpc('parent_nurse_list'); nurse = r.error ? [] : r.data || []; } catch (e) { nurse = []; }
     try { const r = await Store.sb.rpc('parent_inquiry_list'); inquiries = r.error ? [] : r.data || []; } catch (e) { inquiries = []; }
+    try { const r = await Store.sb.rpc('parent_lost_list'); lost = r.error ? null : r.data; } catch (e) { lost = null; } // null = app off / failed: the card is hidden
     students = (v && v.students) || [];
     const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
       <div class="bell-wrap"><button type="button" class="icon-btn bell-btn" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span></button><div class="bell-box" hidden></div></div>
@@ -319,16 +425,17 @@
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
     else if (!v.enabled) body = `<div class="card">${empty('ระบบสำหรับผู้ปกครองปิดใช้งานชั่วคราว', 'lock')}</div>`;
     else if (!v.students.length) body = `<div class="card">${empty('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน กรุณาติดต่อครูที่ปรึกษา', 'user-x')}</div>`;
-    else body = v.students.map(childCard).join('');
+    else body = v.students.map(childCard).join('') + lostCard();
     gate(`<div class="pv">${head}<main class="pv-main">${window.Push && v && v.enabled ? Push.slot() : ''}${body}
       <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main></div>`, true);
     document.getElementById('pv-out').addEventListener('click', () => Store.signOut());
     UI.hydratePhotos(document.getElementById('gate'));
     bindFilters(document.getElementById('gate'));
     bindLeave(document.getElementById('gate'), gate);
+    bindLost(document.getElementById('gate'), gate);
     pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
   }
 
-  window.Parent = { render, _test: { pvBellItems, set: (l, i, s, n) => { leaves = l; inquiries = i; students = s; nurse = n || []; } } };
+  window.Parent = { render, _test: { pvBellItems, lostCard, set: (l, i, s, n, lf) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; } } };
 })();

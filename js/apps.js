@@ -810,7 +810,7 @@
   window.Apps = {
     all: ALL, reportBtn, reportSheet, openReport, showReport, printHtml, fitSheet,
     get: (id) => ALL.find((a) => a.id === id),
-    enabled: () => ALL.filter((a) => Store.s.apps[a.id] !== false && Store.appOk(a.id)),
+    enabled: () => ALL.filter((a) => Store.s.apps[a.id] !== false && Store.appOk(a.id) && (!a.show || a.show())), // show(): an app for one group only (ของหายได้คืน = ห้องปกครอง)
     events: (sid) => window.Apps.enabled().flatMap((a) => a.events(sid)).sort(byDate),
     stat, markStats, sLink, tabsBar, trashView, searchCard, bindSearch, attachRooms, roomVal, hashOf, optList, gradeOpts, gradeLock,
   };

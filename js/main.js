@@ -66,6 +66,8 @@
   /* ---- the bell in the top bar (user, 29 Nov 2026: "อยากให้มีรูปกระดิ่งแจ้งเตือนด้วย"): everything waiting on this person in one place ---- */
   const cctvOn = () => window.CctvApp && Store.s.apps.cctv !== false && Store.appOk('cctv');
   let cctvSeen = null;
+  const lostOn = () => window.LostApp && Store.s.apps.lost !== false && Store.appOk('lost') && LostApp.staff();
+  let lostSeen = null;
   function bellItems() {
     const out = [];
     if (cctvOn()) {
@@ -74,6 +76,11 @@
       u.forEach((x) => out.push([x.status === 'approved' ? 'image' : 'image-off', x.status === 'approved' ? `ได้รับภาพวงจรปิดแล้ว · คำร้องวันที่ ${UI.fmtDate(x.req_date)}` : `ไม่พบภาพวงจรปิด · คำร้องวันที่ ${UI.fmtDate(x.req_date)}`, '#/apps/cctv?tab=mine', 1]));
       const c = CctvApp.toConfirm().length;
       if (c) out.push(['badge-check', `ภาพวงจรปิดรอคุณยืนยัน ${c} รายการ (ตรงไหม?)`, '#/apps/cctv?tab=mine', c]);
+    }
+    if (lostOn()) { // ของหายได้คืน (4 Dec 2026): items handed in waiting for the teacher, owners waiting to collect
+      const s = LostApp.forMe().filter((x) => x.status === 'submitted').length, c = LostApp.forMe().filter((x) => x.status === 'claimed').length;
+      if (s) out.push(['inbox', `นักเรียนนำของที่เก็บได้มาส่ง รอคุณรับของ ${s} ชิ้น`, '#/apps/lost?tab=receive', s]);
+      if (c) out.push(['hand', `นักเรียนขอรับของคืน ${c} ชิ้น`, '#/apps/lost?tab=claims', c]);
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (window.DisciplineApp && Store.s.apps.discipline !== false && Store.appOk('discipline')) { const n = DisciplineApp.forMe().length; if (n) out.push(['shirt', `ผลตรวจระเบียบวินัยรอคุณตรวจสอบ ${n} ห้อง`, '#/apps/discipline?tab=review', n]); }
@@ -151,6 +158,16 @@
     },
   };
   document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
+  async function checkLost(first) {
+    if (!lostOn() || document.hidden) return;
+    try { await LostApp.load(); } catch (e) { return; }
+    const ids = LostApp.forMe().map((x) => x.id + ':' + x.status);
+    const fresh = lostSeen && !first ? ids.filter((k) => !lostSeen.has(k)) : [];
+    lostSeen = new Set(ids);
+    Bell.update();
+    if (fresh.length) UI.toast(`ของหายได้คืน: มีรายการใหม่ ${fresh.length} รายการ · กดกระดิ่งมุมขวาบน`, 'info');
+    if (fresh.length && /^#\/apps\/lost/.test(curHash()) && !document.getElementById('dialog-root').innerHTML) render();
+  }
   async function checkCctv(first) {
     if (!cctvOn() || document.hidden) return;
     try { await CctvApp.load(); } catch (e) { return; }
@@ -183,6 +200,7 @@
     const h = curHash(), due = force === true || news || ++tick % 5 === 0;
     if (due || /^#\/apps\/behavior/.test(h)) checkInquiries(false);
     if (due || /^#\/apps\/cctv/.test(h)) checkCctv(false);
+    if (due || /^#\/apps\/lost/.test(h)) checkLost(false);
     if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
@@ -203,6 +221,7 @@
     leaveBadge();
     checkInquiries(true);
     checkCctv(true);
+    checkLost(true);
     checkNotices(true);
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);
@@ -422,6 +441,9 @@
         run: (pw) => Store.deleteLeaves(ids, pw),
         onDone: (r) => { if (r === 'ok') { Apps.get('leave').picked.clear(); UI.toast(`ลบแล้ว ${ids.length} รายการ · เก็บไว้ 30 วัน`); } else UI.toast('ลบไม่สำเร็จ'); render(); } });
     },
+    'lost-delete': (el) => UI.deleteDialog({ title: 'ลบรายการของหายได้คืน', text: '<p style="margin:0">ต้องการลบรายการนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
+      run: (pw) => Store.deleteItem('lost', el.dataset.id, pw),
+      onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await LostApp.load(); render(); } }),
     'cctv-delete': (el) => UI.deleteDialog({ title: 'ลบคำร้องขอภาพวงจรปิด', text: '<p style="margin:0">ต้องการลบคำร้องนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('cctv', el.dataset.id, pw),
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),
@@ -482,6 +504,7 @@
       UI.confirmDialog('กู้คืนรายการ', `กู้คืน <b>${UI.esc(t.label)}</b> ของ <b>${UI.esc(st ? UI.fullName(st) : t.studentId)}</b>${t.itemAt ? ' · บันทึกเมื่อ ' + UI.fmtDate(t.itemAt) : ''}?<br><span class="muted small">รายการกลับมาเหมือนก่อนลบ (ชื่อผู้บันทึกเดิม)${app === 'behavior' || app === 'drugs' ? ' และคะแนนจะถูกคำนวณใหม่' : ''} · การกู้คืนถูกบันทึกในประวัติ</span>`, 'กู้คืน', async () => {
         const r = await Store.restoreItem(t.id, app);
         if (app === 'cctv' && window.CctvApp) await CctvApp.load();
+        if (app === 'lost' && window.LostApp) await LostApp.load();
         UI.toast(r === 'ok' ? 'กู้คืนแล้ว · ' + t.label : r === 'exists' ? 'มีรายการนี้อยู่แล้ว — กู้คืนไม่ได้' : r === 'no_student' ? 'ไม่พบนักเรียนคนนี้ในทะเบียน — กู้คืนนักเรียนก่อน' : 'ไม่พบรายการนี้ (อาจครบ 30 วันแล้ว)');
         render();
       });

@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'cctv.js', 'lost.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -1070,6 +1070,33 @@ const tests = {
     assert.match(card('nurse'), /data-search="nurse"/); assert.equal(card('drugs'), '');
     Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
     assert.match(card('nurse'), /data-search="nurse"/);
+  },
+  'lost & found: staff gating, filter, escaped tiles, student card buttons by role and step, bell lines': () => {
+    const L = ctx.LostApp, T = L._test, a = ctx.Apps.get('lost');
+    assert.ok(a.staffOnly);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} };
+    assert.equal(L.staff(), false); assert.equal(a.show(), false);
+    Store.profile.apps = { lost_staff: true }; assert.equal(L.staff(), true);
+    Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} }; assert.equal(L.staff(), true);
+    const x = { id: 'a1', category: 'phone', found_date: '2026-12-04', found_time: '10:30:00', place: '<img src=x>โรงอาหาร', detail: '<script>', status: 'stored', photo: 'a1/found-1.jpg' };
+    assert.ok(T.match(x, { cat: 'phone', from: '2026-12-01', to: '2026-12-04', place: 'โรงอาหาร' }));
+    assert.ok(!T.match(x, { cat: 'keys' })); assert.ok(!T.match(x, { from: '2026-12-05' })); assert.ok(!T.match(x, { place: 'สนาม' }));
+    const h = T.tile(x); assert.ok(!h.includes('<img src=x>')); assert.match(h, /data-pic="lost-photos:a1\/found-1.jpg"/);
+    T.set([x, { ...x, id: 'b', status: 'submitted' }, { ...x, id: 'c', status: 'claimed' }]);
+    assert.equal(L.forMe().length, 2);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; assert.equal(L.forMe().length, 0);
+    // student page card
+    const P = ctx.Parent._test, me = [{ id: '30001', name: 'ก', grade: 1, room: 1, no: 1, phone: '' }];
+    P.set([], [], [], [], { me, gallery: [x], mine: [
+      { ...x, id: 'f1', role: 'finder', status: 'submitted' }, { ...x, id: 'o1', role: 'owner', status: 'claimed', mine_claim: true },
+      { ...x, id: 'o2', role: 'owner', status: 'handed' }, { ...x, id: 'f2', role: 'finder', status: 'stored', received_name: '<b>ครู</b>' }] });
+    const c = P.lostCard();
+    assert.match(c, /ดูของที่มีคนเก็บได้ \(1\)/);
+    assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.match(c, /data-pv-lfa="unclaim" data-id="o1"/); assert.match(c, /data-pv-lfa="confirm" data-id="o2"/);
+    assert.ok(!c.includes('<b>ครู</b>') && !c.includes('<img src=x>'));
+    const keys = Array.from(P.pvBellItems()).map((i) => i.key);
+    assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
+    P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
