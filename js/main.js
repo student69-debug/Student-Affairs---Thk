@@ -254,8 +254,8 @@
     if (parts[0] === 'settings' && !Store.isAdmin()) return { title: 'ตั้งค่า', html: `<div class="card">${UI.empty('หน้านี้สำหรับผู้ดูแลระบบเท่านั้น', 'lock')}</div>` };
     // รายงาน: the per-room table is admin-only; รายงานสารสนเทศ also for executive / grade head / inspector (user, 3 Dec 2026)
     if (parts[0] === 'reports') {
-      const tabs = (cur) => `<div class="tabs no-print">${[['room', 'สรุปตามห้อง', '#/reports'], ['info', 'รายงานสารสนเทศ', '#/reports?tab=info']].map(([k, l, h]) => `<button data-action="go" data-href="${h}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-      if (!Store.isAdmin() || q.tab === 'info') { const pg = InfoReport.page(q); if (Store.isAdmin()) pg.html = tabs('info') + pg.html; return pg; }
+      const tabs = (cur) => `<div class="tabs no-print">${[['info', 'รายงานสารสนเทศ', '#/reports'], ['room', 'สรุปตามห้อง', '#/reports?tab=room']].map(([k, l, h]) => `<button data-action="go" data-href="${h}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      if (!Store.isAdmin() || q.tab !== 'room') { const pg = InfoReport.page(q); if (Store.isAdmin()) pg.html = tabs('info') + pg.html; return pg; }
       const pg = Pages.reports(q); pg.html = tabs('room') + pg.html; return pg;
     }
     if (parts[0] === 'settings') return Pages.settings(q);

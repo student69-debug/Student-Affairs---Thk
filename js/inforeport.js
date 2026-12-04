@@ -192,7 +192,7 @@
   }
   // discipline checks outside this month load first (main.js render waits)
   function need(q) {
-    if (!allowed() || !window.DisciplineApp || !Store.loaded.has('discipline') || (Store.isAdmin() && q.tab !== 'info')) return null;
+    if (!allowed() || !window.DisciplineApp || !Store.loaded.has('discipline') || (Store.isAdmin() && q.tab === 'room')) return null;
     const o = opts(q);
     return o.topics.includes('disc') ? Store.ensureDiscipline(`r:${o.from}:${o.to}`, o.from, o.to) : null;
   }

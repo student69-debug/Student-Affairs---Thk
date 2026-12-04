@@ -949,7 +949,7 @@
     });
     const cols = [on('behavior') && ['avg', 'คะแนนเฉลี่ย'], on('behavior') && ['watch', 'เฝ้าระวัง'], on('behavior') && ['high', 'เสี่ยงสูง'], on('care') && ['risk', 'คัดกรองเสี่ยง/มีปัญหา'], on('care') && ['visit', 'เยี่ยมบ้านแล้ว'], on('counsel') && ['counsel', 'ให้คำปรึกษา (ครั้ง)']].filter(Boolean);
     const table = `<table class="tbl"><thead><tr><th>${perStudent ? 'นักเรียน' : 'ชั้น / ห้อง'}</th>${perStudent ? '' : '<th class="num">จำนวน</th>'}${cols.map((c) => `<th class="num">${c[1]}</th>`).join('')}</tr></thead><tbody>
-      ${rows.map((x) => `<tr>${perStudent ? `<td>${Apps.sLink(x.k)}</td>` : `<td><a href="#/reports?grade=${x.list[0].grade}&room=${x.list[0].room}">${x.k}</a></td><td class="num">${x.n}</td>`}
+      ${rows.map((x) => `<tr>${perStudent ? `<td>${Apps.sLink(x.k)}</td>` : `<td><a href="#/reports?tab=room&grade=${x.list[0].grade}&room=${x.list[0].room}">${x.k}</a></td><td class="num">${x.n}</td>`}
       ${cols.map(([c]) => `<td class="num">${c === 'avg' && perStudent ? meter(x.avg) : c === 'visit' && perStudent ? (x.visit ? 'แล้ว' : '—') : x[c]}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="9">${empty('ไม่มีข้อมูล')}</td></tr>`}</tbody></table>`;
     window.__report = { cols, rows, perStudent };
     const sel = (name, opts, cur, all) => `<select class="select" data-report="${name}" aria-label="${name === 'grade' ? 'ระดับชั้น' : 'ห้อง'}"><option value="">${all}</option>${opts.map((o) => `<option value="${o}" ${String(o) === cur ? 'selected' : ''}>${name === 'grade' ? 'ม.' : 'ห้อง '}${o}</option>`).join('')}</select>`;
@@ -959,7 +959,7 @@
         <span class="badge b-info">ภาคเรียนที่ ${Store.s.term}/${Store.s.year}</span><span class="muted small" style="margin-left:auto">ดึงข้อมูลจากทุกแอป · ${perStudent ? 'รายคน' : 'รายห้อง'}</span></div>
         <div class="tbl-wrap">${table}</div></div>`,
       after() { document.querySelectorAll('[data-report]').forEach((el) => el.addEventListener('change', () => {
-        const p = new URLSearchParams(); document.querySelectorAll('[data-report]').forEach((x) => x.value && p.set(x.dataset.report, x.value)); location.hash = '#/reports?' + p.toString(); })); } };
+        const p = new URLSearchParams({ tab: 'room' }); document.querySelectorAll('[data-report]').forEach((x) => x.value && p.set(x.dataset.report, x.value)); location.hash = '#/reports?' + p.toString(); })); } };
   }
   function reportExport() {
     const { cols, rows, perStudent } = window.__report;
