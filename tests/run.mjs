@@ -59,6 +59,10 @@ const tests = {
     assert.match(h, /ชื่อนี้มีบัญชีอยู่แล้ว: old@thk\.ac\.th/); assert.equal((h.match(/ชื่อนี้มีบัญชีอยู่แล้ว/g) || []).length, 1);
     assert.doesNotMatch(h, /x<b>@/);
   },
+  'routes: an unknown address (e.g. #access_token=… after a first Google sign-in) opens the home page, not "ไม่พบหน้า" (4 Dec 2026)': () => {
+    const m = read('main.js'), r = m.slice(m.indexOf('function route('), m.indexOf('function route(') + 4000);
+    assert.doesNotMatch(r, /ไม่พบหน้าที่ต้องการ/); assert.match(r, /setRoute\('#\/'\);\s*return Pages\.home\(\{\}\)/);
+  },
   'leave pickup photo: live camera only, no file picker in the parent leave form (4 Dec 2026)': () => {
     const f = read('parent.js'), form = f.slice(f.indexOf('function openLeave'), f.indexOf('function showDoc'));
     assert.doesNotMatch(form, /type="file"/); assert.match(form, /liveCamField\(/); assert.match(form, /cam\.empty\(\)/);

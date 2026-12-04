@@ -264,7 +264,10 @@
       if (a && Store.s.apps[a.id] !== false && Store.appOk(a.id)) return a.page(q);
       return { title: 'ไม่พบแอป', html: `<div class="card">${UI.empty('แอปนี้ไม่ได้เปิดใช้งาน', 'package-x')}</div>` };
     }
-    return { title: 'ไม่พบหน้า', html: `<div class="card">${UI.empty('ไม่พบหน้าที่ต้องการ', 'map-pin-off')}</div>` };
+    // anything else (a first sign-in comes back with #access_token=… from Google / the confirm e-mail, or #/parent / #/tv from the
+    // sign-in tabs, or an old link) → the home page, never "ไม่พบหน้า" (user's screenshot, 4 Dec 2026)
+    setRoute('#/');
+    return Pages.home({});
   }
 
   let myPhotoV = 0; // bumped after the photo changes so the top bar fetches it again
