@@ -384,6 +384,7 @@
     async notices() { return check(await sb.from('notices').select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(30)); },
     async noticesSeen() { return check(await sb.rpc('notices_seen')); },
     async adminTempPassword(user, password) { return check(await sb.rpc('admin_temp_password', { p_user: user, p_password: password })); },
+    async adminPushMany(users, title, body) { return check(await sb.rpc('admin_push_many', { p_users: users, p_title: title, p_body: body })); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
     async gateBoard() { return check(await sb.rpc('gate_board')) || []; },

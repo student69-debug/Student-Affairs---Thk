@@ -441,6 +441,7 @@
       <div class="bulk-bar" id="tf-bulk" hidden><b id="tf-n"></b>
         <button type="button" class="btn secondary sm" data-action="users-bulk-role">${icon('user-cog', 'i16')}เปลี่ยนบทบาท</button>
         <button type="button" class="btn secondary sm" data-action="users-bulk-apps">${icon('layout-grid', 'i16')}แอปที่ใช้ได้ / หน้าที่</button>
+        <button type="button" class="btn secondary sm" data-action="users-bulk-push">${icon('bell-ring', 'i16')}ส่งการแจ้งเตือน</button>
         <button type="button" class="btn ghost sm" id="tf-clear">ล้างที่เลือก</button></div>
       <div id="tf-out"></div>
       <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">${icon('user-plus', 'i16')} เพิ่มครู: ให้ครูกด "สมัครใช้งาน" ที่หน้าเข้าสู่ระบบ แล้วเลือกบทบาทให้ในตารางนี้ · ทุกการเปลี่ยนแปลงถูกบันทึกในแท็บประวัติ</div></div>`,
@@ -1224,6 +1225,21 @@
         picked.clear(); UI.toast(`เปลี่ยนบทบาทแล้ว ${n} คน`); App.render();
       } });
   }
+  // one notification to every ticked account (admin_push_many skips pending / parent and checks the admin role)
+  function bulkPushDialog() {
+    const l = D().users.filter((u) => picked.has(u.id) && !['pending', 'parent'].includes(u.role));
+    if (!l.length) return UI.toast('บัญชีที่เลือกยังไม่ได้อนุมัติ · ส่งไม่ได้');
+    UI.dialog({ title: `ส่งการแจ้งเตือนถึง ${l.length} คน`, size: 'sm', submitLabel: 'ส่งการแจ้งเตือน',
+      body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name || u.email)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
+        <div class="field"><label>หัวข้อ</label><input name="title" maxlength="80" required></div>
+        <div class="field"><label>ข้อความ</label><textarea name="body" maxlength="300" rows="3"></textarea></div>
+        <div class="help">ขึ้นในกระดิ่งของทุกคนที่เลือก และเด้งบนเครื่องที่เปิดการแจ้งเตือนไว้ · ห้ามใส่ชื่อหรือข้อมูลนักเรียน · บัญชีที่รออนุมัติไม่ได้รับ</div>`,
+      onSubmit: async (v) => {
+        const r = await Store.adminPushMany(l.map((u) => u.id), v.title, v.body);
+        picked.clear(); App.render();
+        UI.toast(`ส่งแล้ว ${r.people} คน · เด้งบนเครื่อง ${r.with_device} คน (ที่เหลือเห็นในกระดิ่งเมื่อเปิดระบบ)`);
+      } });
+  }
   // v: app_<id> / nurse_staff / counsel_staff / cctv_staff = '' (keep) | 'on' | 'off'; admins keep every app; teacher-only duties skip other roles
   function mergeApps(u, v) {
     const a = { ...(u.apps || {}) };
@@ -1437,5 +1453,5 @@
     });
   }
 
-  window.Pages = { usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();
