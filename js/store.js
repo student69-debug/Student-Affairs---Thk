@@ -547,11 +547,9 @@
       check(await sb.from(MAPS[kind].table).update(toRow(kind, patch)).eq('id', id));
       await this.refresh(kind, ...(kind === 'users' && this.isAdmin() ? ['history'] : []));
     },
-    async updateStudentFields(id, patch) {
-      const row = toRow('students', patch);
-      const r = check(await sb.from('students').update(row).eq('id', id).select('id'));
-      if (!r || !r.length) throw new Error('ไม่มีสิทธิ์แก้ไขนักเรียนคนนี้');
-      Object.assign(this.student(id) || {}, patch); // students come from students_list (mine / taught flags), so patch the copy in memory
+    // leave request phone → registry (4 Dec 2026): returns the stored number list; homeroom / own-grade head / admin (checked in the DB)
+    async leavePhoneToRegistry(id, field, mode, name) {
+      return check(await sb.rpc('leave_phone_to_registry', { p_id: id, p_field: field, p_mode: mode, p_name: name }));
     },
     async upsert(kind, list) {
       const rows = list.map((o) => toRow(kind, o));

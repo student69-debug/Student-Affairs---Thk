@@ -766,7 +766,7 @@ const tests = {
     Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     assert.doesNotMatch(ctx.LeaveApp.table(Store.data.leave), /doc-drive/);
   },
-  'leave phone: a pickup number is matched against the registry, new ones offered to own-grade heads only': () => {
+  'leave phone: a pickup number is matched against the registry, new ones offered to own-grade heads and the homeroom teacher': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, status: 'studying', mine: true, guardianPhone: '081-111-2222', motherPhone: '089-333-4444, 02-123-4567' },
       { id: '30002', first: 'ค', last: 'ง', grade: 5, room: 1, status: 'studying', mine: false }];
@@ -781,8 +781,13 @@ const tests = {
     assert.doesNotMatch(L.phoneHtml(known, true), /leave-phone/); assert.match(L.phoneHtml(known, true), /มีในทะเบียน \(มารดา\)/);
     Store.data.teacherGrades = [{ userId: 'h', grade: 5 }];
     assert.doesNotMatch(L.phoneHtml(fresh, true), /leave-phone/);
-    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 2 }];
     assert.doesNotMatch(L.phoneHtml(fresh, true), /leave-phone/); assert.match(L.phoneHtml(fresh, true), /เบอร์ใหม่/);
+    // 4 Dec 2026: the homeroom teacher of the room gets the button; the save goes through leave_phone_to_registry (number from the request)
+    Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
+    assert.match(L.phoneHtml(fresh, true), /data-action="leave-phone"/);
+    const src = fs.readFileSync(new URL('../js/leave.js', import.meta.url), 'utf8');
+    assert.match(src, /leavePhoneToRegistry\(x\.id, nameField/); assert.doesNotMatch(src, /updateStudentFields/);
   },
   'gate TV voice: the spoken sentence spells out the title, class and who picks up': () => {
     const say = ctx.Gate._test.sayText;

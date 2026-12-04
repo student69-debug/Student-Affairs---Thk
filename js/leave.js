@@ -7,7 +7,8 @@
   const PHONE_FIELDS = [['guardianPhone', 'ผู้ปกครอง'], ['motherPhone', 'มารดา'], ['fatherPhone', 'บิดา'], ['studentPhone', 'นักเรียน']];
   const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? d.replace(/(...)(...)(....)/, '$1-$2-$3') : String(p || ''); };
   // copying a phone into the registry: admins, and grade heads / deputies of the student's own grade (row level security on students says the same)
-  const canPhone = (s) => !!s && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade))));
+  // 4 Dec 2026: the homeroom teacher of the room too (database: leave_phone_to_registry checks again)
+  const canPhone = (s) => !!s && (Store.isAdmin() || Store.homeroomOf(s) || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade))));
   const D = () => Store.data;
   const all = () => D().leave || [];
   const picked = new Set(); // ticked requests (admin: delete many at once, 2 Dec 2026)
@@ -152,19 +153,19 @@
       dialog({ title: 'อัปเดตเบอร์โทรในทะเบียนนักเรียน', submitLabel: 'บันทึกลงทะเบียน', submitClass: 'primary',
         body: `<div>${esc(fullName(s) + ' ' + klass(s))}</div>
           <div class="notice">${icon('phone', 'i16')}<span>เบอร์จากคำขอออกนอกโรงเรียน${x.docNo ? ' ที่ ' + esc(x.docNo + '/' + x.docYear) : ''}: <b>${esc(ph)}</b> · ${esc(x.pickupName || '')}${rel ? ' (' + esc(rel) + ')' : ''}</span></div>
-          <div class="field"><label>บันทึกเป็นเบอร์ของ</label><select class="select" name="field">${PHONE_FIELDS.map(([f, who]) => `<option value="${f}" ${f === guess ? 'selected' : ''}>${esc(who)} · ตอนนี้: ${cur(f)}</option>`).join('')}</select></div>
+          <div class="field"><label>บันทึกเป็นเบอร์ของ</label><select class="select" name="field">${PHONE_FIELDS.filter(([f]) => f !== 'studentPhone').map(([f, who]) => `<option value="${f}" ${f === guess ? 'selected' : ''}>${esc(who)} · ตอนนี้: ${cur(f)}</option>`).join('')}</select></div>
           <div class="field"><label>วิธีบันทึก</label><select class="select" name="mode"><option value="add">เพิ่มต่อจากเบอร์เดิม (เก็บเบอร์เดิมไว้)</option><option value="replace">แทนเบอร์เดิม</option></select></div>
           <label class="check"><input type="checkbox" name="name" value="1"> ตั้งชื่อ${esc('ผู้ปกครอง / บิดา / มารดา')}ในทะเบียนเป็น <b>${esc(x.pickupName || '—')}</b> ด้วย</label>
-          <div class="muted small">บันทึกลงทะเบียนนักเรียนและประวัติการแก้ไข · หัวหน้าระดับแก้ได้เฉพาะระดับชั้นที่ดูแล (ฐานข้อมูลตรวจซ้ำ)</div>`,
+          <div class="muted small">บันทึกลงทะเบียนนักเรียนและประวัติการแก้ไข · ครูที่ปรึกษาแก้ได้เฉพาะห้องที่ปรึกษา หัวหน้าระดับเฉพาะระดับชั้นที่ดูแล (ฐานข้อมูลตรวจซ้ำ)</div>`,
         onSubmit: async (v) => {
           const old = String(s[v.field] || '').trim();
           const val = v.mode === 'add' && old ? old + ', ' + ph : ph;
           const nameField = { guardianPhone: 'guardian', fatherPhone: 'father', motherPhone: 'mother' }[v.field];
           const patch = { [v.field]: val };
           if (v.name && nameField && x.pickupName) patch[nameField] = x.pickupName + (nameField === 'guardian' && rel ? ` (${rel})` : '');
-          await Store.updateStudentFields(s.id, patch);
-          const who = PHONE_FIELDS.find(([f]) => f === v.field)[1];
-          await Store.log(s.id, 'แก้ไขข้อมูล', `เบอร์โทร${who} ${v.mode === 'add' && old ? 'เพิ่ม' : 'เป็น'} ${ph}${patch[nameField] ? ' · ชื่อ' + who + ' ' + patch[nameField] : ''} (จากคำขอออกนอกโรงเรียน${x.docNo ? ' ที่ ' + x.docNo + '/' + x.docYear : ''})`);
+          // the database takes the number / name from the request itself and writes the history line
+          patch[v.field] = await Store.leavePhoneToRegistry(x.id, nameField, v.mode, !!v.name);
+          Object.assign(s, patch);
           toast('บันทึกเบอร์ลงทะเบียนแล้ว'); App.render();
         } });
     },
