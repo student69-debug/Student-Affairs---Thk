@@ -1124,6 +1124,23 @@ const tests = {
     assert.deepEqual(Array.from(L.forMe()).map((x) => x.id), ['b']); assert.equal(L.loaded(), false);
     await L.load(); assert.equal(L.loaded(), true);
   },
+  'discipline live check (4 Dec 2026): a draft never reaches the grade head, the student page or the report; taps are saved and the live link is closed': () => {
+    fresh();
+    const A = ctx.DisciplineApp;
+    Store.data.students.push({ id: '30002', first: 'ค', last: 'ง', grade: 4, room: 12, no: 2, status: 'studying' });
+    const c = { id: 'd1', grade: 4, room: 12, day: '2026-12-04', at: '2026-12-04T02:00:00Z', term: Store.termKey(), status: 'draft', items: ['hair'], by: 'ครู', updatedAt: 'u',
+      results: [{ student_id: '30002', r: { hair: 'fail' }, m: { hair: '<b>ครู ข</b>' }, note: '' }], decisions: [] };
+    Store.data.discipline = [c];
+    Store.data.teacherGrades = [{ userId: 'g', grade: 4 }];
+    Store.profile = { id: 'g', role: 'grade_head', name: 'x' };
+    const h = A.checksTable([c]);
+    assert.doesNotMatch(h, /data-action="discipline-review"/); assert.match(h, /กำลังตรวจ/);
+    assert.equal(A.forMe().length, 0); assert.equal(A.list('30002').length, 0);
+    const src = read('discipline.js');
+    assert.ok(src.includes("Store.markDiscipline({ grade, room: rm, day, ...p })"));
+    assert.ok(src.includes("filter: 'day=eq.' + day") && src.includes('Store.sb.removeChannel(chan)'));
+    assert.ok(read('inforeport.js').includes("c.status !== 'draft'"));
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

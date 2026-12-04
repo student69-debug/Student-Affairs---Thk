@@ -683,6 +683,8 @@
     },
     leaveUrls(paths) { return signCached('leave-photos', paths); },
     // ตรวจระเบียบวินัย (3 Dec 2026): homeroom saves pass / fail, the grade head decides warn / deduct; no behaviour points
+    // one tap of the live check (4 Dec 2026): saved at once into the shared draft; returns the draft's results
+    async markDiscipline(p) { return check(await sb.rpc('discipline_mark', { p })); },
     async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.pull('discipline', id); return id; },
     async reviewDiscipline(id, p) { check(await sb.rpc('discipline_review', { p_id: id, p })); await this.pull('discipline', id); },
     /* ---- บุหรี่ / สารเสพติด: writes go through functions (a deduction also lands in behaviour records) ---- */

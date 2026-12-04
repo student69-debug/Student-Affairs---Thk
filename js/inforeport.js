@@ -128,7 +128,7 @@
     },
     disc(o, ok, rng) {
       const TP = new Map(DisciplineApp.TOPICS);
-      const checks = (D().discipline || []).filter((c) => rng(c.day) && o.grades.includes(Number(c.grade)) && (!o.grade || Number(c.grade) === o.grade) && (!o.room || Number(c.room) === o.room));
+      const checks = (D().discipline || []).filter((c) => c.status !== 'draft' && rng(c.day) && o.grades.includes(Number(c.grade)) && (!o.grade || Number(c.grade) === o.grade) && (!o.room || Number(c.room) === o.room));
       const fails = checks.flatMap((c) => (c.results || []).flatMap((r) => Object.entries(r.r || {}).filter(([, v]) => v === 'fail').map(([t]) => ({ t, g: Number(c.grade), sid: r.student_id }))));
       const by = count(fails, (f) => f.t);
       const gs = o.grade ? [o.grade] : o.grades;

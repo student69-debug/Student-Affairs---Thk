@@ -13,7 +13,7 @@
   const label = (k) => TL[k] || k;
   const RES = { pass: ['ผ่าน', 'b-success'], fail: ['ไม่ผ่าน', 'b-danger'] };
   const DEC = { warn: ['ตักเตือน', 'b-warning'], deduct: ['ตัดคะแนน', 'b-danger'] };
-  const STATUS = { submitted: ['รอหัวหน้าระดับ', 'b-warning'], reviewed: ['ตรวจสอบแล้ว', 'b-success'] };
+  const STATUS = { draft: ['กำลังตรวจ (ยังไม่ส่ง)', 'b-info'], submitted: ['รอหัวหน้าระดับ', 'b-warning'], reviewed: ['ตรวจสอบแล้ว', 'b-success'] };
   const badge = ([l, c]) => `<span class="badge ${c}">${esc(l)}</span>`;
   const room = (x) => `ม.${x.grade}/${x.room}`;
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
@@ -28,7 +28,7 @@
   // one student's row: nothing marked = not checked, any fail = failed, else passed
   const stateOf = (r) => { const v = Object.values((r && r.r) || {}); return !v.length ? '' : v.includes('fail') ? 'fail' : 'pass'; };
   const decOf = (c, sid) => ((c.decisions || []).find((d) => d.student_id === sid) || {}).decision || '';
-  const failed = (c) => (c.results || []).filter((r) => stateOf(r) === 'fail').map((r) => ({ studentId: r.student_id, topics: Object.keys(r.r).filter((k) => r.r[k] === 'fail'), note: r.note || '', decision: decOf(c, r.student_id), check: c, day: c.day, at: c.at, term: c.term }));
+  const failed = (c) => (c.status === 'draft' ? [] : c.results || []).filter((r) => stateOf(r) === 'fail').map((r) => ({ studentId: r.student_id, topics: Object.keys(r.r).filter((k) => r.r[k] === 'fail'), note: r.note || '', decision: decOf(c, r.student_id), check: c, day: c.day, at: c.at, term: c.term }));
   const roomStudents = (c) => {
     const st = Store.activeStudents().filter((s) => s.grade === Number(c.grade) && s.room === Number(c.room));
     (c.results || []).forEach((r) => { const s = Store.student(r.student_id); if (s && !st.includes(s)) st.push(s); }); // left the room since
@@ -47,7 +47,7 @@
   const editable = (grade, rm, day) => rooms().some(([g, r]) => g === Number(grade) && r === Number(rm)) && day >= new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10) && day <= today();
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
   // grade heads / deputies of the check's grade and admins decide (discipline_review checks the same)
-  const canReview = (x) => !!x.status && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))));
+  const canReview = (x) => !!x.status && x.status !== 'draft' && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))));
   // rooms this person may inspect: homeroom teachers their own rooms, everyone else every room
   function rooms() {
     const own = Store.myRooms().map((t) => [Number(t.grade), Number(t.room)]);
@@ -109,13 +109,16 @@
       const c = all().find((x) => x.grade === grade && x.room === rm && x.day === day) || null;
       const ro = !editable(grade, rm, day);
       const again = !ro && c && c.status === 'reviewed'; // edit after the head confirmed → back to the head
+      // two homeroom teachers check together (user, 4 Dec 2026): until it is sent, every tap is saved at once and the other screen follows live
+      const live = !ro && (!c || c.status === 'draft');
       const base = c || { grade, room: rm, day, items: TOPICS.map((t) => t[0]), results: [], decisions: [] };
       const old = new Map((base.results || []).map((r) => [r.student_id, r]));
       const st = roomStudents(base);
       const d = dialog({ title: `ตรวจระเบียบวินัย ${room(base)} · ${fmtDate(day)}`, size: 'lg', accent: true,
-        submitLabel: again ? 'บันทึกและส่งให้หัวหน้าระดับตรวจสอบใหม่' : c ? 'บันทึกและส่งให้หัวหน้าระดับ' : 'ส่งให้หัวหน้าระดับ', submitClass: 'accent', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
+        submitLabel: again ? 'บันทึกและส่งให้หัวหน้าระดับตรวจสอบใหม่' : c && !live ? 'บันทึกและส่งให้หัวหน้าระดับ' : 'ส่งให้หัวหน้าระดับ', submitClass: 'accent', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
         body: `<div class="form-grid">
           ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${again ? '<br>แก้ไขได้ — บันทึกแล้วผลจะกลับไปให้หัวหน้าระดับตรวจสอบใหม่ (คนที่ยังไม่ผ่านคงผลเดิมไว้)' : ''}${ro ? '<br>ดูอย่างเดียว (แก้ได้เฉพาะห้องที่ดูแล ภายใน 60 วัน)' : ''}</span></div></div>` : ''}
+          ${live ? `<div class="field full"><div class="notice success" id="dc-live">${icon('radio', 'i16')}<span>ตรวจพร้อมกันได้ — ทุกช่องที่กดบันทึกทันที ครูที่ปรึกษาอีกคนที่เปิดห้องนี้วันเดียวกันจะเห็นทันที เมื่อตรวจครบกด "ส่งให้หัวหน้าระดับ" <b class="dc-live-st">กำลังเชื่อมต่อ…</b></span></div></div>` : ''}
           <div class="field full"><label>หัวข้อการตรวจระเบียบ</label><div class="checks">${TOPICS.map(([k, l]) => `<label><input type="checkbox" name="it" value="${k}" ${(base.items || []).includes(k) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${esc(l)}</label>`).join('')}</div></div>
           <div class="field full"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><label style="margin:0">ผลการตรวจ <span class="muted small">กดช่อง: — → ผ่าน → ไม่ผ่าน</span></label>${ro ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="dc-allpass">${icon('check-check', 'i16')}ผ่านทั้งหมด</button><button type="button" class="btn sm ghost" id="dc-clear">${icon('rotate-ccw', 'i16')}ยกเลิกทั้งหมด</button></span>`}</div>
             <div id="dc-grid" class="tbl-wrap"></div><div class="notice" id="dc-sum" style="margin-top:8px"></div></div>
@@ -129,7 +132,7 @@
           const ab = absentOf({ ...base, results: res }, st);
           const abText = ab.length ? `\n\nนักเรียนที่ไม่ได้ตรวจ ${ab.length} คน จะแจ้งหัวหน้าระดับว่า "ไม่มาเรียน / ขาดเรียน":\n${ab.slice(0, 12).map((a) => `${a.s.no}. ${fullName(a.s)}`).join('\n')}${ab.length > 12 ? `\nและอีก ${ab.length - 12} คน` : ''}` : '';
           if (!(await UI.confirm(sumHtml(n).replace(/<\/?b>/g, '') + abText, { title: again ? `แก้ผลตรวจ ${room(base)} และส่งให้หัวหน้าระดับตรวจสอบใหม่?` : `ส่งผลตรวจ ${room(base)} ให้หัวหน้าระดับ?`, ok: 'ส่งผลตรวจ', tone: ab.length ? 'warn' : 'info' }))) return false;
-          await Store.saveDiscipline({ grade, room: rm, day, items: it, results: res, note: v.note.trim(), seen: c ? c.updatedAt : undefined });
+          await Store.saveDiscipline({ grade, room: rm, day, items: it, results: res, note: v.note.trim(), seen: c && !live ? c.updatedAt : undefined });
           toast(`ส่งผลตรวจ ${room(base)} แล้ว · รอหัวหน้าระดับตรวจสอบ`);
           App.render();
         } });
@@ -164,18 +167,82 @@
       };
       form.addEventListener('click', (e) => {
         const b = e.target.closest('.dc-cell');
-        if (b && !ro) { const o = ['', 'pass', 'fail']; setCell(b, o[(o.indexOf(b.dataset.v || '') + 1) % 3]); sum(); return; }
+        if (b && !ro) { const o = ['', 'pass', 'fail']; setCell(b, o[(o.indexOf(b.dataset.v || '') + 1) % 3]); sum(); if (live) sendCells([b]); return; }
         // undo: every cell back to — (notes stay), user 3 Dec 2026
         if (e.target.closest('#dc-clear')) {
-          const clear = () => { form.querySelectorAll('.dc-cell').forEach((x) => setCell(x, '')); sum(); };
+          const clear = () => { const had = [...form.querySelectorAll('.dc-cell')].filter((x) => x.dataset.v); had.forEach((x) => setCell(x, '')); sum(); if (live) sendCells(had); };
           if (![...form.querySelectorAll('.dc-cell')].some((x) => x.dataset.v)) return;
           UI.confirm('ทุกช่องจะกลับเป็น — (ไม่ได้ตรวจ = ไม่มาเรียน)\nหมายเหตุที่พิมพ์ไว้ไม่หาย', { title: 'ยกเลิกผลตรวจทั้งหมด?', ok: 'ยกเลิกทั้งหมด', cancel: 'ไม่ใช่', tone: 'warn' }).then((y) => { if (y) clear(); });
           return;
         }
-        if (e.target.closest('#dc-allpass')) { form.querySelectorAll('.dc-cell').forEach((x) => { if (!x.dataset.v) setCell(x, 'pass'); }); sum(); }
+        if (e.target.closest('#dc-allpass')) { const ch = [...form.querySelectorAll('.dc-cell')].filter((x) => !x.dataset.v); ch.forEach((x) => setCell(x, 'pass')); sum(); if (live) sendCells(ch); }
       });
-      form.querySelectorAll('[name=it]').forEach((x) => x.addEventListener('change', draw));
+      form.querySelectorAll('[name=it]').forEach((x) => x.addEventListener('change', () => { draw(); if (live && ticked().length) send({ items: ticked() }, []); }));
       draw();
+      if (!live) return;
+      /* ---- live: save each tap, follow the other teacher (Supabase Realtime, only while this dialog is open) ---- */
+      const pend = new Map(), timers = new Map();
+      let seq = 0, chan = null, lastId = c ? c.id : null;
+      const kOf = (sid, t) => sid + '|' + t;
+      const liveSt = (t) => { const x = form.querySelector('.dc-live-st'); if (x) x.textContent = t; };
+      function send(p, keys) {
+        const my = ++seq; keys.forEach((k) => pend.set(k, my));
+        Store.markDiscipline({ grade, room: rm, day, ...p })
+          .then((row) => { lastId = row.id; keys.forEach((k) => { if (pend.get(k) === my) pend.delete(k); }); apply(row, false); })
+          .catch((e) => { keys.forEach((k) => { if (pend.get(k) === my) pend.delete(k); }); toast('บันทึกไม่สำเร็จ: ' + e.message, 'error'); });
+      }
+      function sendCells(bs) {
+        if (!bs.length) return;
+        for (let i = 0; i < bs.length; i += 400) { const part = bs.slice(i, i + 400); send({ cells: part.map((x) => ({ s: x.dataset.f, t: x.dataset.t, v: x.dataset.v || '' })) }, part.map((x) => kOf(x.dataset.f, x.dataset.t))); }
+      }
+      // the server's copy (own answer or the other teacher's change) onto the grid; cells / notes still being saved here are left alone
+      function apply(row, remote) {
+        if (!form.isConnected || !row) return;
+        if (remote && row.status && row.status !== 'draft') {
+          form.querySelectorAll('.dc-cell, .dc-note, [name=it], [name=note], #dc-allpass, #dc-clear, .dialog-foot [type=submit]').forEach((x) => { x.disabled = true; });
+          liveSt('· ส่งให้หัวหน้าระดับแล้วจากอีกเครื่อง (ปิดหน้าต่างนี้ได้)'); toast(`ผลตรวจ ${room(base)} ถูกส่งให้หัวหน้าระดับแล้ว`, 'info'); return;
+        }
+        const its = Array.isArray(row.items) ? row.items : null;
+        if (its && !pend.size && its.join() !== ticked().join()) { form.querySelectorAll('[name=it]').forEach((x) => { x.checked = its.includes(x.value); }); draw(); }
+        const res = new Map((row.results || []).map((r) => [r.student_id, r]));
+        form.querySelectorAll('.dc-cell').forEach((b) => {
+          if (pend.has(kOf(b.dataset.f, b.dataset.t))) return;
+          const r = res.get(b.dataset.f) || {}, v = (r.r || {})[b.dataset.t] || '', by = (r.m || {})[b.dataset.t];
+          if ((b.dataset.v || '') !== v) setCell(b, v);
+          b.title = by ? 'กดล่าสุดโดย ' + by : '';
+        });
+        form.querySelectorAll('.dc-note').forEach((i) => { if (document.activeElement === i || pend.has('n|' + i.dataset.f)) return; i.value = (res.get(i.dataset.f) || {}).note || ''; });
+        const rn = form.querySelector('[name=note]');
+        if (rn && document.activeElement !== rn && typeof row.note === 'string') rn.value = row.note;
+        sum();
+        if (remote) liveSt('· อัปเดตจากอีกเครื่อง ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      }
+      form.addEventListener('input', (e) => {
+        const i = e.target.closest('.dc-note'); if (!i) return;
+        const sid = i.dataset.f, k = 'n|' + sid; pend.set(k, -1);
+        clearTimeout(timers.get(sid));
+        timers.set(sid, setTimeout(() => send({ notes: [{ s: sid, n: i.value.trim() }] }, [k]), 700));
+      });
+      const rn = form.querySelector('[name=note]');
+      if (rn) rn.addEventListener('change', () => send({ room_note: rn.value.trim() }, []));
+      if (c) apply(c, false); // who tapped each cell (tooltips) for a draft opened again
+      Store.sb.auth.getSession().then(({ data }) => {
+        if (!form.isConnected) return;
+        if (data && data.session) Store.sb.realtime.setAuth(data.session.access_token);
+        chan = Store.sb.channel(`dc-${grade}-${rm}-${day}-${Date.now()}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'discipline_checks', filter: 'day=eq.' + day }, (pl) => {
+            const n = pl.new; if (n && Number(n.grade) === grade && Number(n.room) === rm) { lastId = n.id; apply(n, true); }
+          })
+          .subscribe((st) => liveSt(st === 'SUBSCRIBED' ? '· เชื่อมต่อแบบสดแล้ว' : st === 'CLOSED' ? '' : '· เชื่อมต่อแบบสดไม่ได้ ยังบันทึกได้ (ปิดแล้วเปิดใหม่เพื่อดูของครูอีกคน)'));
+      });
+      // closing the dialog ends the live link; the list shows the draft
+      const mo = new MutationObserver(() => {
+        if (form.isConnected) return;
+        mo.disconnect(); timers.forEach((t) => clearTimeout(t));
+        if (chan) Store.sb.removeChannel(chan);
+        if (lastId) Store.pull('discipline', lastId).then(() => App.render()).catch(() => {});
+      });
+      mo.observe(document.getElementById('dialog-root'), { childList: true });
     },
 
     // the grade head chooses warn / deduct for every student who failed (no points are taken)
