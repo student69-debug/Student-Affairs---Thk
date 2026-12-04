@@ -908,6 +908,11 @@ const tests = {
     const h = Pages.myRoomsHtml();
     assert.match(h, /ม\.4\/1/); assert.match(h, /ครู ก · ครู ข/); assert.match(h, /ทั้งหมด 2 คน/); assert.match(h, /ชาย 1/); assert.match(h, /หญิง 1/);
     assert.ok(h.indexOf('40001') < h.indexOf('40002')); assert.doesNotMatch(h, /40003|40100/); assert.doesNotMatch(h, /ข<b>/);
+    // 4 Dec 2026 cards: one per student, link to the page, guardian number tappable, no link nested in a link
+    Store.data.students[0].guardianPhone = '081-234-5678';
+    const c = Pages.myRoomsHtml();
+    assert.equal((c.match(/class="stu-card"/g) || []).length, 2); assert.match(c, /href="#\/student\/40002"/); assert.match(c, /href="tel:0812345678"/);
+    assert.doesNotMatch(c, /<a class="sc-link"[^>]*>[^<]*<a /);
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },

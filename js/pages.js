@@ -70,6 +70,20 @@
       <div class="grid g-dash">${cards.join('')}</div>`;
   }
 
+  // user, 4 Dec 2026: one card per student (round photo, status badge, info lines, footer) like a patient-card list
+  function stuCard(s) {
+    const beh = on('behavior') ? B() : null;
+    const sc = beh ? beh.score(s.id) : null, lv = sc == null ? null : scoreLevel(sc), last = beh ? beh.records(s.id)[0] : null;
+    const tel = UI.telLinks(s.guardianPhone || '');
+    return `<div class="stu-card">
+      <div class="sc-top">${avatar(s)}<div class="sc-name"><a class="sc-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? `<span class="muted small">(${esc(s.nick)})</span>` : ''}</div>
+        ${lv ? `<span class="badge ${lv.cls}">${esc(lv.label)}</span>` : ''}</div>
+      <div class="sc-info"><div><span>รหัสนักเรียน:</span> <b class="mono">${esc(s.id)}</b></div>
+        <div><span>เลขที่:</span> ${esc(s.no || '—')} · <span>เพศ:</span> ${SEX[sexOf(s)]}</div>
+        <div class="sc-tel"><span>ผู้ปกครอง:</span> ${s.guardianPhone ? tel : '<span class="muted">—</span>'}</div></div>
+      ${beh ? `<div class="sc-foot"><span>${icon('award', 'i16')} คะแนน ${sc}</span><span>${icon('calendar', 'i16')} ล่าสุด: ${last ? fmtDate(last.at) : 'ยังไม่มีบันทึก'}</span></div>` : ''}
+    </div>`;
+  }
   // homeroom teachers' request (28 Nov 2026): the home page starts with my own room(s): advisors, counts, every student with photo
   function myRoomsHtml() {
     return Store.myRooms().map((t) => {
@@ -81,7 +95,7 @@
           <a class="small" href="${Apps.hashOf('#/search', { grade: t.grade, room: t.room })}">ดูแบบรายการ ${icon('chevron-right', 'i16')}</a></div>
         <div class="card-body my-room-info"><div><span class="muted small">ครูที่ปรึกษา</span><div>${advisors.length ? advisors.map(esc).join(' · ') : '<span class="muted">ยังไม่มีในทะเบียน</span>'}</div></div>
           <div class="chips"><span class="badge b-navy">ทั้งหมด ${list.length} คน</span><span class="badge b-info">ชาย ${n('m')}</span><span class="badge b-danger">หญิง ${n('f')}</span>${n('x') ? `<span class="badge b-neutral">ไม่ระบุ ${n('x')}</span>` : ''}</div></div>
-        ${list.length ? `<div class="stu-grid">${list.map((s) => `<a class="stu-tile" href="#/student/${esc(s.id)}">${avatar(s)}<span class="no">เลขที่ ${esc(s.no || '—')}</span><span class="nm">${esc(fullName(s))}</span>${s.nick ? `<span class="nick">(${esc(s.nick)})</span>` : ''}</a>`).join('')}</div>` : empty('ยังไม่มีนักเรียนในห้องนี้', 'users')}</div>`;
+        ${list.length ? `<div class="stu-grid">${list.map(stuCard).join('')}</div>` : empty('ยังไม่มีนักเรียนในห้องนี้', 'users')}</div>`;
     }).join('');
   }
   function home(q = {}) {
