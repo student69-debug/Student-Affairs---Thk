@@ -191,25 +191,36 @@
         <div class="field"><label>เกี่ยวข้องเป็น</label><input class="input" name="pickupRelation" maxlength="100" placeholder="บิดา มารดา ญาติ"></div>
         <div class="field"><label>เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input class="input" name="pickupPhone" required ${UI.numAttrs('phone')}></div>
         ${L().plateField()}
+        <div class="field full"><label>ถ่ายรูปผู้ปกครองที่มารับ <span class="req">*</span></label><input class="input" type="file" name="pickupPic" accept="image/*" capture="environment" style="padding-top:6px">
+          <div class="muted small">นักเรียนถ่ายรูปผู้ปกครองที่มารับ ให้เห็นหน้าชัด ครูที่ปรึกษาใช้ตรวจว่าเป็นผู้ปกครองจริง</div>
+          <img class="photo-preview" alt="ตัวอย่างรูปผู้มารับ" hidden style="max-width:100%;max-height:280px;object-fit:contain;border-radius:8px;margin-top:6px"></div>
         ${L().signField('ผู้ปกครอง')}</div>
         <div class="notice">${icon('info', 'i16')}<span>ยื่นได้วันละ 1 ครั้งต่อนักเรียน (ยื่นผิดให้ยกเลิกคำขอเดิมก่อน) · คำขอจะส่งให้ครูที่ปรึกษาก่อน แล้วจึงถึงหัวหน้าระดับ ติดตามสถานะได้ที่หน้านี้</span></div>`,
       onSubmit: async (v) => {
         // the parent signs on screen; the file goes in first under a new request id, the database checks it is theirs (user, 2 Dec 2026)
         const plate = L().plateValue(v);
         if (plate === null) { UI.toast('ทะเบียนรถ: กรอกหมวด เลขทะเบียน และจังหวัดให้ครบ หรือเว้นว่างทั้งหมด'); return false; }
+        const pic = dlg.form.pickupPic.files[0];
+        if (!pic) { UI.toast('ถ่ายรูปผู้ปกครองที่มารับก่อน'); return false; }
         if (pad.empty()) { UI.toast('ผู้ปกครองลงลายมือชื่อก่อน'); return false; }
         // one request per student per day (user, 2 Dec 2026; the database refuses too) — told before the signature is uploaded
         if (leaves.some((x) => x.student_id === sid && x.leave_date === v.leaveDate && x.status !== 'cancelled')) { UI.toast('นักเรียนคนนี้มีคำขอของวันที่นี้แล้ว (ยื่นได้วันละ 1 ครั้ง ถ้ายื่นผิดให้ยกเลิกคำขอเดิมก่อน)'); return false; }
         const id = crypto.randomUUID(), sign = `${id}/parent-sign-${Date.now().toString(36)}.jpg`;
         const up = await Store.sb.storage.from('leave-photos').upload(sign, await pad.blob(), { contentType: 'image/jpeg', cacheControl: '3600' });
         if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
-        await Store.parentLeaveSave({ id, parent_sign: sign, student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
+        // the pickup photo taken by the student (user, 4 Dec 2026): the homeroom teacher checks it is really the parent
+        const photo = `${id}/pickup-${Date.now().toString(36)}.jpg`;
+        const up2 = await Store.sb.storage.from('leave-photos').upload(photo, await UI.shrinkImage(pic, 1280, 0.82), { contentType: 'image/jpeg', cacheControl: '3600' });
+        if (up2.error) throw new Error('ส่งรูปผู้มารับไม่สำเร็จ: ' + up2.error.message);
+        await Store.parentLeaveSave({ id, parent_sign: sign, pickup_photo: photo, student_id: sid, leave_date: v.leaveDate, out_plan: v.outPlan, back_plan: v.returns === 'false' ? '' : v.backPlan, returns: v.returns === 'other' ? 'other' : v.returns === 'true', reason: v.reason,
           detail: v.detail.trim(), pickup_name: v.pickupName.trim(), pickup_relation: v.pickupRelation.trim(), pickup_phone: v.pickupPhone.trim(), pickup_plate: plate });
-        Store.driveSync('leave-photos', sign); // Drive copy, like every picture
+        Store.driveSync('leave-photos', sign); Store.driveSync('leave-photos', photo); // Drive copy, like every picture
         UI.toast('ยื่นคำขอแล้ว · รอครูที่ปรึกษาให้ความเห็น');
         render(gate);
       } });
     pad = L().signPad(dlg.form);
+    const pin = dlg.form.pickupPic, prev = dlg.form.querySelector('.photo-preview');
+    pin.addEventListener('change', () => { const f = pin.files[0]; if (f) { prev.src = URL.createObjectURL(f); prev.hidden = false; } });
     // going home = no time back (user, 2 Dec 2026)
     const ret = document.querySelector('#dialog-root [name="returns"]'), back = document.getElementById('pv-back');
     const sync = () => { back.hidden = ret.value === 'false'; if (back.hidden) back.querySelector('input').value = ''; };

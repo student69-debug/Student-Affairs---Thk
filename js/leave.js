@@ -55,6 +55,9 @@
     const h = one(x.parentSign, x.pickupName, 'ผู้ปกครอง') + one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : 'หัวหน้าระดับ');
     return h ? `<div class="lv-signs">${h}</div>` : '';
   }
+  // the photo of who picks up, taken by the student when filing (user, 4 Dec 2026)
+  const pickupPicHtml = (x) => (x.pickupPhoto ? `<div class="field full"><label>รูปผู้ปกครองที่มารับ (นักเรียนถ่ายตอนยื่นคำขอ) · ตรวจว่าเป็นผู้ปกครองจริง</label>${UI.picImg('leave-photos', x.pickupPhoto, 'alt="รูปผู้ปกครองที่มารับ" style="max-width:100%;max-height:320px;object-fit:contain;border-radius:8px"')}</div>`
+    : '<div class="muted small">คำขอนี้ไม่มีรูปผู้มารับ (ยื่นก่อนวันที่ 4 ธ.ค. 2569)</div>');
   /* signature pad (finger, stylus or mouse): white JPEG so it prints and fits the photo bucket */
   function signPad(root) {
     const c = root.querySelector('canvas.sign-pad'), g = c.getContext('2d');
@@ -233,7 +236,7 @@
       const x = all().find((y) => y.id === id);
       if (!x) return;
       const go = async (note) => { await Store.leaveAction(id, a, note); toast(ACT[a] + ' แล้ว'); App.render(); };
-      // step 2 (user, 26 Nov 2026): a photo of who picks the student up comes first, then the approval
+      // step 2: signature (the pickup photo comes from the student since 4 Dec 2026)
       if (a === 'approve2') { this.approveWithPhoto(x); return; }
       if (a === 'approve1') { this.approveWithSign(x); return; }
       if (a === 'reject' || a === 'cancel') {
@@ -251,7 +254,7 @@
       const sub = standIn(x), many = sub && advisorsOf(s) >= 2;
       const d = dialog({ title: sub ? 'เห็นควรอนุญาต แทนครูที่ปรึกษา' : 'ความเห็นครูที่ปรึกษา · เห็นควรอนุญาต', submitLabel: 'เห็นควรอนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>
-          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}${signsHtml(x)}
+          ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}${pickupPicHtml(x)}${signsHtml(x)}
           ${sub ? `<div class="field full"><label>เหตุผลที่อนุญาตแทน ${many ? '<span class="req">*</span>' : ''}</label><input class="input" name="why" maxlength="200" ${many ? 'required' : ''} placeholder="เช่น ครูที่ปรึกษาลาป่วย / ไปราชการ"></div>` : ''}${signField(sub ? 'ผู้อนุญาตแทนครูที่ปรึกษา' : 'ครูที่ปรึกษา')}`,
         onSubmit: async (v) => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
@@ -260,27 +263,21 @@
         } });
       pad = signPad(d.form); UI.hydratePhotos(d.form); // the parent's signature
     },
-    approveWithPhoto(x) {
+    approveWithPhoto(x) { // step 2: signature only since 4 Dec 2026 (the student takes the pickup photo when filing)
       const s = Store.student(x.studentId);
-      const d = dialog({ title: 'อนุญาต (หัวหน้าระดับ) · เซ็นชื่อ แล้วถ่ายรูปผู้มารับ', submitLabel: 'อนุญาต', submitClass: 'primary',
+      let pad;
+      const d = dialog({ title: 'อนุญาต (หัวหน้าระดับ) · ลงลายมือชื่อ', submitLabel: 'อนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.pickupName ? ` · ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}` : ''}</div>
-${this.phoneHtml(x, false)}
+${this.phoneHtml(x, false)}${pickupPicHtml(x)}
           ${x.advisorName ? `<div class="muted small">ขั้นที่ 1 โดย ${esc(x.advisorName)} · ขั้นที่ 2 ต้องเป็นคนละคน</div>` : ''}
-          <div class="small"><b>1.</b> ลงลายมือชื่อ</div>${signField('หัวหน้าระดับ / ผู้อนุญาต')}
-          <div class="small"><b>2.</b> ถ่ายรูปผู้ปกครองที่มารับคู่กับนักเรียน · รูปเก็บในระบบและ Google Drive · ครบทั้ง 2 อย่างจึงอนุญาตสมบูรณ์</div>
-          <div class="field"><label>รูปผู้มารับ <span class="req">*</span></label><input class="input" type="file" name="photo" accept="image/*" capture="environment" required style="padding-top:6px"></div>
-          <img class="photo-preview" alt="ตัวอย่างรูปผู้มารับ" hidden style="max-width:100%;max-height:320px;object-fit:contain;border-radius:8px">`,
-        onSubmit: async (v, form) => {
-          const f = form.photo.files[0];
+          ${signField('หัวหน้าระดับ / ผู้อนุญาต')}`,
+        onSubmit: async () => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
-          if (!f) { toast('ถ่ายรูปผู้มารับก่อน'); return false; }
-          const path = await Store.leavePhotoUpload(x.id, await UI.shrinkImage(f, 1280, 0.82));
-          await Store.leaveAction(x.id, 'approve2', '', [path], await upSign(x, pad, 2));
-          toast(x.parentSign ? 'อนุญาตแล้ว · ลงลายมือชื่อครบ 3 คน บันทึกออกให้อัตโนมัติ' : 'อนุญาตแล้ว · บันทึกรูปผู้มารับแล้ว'); App.render();
+          await Store.leaveAction(x.id, 'approve2', '', null, await upSign(x, pad, 2));
+          toast(x.parentSign ? 'อนุญาตแล้ว · ลงลายมือชื่อครบ 3 คน บันทึกออกให้อัตโนมัติ' : 'อนุญาตแล้ว'); App.render();
           if (window.Docs) Docs.archive('leave', x.id, { quiet: true }); // ปค.22 as PDF into Google Drive (background)
         } });
-      const pad = signPad(d.form), inp = d.form.photo, img = d.form.querySelector('.photo-preview');
-      inp.addEventListener('change', () => { const f = inp.files[0]; if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } });
+      pad = signPad(d.form); UI.hydratePhotos(d.form);
     },
     async view(id) {
       const x = all().find((y) => y.id === id);
@@ -318,9 +315,9 @@ ${this.phoneHtml(x, false)}
       const out = (html, after) => ({ title: this.name, actions: tv, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('leave', 'คำขอออกนอกโรงเรียน'));
       if (tab === 'guide') return out(`<div class="card"><div class="card-body"><ol style="margin:0;padding-left:20px;line-height:2">
-        <li><b>ยื่นคำขอ</b> — นักเรียน / ผู้ปกครองยื่นจากหน้าผู้ปกครองเท่านั้น · ครูไม่ต้องยื่น รอแจ้งเตือนเพื่ออนุมัติ</li>
-        <li><b>ความเห็นของครูที่ปรึกษา</b> — ครูที่ปรึกษาเข้าระบบแล้วกด "เห็นควรอนุญาต" หรือ "ไม่อนุญาต" · ครูที่ปรึกษาลา / ป่วย หรือไม่อยู่ หัวหน้าระดับ / รองหัวหน้าระดับของระดับนั้นให้ความเห็นแทนได้ (ใส่เหตุผล) · ต้องลงลายมือชื่อบนจอก่อนอนุญาต</li>
-        <li><b>ความเห็นของหัวหน้าระดับ / รองหัวหน้าระดับ (ระดับใดก็ได้) / สารวัตรนักเรียน (แทนได้ทุกระดับ) / หัวหน้ากลุ่มบริหารกิจการนักเรียน</b> — ต้องเป็นคนละคนกับขั้นที่ 1 · ถ่ายรูปผู้มารับและลงลายมือชื่อบนจอก่อนอนุญาต</li>
+        <li><b>ยื่นคำขอ</b> — นักเรียน / ผู้ปกครองยื่นจากหน้าผู้ปกครองเท่านั้น พร้อมถ่ายรูปผู้ปกครองที่มารับและลายมือชื่อผู้ปกครอง · ครูไม่ต้องยื่น รอแจ้งเตือนเพื่ออนุมัติ</li>
+        <li><b>ความเห็นของครูที่ปรึกษา</b> — ครูที่ปรึกษาเข้าระบบแล้วกด "เห็นควรอนุญาต" หรือ "ไม่อนุญาต" · ครูที่ปรึกษาลา / ป่วย หรือไม่อยู่ หัวหน้าระดับ / รองหัวหน้าระดับของระดับนั้นให้ความเห็นแทนได้ (ใส่เหตุผล) · ดูรูปผู้มารับว่าเป็นผู้ปกครองจริง · ต้องลงลายมือชื่อบนจอก่อนอนุญาต</li>
+        <li><b>ความเห็นของหัวหน้าระดับ / รองหัวหน้าระดับ (ระดับใดก็ได้) / สารวัตรนักเรียน (แทนได้ทุกระดับ) / หัวหน้ากลุ่มบริหารกิจการนักเรียน</b> — ต้องเป็นคนละคนกับขั้นที่ 1 · ลงลายมือชื่อบนจอก่อนอนุญาต</li>
         <li><b>ประตู (ฝ่ายปกครอง หรือหัวหน้าระดับ / รองหัวหน้าระดับระดับใดก็ได้): บันทึกออก</b> แล้ว <b>บันทึกกลับ</b> ถ้านักเรียนกลับมาเรียนต่อ</li>
         <li>พิมพ์ใบตามแบบ <b>ปค.22</b> (A4 แนวนอน 2 ส่วน: ให้เจ้าหน้าที่รักษาความปลอดภัย / ให้ผู้ปกครอง) จากปุ่มเครื่องพิมพ์</li></ol>
         <p class="muted small" style="margin:12px 0 0">ไม่อนุญาตต้องใส่เหตุผล · ทุกขั้นตอนเก็บชื่อผู้ทำและเวลา · พิมพ์ใบขออนุญาตได้จากปุ่มเครื่องพิมพ์ · รูปถ่ายเก็บสำเนาใน Google Drive โฟลเดอร์ "ขออนุญาตออกนอกโรงเรียน" แยกปีการศึกษาและห้อง</p></div></div>`);
