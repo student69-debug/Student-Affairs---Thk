@@ -1184,6 +1184,12 @@ const tests = {
     assert.equal((a.match(/data-action="pk04-new"/g) || []).length, 2, 'button next to บันทึกพฤติกรรม on every tab'); assert.ok(read('main.js').includes("'pk04-new': (el) => Pk04.openNew(S(el))"));
     assert.equal((a.match(/data-action="inquiry-new"/g) || []).length, 2); assert.ok(read('main.js').includes("'inquiry-new': (el) => Inquiry.openNew(S(el))"));
   },
+  'API page: teachers scope can be issued, api_staff documented, curl lines keep their line breaks (4 Dec 2026)': () => {
+    const k = read('apikeys.js');
+    assert.ok(k.includes("'staff:read': ['รายชื่อครู") && k.includes("['students:contact', 'staff:read'].filter((k) => v[k])"));
+    assert.ok(k.includes('<span class="mono">api_staff</span>') && k.includes('120 ครั้งต่อนาที'));
+    assert.ok(!/[^\\]\\\n  -H/.test(k), 'a single backslash at a line end inside a template literal joins the lines');
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

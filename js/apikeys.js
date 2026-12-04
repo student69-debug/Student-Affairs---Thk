@@ -5,11 +5,12 @@
   const SCOPES = {
     'students:read': ['ข้อมูลพื้นฐานนักเรียน', 'รหัส ชื่อ ชื่อเล่น ชั้น/ห้อง/เลขที่ ครูที่ปรึกษา สถานะ'],
     'students:contact': ['ข้อมูลติดต่อผู้ปกครอง', 'ชื่อผู้ปกครองและเบอร์โทร (เฉพาะการดึงทีละคน)'],
+    'staff:read': ['รายชื่อครู / บุคลากร', 'ชื่อ บทบาท ห้องที่ปรึกษา ระดับชั้นที่ดูแล (ไม่มีอีเมล ไม่มีรหัสผ่าน)'],
   };
-  const FN = { api_students: 'รายชื่อนักเรียน', api_student: 'นักเรียนรายคน', api_rooms: 'รายชื่อห้อง' };
+  const FN = { api_students: 'รายชื่อนักเรียน', api_student: 'นักเรียนรายคน', api_rooms: 'รายชื่อห้อง', api_staff: 'รายชื่อครู', api_grade_staff: 'หัวหน้าระดับ', api_meta: 'ข้อมูลภาพรวม' };
   let filter = '';
 
-  const scopeBadges = (list) => (list || []).map((s) => `<span class="badge ${s === 'students:contact' ? 'b-warning' : 'b-info'}" title="${esc(s)}">${esc(SCOPES[s] ? SCOPES[s][0] : s)}</span>`).join(' ');
+  const scopeBadges = (list) => (list || []).map((s) => `<span class="badge ${s === 'students:contact' ? 'b-warning' : s === 'staff:read' ? 'b-success' : 'b-info'}" title="${esc(s)}">${esc(SCOPES[s] ? SCOPES[s][0] : s)}</span>`).join(' ');
 
   function html() {
     const base = SA_CONFIG.supabaseUrl + '/rest/v1/rpc/';
@@ -21,15 +22,24 @@
           <div id="api-log">${empty('กำลังโหลด…', 'loader')}</div></div>
       </div>
       <div class="card"><div class="card-head"><h3>วิธีเชื่อมต่อ</h3></div><div class="card-body" style="display:flex;flex-direction:column;gap:12px;font-size:14px">
-        <p style="margin:0">ระบบอื่นของโรงเรียนดึงข้อมูลนักเรียนจากฐานข้อมูลกลางได้ด้วยกุญแจ API — อ่านอย่างเดียว ไม่มีเลขประจำตัวประชาชน และทุกการเรียกใช้ถูกบันทึกไว้</p>
+        <p style="margin:0">ระบบอื่นของโรงเรียนอ่านข้อมูลนักเรียนและครู<b>จากฐานข้อมูลนี้โดยตรงทุกครั้งที่ใช้</b> (ไม่ต้องเก็บสำเนา) — แก้ข้อมูลที่ระบบนี้แล้ว ระบบอื่นเห็นทันทีในการเรียกครั้งถัดไป · อ่านอย่างเดียว ไม่มีเลขประจำตัวประชาชน ไม่มีอีเมล / รหัสผ่านครู และทุกการเรียกใช้ถูกบันทึกไว้ 90 วัน</p>
         <div><b>ฟังก์ชันที่ใช้ได้</b><ul style="margin:4px 0 0;padding-left:20px">
           <li><span class="mono">api_students</span> — รายชื่อ กรองด้วย <span class="mono">p_grade</span>, <span class="mono">p_room</span>, <span class="mono">p_status</span>, <span class="mono">p_updated_since</span></li>
           <li><span class="mono">api_student</span> — ทีละคน (<span class="mono">p_id</span>)</li>
-          <li><span class="mono">api_rooms</span> — ห้องและจำนวนนักเรียน</li></ul></div>
+          <li><span class="mono">api_rooms</span> — ห้องและจำนวนนักเรียน</li>
+          <li><span class="mono">api_meta</span> — ปีการศึกษา ภาคเรียน จำนวนนักเรียน เวลาที่ข้อมูลเปลี่ยนล่าสุด</li>
+          <li><span class="mono">api_staff</span> — รายชื่อครู บทบาท ห้องที่ปรึกษา ระดับชั้น กรองด้วย <span class="mono">p_role</span> (teacher, grade_head, inspector, counselor, admin) · ต้องมีสิทธิ์ "รายชื่อครู"</li>
+          <li><span class="mono">api_grade_staff</span> — หัวหน้า / รองหัวหน้าระดับ (<span class="mono">p_grade</span>) · สิทธิ์ "รายชื่อครู"</li></ul></div>
+        <div><b>ดึงนักเรียนทั้งโรงเรียน</b><div class="muted small">ครั้งละไม่เกิน 1,000 คน: ส่ง <span class="mono">p_offset</span> 0, 1000, 2000, … จนได้น้อยกว่า 1,000 แถว (คอลัมน์ <span class="mono">total</span> บอกจำนวนทั้งหมด) · นักเรียนที่ลาออก / ย้าย / จบ ใช้ <span class="mono">p_status</span></div></div>
         <div><b>ตัวอย่าง</b><pre class="code">curl -X POST '${esc(base)}api_students' \\
   -H 'apikey: ${esc(SA_CONFIG.supabaseKey)}' \\
   -H 'Content-Type: application/json' \\
   -d '{"p_key":"thk_…","p_grade":1,"p_room":2}'</pre></div>
+        <div><b>ตัวอย่าง: รายชื่อครู</b><pre class="code">curl -X POST '${esc(base)}api_staff' \
+  -H 'apikey: ${esc(SA_CONFIG.supabaseKey)}' \
+  -H 'Content-Type: application/json' \
+  -d '{"p_key":"thk_…","p_role":"teacher"}'</pre></div>
+        <div class="notice">${icon('gauge', 'i16')}<span>กุญแจละไม่เกิน <b>120 ครั้งต่อนาที</b> (เกินแล้วได้ HTTP 429 รอสักครู่แล้วเรียกใหม่) เพื่อไม่ให้ระบบอื่นทำให้เว็บนี้ช้า · ถ้าระบบมีผู้ใช้หลายคน ให้เซิร์ฟเวอร์ของระบบนั้นจำผลไว้ 1–5 นาที แทนการเรียกทุกครั้งที่เปิดหน้า</span></div>
         <div class="notice warn">${icon('shield', 'i16')}<span>ให้แต่ละระบบมีกุญแจของตัวเอง เปิดเฉพาะสิทธิ์ที่จำเป็น และยกเลิกทันทีเมื่อเลิกใช้หรือสงสัยว่ากุญแจรั่ว</span></div>
       </div></div></div>`;
   }
@@ -74,7 +84,7 @@
           <input type="checkbox" name="${k}" ${k === 'students:read' ? 'checked disabled' : ''} style="margin-top:4px"><span><b>${l}</b><br><span class="muted small">${d}</span></span></label>`).join('')}</div>
         <div class="notice">${icon('info', 'i16')}<span>กุญแจจะแสดง<b>ครั้งเดียว</b>หลังกดออกกุญแจ ระบบเก็บไว้เฉพาะค่าที่เข้ารหัสแล้ว ถ้าทำหายต้องออกใหม่</span></div>`,
       onSubmit: async (v) => {
-        const scopes = ['students:read'].concat(v['students:contact'] ? ['students:contact'] : []);
+        const scopes = ['students:read'].concat(['students:contact', 'staff:read'].filter((k) => v[k]));
         const res = await Store.issueKey(v.name.trim(), scopes);
         // show the key after this dialog has closed (both share the dialog area)
         setTimeout(() => showKey(v.name.trim(), res.api_key), 60);
