@@ -296,7 +296,7 @@
           ${shown.length ? '' : `<tr><td colspan="6">${empty('ไม่มีนักเรียนในกลุ่มนี้', 'smile')}</td></tr>`}${shown.slice(0, LIMIT).map(({ s, sc }) => { const lv = scoreLevel(sc); return `<tr class="clickable" data-action="go" data-href="#/student/${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(fullName(s))}</td><td>${klass(s)}</td><td>${meter(sc)}</td><td><span class="badge ${lv.cls}">${lv.label}</span></td><td class="num">${this.records(s.id).length}</td></tr>`; }).join('')}
           </tbody></table></div>${more(shown.length, 'คน (เรียงจากคะแนนน้อยสุด)')}</div>`;
       } else if (tab === 'records') {
-        return { title: this.name, actions: `${window.Inquiry && !Store.readOnly() ? `<button class="btn secondary" data-action="inquiry-new">${icon('file-pen-line')}เปิดสอบสวน ปค.03</button>` : ''}${window.Pk04 && Pk04.canFile() ? `<button class="btn secondary" data-action="pk04-new">${icon('file-plus')}กรอกแบบ ปค.04</button>` : ''}`,
+        return { title: this.name, actions: `${window.Inquiry && !Store.readOnly() ? `<button class="btn primary" data-action="inquiry-new">${icon('file-pen-line')}เปิดสอบสวน ปค.03</button>` : ''}${window.Pk04 && Pk04.canFile() ? `<button class="btn accent" data-action="pk04-new">${icon('file-plus')}กรอกแบบ ปค.04</button>` : ''}`,
           html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ...(window.Pk04 ? [['pk04', 'แบบบันทึกพฤติกรรม (ปค.04)'], ['adjust', 'การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม']] : []), ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + this.recordsSearch(q),
           after: () => { this.bindSearchCard(); this.bindRecordsSearch(); } };
       } else if (tab === 'rules') {
@@ -333,7 +333,7 @@
           ${rec.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>นักเรียน</th><th>กิจกรรม</th><th class="num">คะแนน</th><th>ผู้บันทึก</th></tr></thead><tbody>
           ${rec.map((r) => `<tr><td>${fmtDate(r.at)}</td><td>${sLink(r.studentId)}</td><td>${esc(r.title)}${r.note ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td><td class="num pts-pos">${signed(r.points)}</td><td>${esc(r.by)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีกิจกรรมคืนคะแนน', 'heart-handshake')}</div>`;
       }
-      return { title: this.name, actions: `${window.Inquiry && !Store.readOnly() ? `<button class="btn secondary" data-action="inquiry-new">${icon('file-pen-line')}เปิดสอบสวน ปค.03</button>` : ''}${window.Pk04 && Pk04.canFile() ? `<button class="btn secondary" data-action="pk04-new">${icon('file-plus')}กรอกแบบ ปค.04</button>` : ''}`,
+      return { title: this.name, actions: `${window.Inquiry && !Store.readOnly() ? `<button class="btn primary" data-action="inquiry-new">${icon('file-pen-line')}เปิดสอบสวน ปค.03</button>` : ''}${window.Pk04 && Pk04.canFile() ? `<button class="btn accent" data-action="pk04-new">${icon('file-plus')}กรอกแบบ ปค.04</button>` : ''}`,
         html: cards + tabsBar([['overview', 'ภาพรวมคะแนน'], ['records', 'รายการบันทึก'], ['inquiry', 'สอบสวน (ปค.03)'], ...(window.Pk04 ? [['pk04', 'แบบบันทึกพฤติกรรม (ปค.04)'], ['adjust', 'การดำเนินการเพื่อปรับเปลี่ยนพฤติกรรม']] : []), ['rules', 'ตารางพฤติกรรม'], ['threshold', 'เกณฑ์แจ้งเตือน'], ['restore', 'กิจกรรมคืนคะแนน']], tab, base) + body,
         after: () => { this.bindSearchCard(); if (extra) extra(); } };
     },
