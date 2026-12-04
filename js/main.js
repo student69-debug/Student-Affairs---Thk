@@ -351,6 +351,8 @@
       const wait = path === 'apps/discipline' ? DisciplineApp.need(q) : path.startsWith('student/') ? DisciplineApp.need({ sid: decodeURIComponent(path.split('/')[1] || '') }) : path === 'reports' && window.InfoReport ? InfoReport.need(q) : null;
       if (wait) { document.getElementById('content').innerHTML = `<div class="card card-body muted">${UI.icon('loader', 'i16')} กำลังโหลด…</div>`; UI.refreshIcons(); wait.then(render); return; }
     }
+    // home: the homeroom cards show each student's accident insurance (4 Dec 2026); loaded once, the page draws first
+    if (path === '' && Store.myRooms().length) { const w = Store.ensureInsurance(false); if (w) w.then(render); }
     // accident insurance list: fetched when the nurse app is entered (fresh each time it is entered, not on redraws)
     if (path !== 'apps/nurse') insIn = false;
     else {

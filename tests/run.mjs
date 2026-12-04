@@ -913,6 +913,16 @@ const tests = {
     const c = Pages.myRoomsHtml();
     assert.equal((c.match(/class="stu-card"/g) || []).length, 2); assert.match(c, /href="#\/student\/40002"/); assert.match(c, /href="tel:0812345678"/);
     assert.doesNotMatch(c, /<a class="sc-link"[^>]*>[^<]*<a /);
+    // homeroom teacher: photo button, no data edit (the database lets only own-grade heads / admins edit the registry); insurance line once loaded
+    assert.match(c, /data-action="student-photo" data-id="40002"/); assert.doesNotMatch(c, /registry-edit/); assert.doesNotMatch(c, /ประกันอุบัติเหตุ/);
+    Store.insLoaded = true; Store.insurance = new Map([['40001', { insurer: 'ชับบ์<x>' }]]);
+    const ci = Pages.myRoomsHtml();
+    assert.match(ci, /จ่ายแล้ว/); assert.match(ci, /ยังไม่จ่าย/); assert.doesNotMatch(ci, /ชับบ์<x>/);
+    Store.profile = { id: 't', role: 'grade_head', name: 'x' }; Store.data.teacherGrades = [{ userId: 't', grade: 4 }];
+    assert.match(Pages.myRoomsHtml(), /data-action="registry-edit" data-id="40001"/);
+    Store.data.teacherGrades = [{ userId: 't', grade: 5 }];
+    assert.doesNotMatch(Pages.myRoomsHtml(), /registry-edit/);
+    Store.insLoaded = false; Store.insurance = new Map(); Store.data.teacherGrades = [];
     Store.data.teacherRooms = [];
     assert.equal(Pages.myRoomsHtml(), '');
   },

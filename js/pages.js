@@ -75,12 +75,16 @@
     const beh = on('behavior') ? B() : null;
     const sc = beh ? beh.score(s.id) : null, lv = sc == null ? null : scoreLevel(sc), last = beh ? beh.records(s.id)[0] : null;
     const tel = UI.telLinks(s.guardianPhone || '');
+    // user, 4 Dec 2026: edit from the card: photo = homeroom / own-grade head / admin, data = own-grade head / admin (the database checks both again)
+    const pic = Store.canPhoto(s), edit = Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade)));
+    const ins = on('nurse') && Store.insLoaded ? Store.insurance.get(s.id) : undefined;
+    const insLine = !on('nurse') || !Store.insLoaded ? '' : `<div class="sc-ins"><span>ประกันอุบัติเหตุ:</span> ${ins ? `<span class="badge b-success">${icon('shield-check', 'i16')}จ่ายแล้ว</span>${ins.insurer ? ` <span class="muted small">${esc(ins.insurer)}</span>` : ''}` : `<span class="badge b-neutral">${icon('shield-off', 'i16')}ยังไม่จ่าย</span>`}</div>`;
     return `<div class="stu-card">
-      <div class="sc-top">${avatar(s)}<div class="sc-name"><a class="sc-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? `<span class="muted small">(${esc(s.nick)})</span>` : ''}</div>
-        ${lv ? `<span class="badge ${lv.cls}">${esc(lv.label)}</span>` : ''}</div>
+      <div class="sc-top">${avatar(s)}<div class="sc-name">${lv ? `<span class="badge ${lv.cls}">${esc(lv.label)}</span>` : ''}<a class="sc-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? `<span class="muted small">(${esc(s.nick)})</span>` : ''}</div>
+        ${pic || edit ? `<div class="sc-acts">${pic ? `<button class="icon-btn" title="${s.photoPath ? 'เปลี่ยนรูปถ่าย' : 'เพิ่มรูปถ่าย'}" aria-label="${s.photoPath ? 'เปลี่ยนรูปถ่าย' : 'เพิ่มรูปถ่าย'}" data-action="student-photo" data-id="${esc(s.id)}">${icon('camera', 'i16')}</button>` : ''}${edit ? `<button class="icon-btn" title="แก้ไขข้อมูลนักเรียน" aria-label="แก้ไขข้อมูลนักเรียน" data-action="registry-edit" data-id="${esc(s.id)}">${icon('pencil', 'i16')}</button>` : ''}</div>` : ''}</div>
       <div class="sc-info"><div><span>รหัสนักเรียน:</span> <b class="mono">${esc(s.id)}</b></div>
         <div><span>เลขที่:</span> ${esc(s.no || '—')} · <span>เพศ:</span> ${SEX[sexOf(s)]}</div>
-        <div class="sc-tel"><span>ผู้ปกครอง:</span> ${s.guardianPhone ? tel : '<span class="muted">—</span>'}</div></div>
+        <div class="sc-tel"><span>ผู้ปกครอง:</span> ${s.guardianPhone ? tel : '<span class="muted">—</span>'}</div>${insLine}</div>
       ${beh ? `<div class="sc-foot"><span>${icon('award', 'i16')} คะแนน ${sc}</span><span>${icon('calendar', 'i16')} ล่าสุด: ${last ? fmtDate(last.at) : 'ยังไม่มีบันทึก'}</span></div>` : ''}
     </div>`;
   }
