@@ -665,12 +665,19 @@ body.printing-sheet #print-sheet:has(.pk22){padding:0}
 .fb-fab:hover{transform:scale(1.08)}
 .fb-fab:focus-visible{outline:3px solid var(--red-700,#C70E14);outline-offset:2px}
 .fb.open .fb-fab{animation:none}
-.fb-fab .fb-eyes{transform-origin:32px 27px;animation:fb-blink 5s infinite}
-.fb-fab .fb-spark{transform-origin:53px 10px;animation:fb-pop 3.2s ease-in-out infinite}
+/* the owl (4 Dec 2026): origins are in the SVG's 64×64 units; every part rests most of each cycle */
+.fb-fab .fb-owlhead{transform-origin:30px 40px;animation:fb-tilt 7s ease-in-out infinite}
+.fb-fab .fb-eyes{transform-origin:30px 24.8px;animation:fb-blink 5s infinite}
+.fb-fab .fb-look{animation:fb-look 7s ease-in-out infinite}
+.fb-fab .fb-wing{transform-origin:42.5px 46.5px;animation:fb-wave 3.2s ease-in-out infinite}
+.fb-fab .fb-spark{transform-origin:56px 8.5px;animation:fb-pop 3.2s ease-in-out infinite}
 @keyframes fb-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes fb-blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 @keyframes fb-pop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-@media (prefers-reduced-motion:reduce){.fb-fab,.fb-fab .fb-eyes,.fb-fab .fb-spark{animation:none}}
+@keyframes fb-wave{0%,50%,100%{transform:rotate(0)}12%{transform:rotate(-16deg)}24%{transform:rotate(5deg)}36%{transform:rotate(-11deg)}}
+@keyframes fb-tilt{0%,58%,100%{transform:rotate(0)}66%,84%{transform:rotate(-7deg)}}
+@keyframes fb-look{0%,22%,100%{transform:translateX(0)}30%,46%{transform:translateX(.9px)}54%,70%{transform:translateX(-1.6px)}}
+@media (prefers-reduced-motion:reduce){.fb-fab,.fb-fab *{animation:none}}
 .fb-hint{display:flex;align-items:center;gap:4px;background:var(--white);border:1px solid var(--ink-200);border-radius:var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);box-shadow:var(--shadow-2);padding:6px 4px 6px 14px;font:500 14px var(--font-display);color:var(--navy-800);cursor:pointer;animation:drop .26s var(--ease-out)}
 .fb-hint .icon-btn{width:28px;height:28px}
 .fb-panel{width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;box-shadow:var(--shadow-3);animation:drop .2s var(--ease-out)}

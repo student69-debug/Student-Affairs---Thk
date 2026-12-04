@@ -134,14 +134,40 @@
     } catch (e) { box.innerHTML = ''; }
   }
 
-  // an original little helper: a navy speech bubble with a face and a red light-bulb spark
+  // an original helper owl (user, 4 Dec 2026): purple, gold glasses, headset, pointing wing, red "!" badge;
+  // the parts move by CSS in styles.css (.fb-owlhead tilts, .fb-eyes blink, .fb-look looks around, .fb-wing waves, .fb-spark pops)
   const MASCOT = `<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-    <path d="M32 6c14.4 0 26 9.8 26 22s-11.6 22-26 22c-2.6 0-5.1-.3-7.4-.9L13 55.5l2.6-10.3C9.7 41.2 6 35 6 28 6 15.8 17.6 6 32 6z" fill="#111770"/>
-    <path d="M32 6c14.4 0 26 9.8 26 22s-11.6 22-26 22c-2.6 0-5.1-.3-7.4-.9L13 55.5l2.6-10.3C9.7 41.2 6 35 6 28 6 15.8 17.6 6 32 6z" fill="none" stroke="#fff" stroke-width="2.5"/>
-    <g class="fb-eyes"><ellipse cx="24" cy="27" rx="3.4" ry="4.2" fill="#fff"/><ellipse cx="40" cy="27" rx="3.4" ry="4.2" fill="#fff"/></g>
-    <path d="M25 35.5c4 3.6 10 3.6 14 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="16" cy="33" r="2.6" fill="#C70E14" opacity=".55"/><circle cx="48" cy="33" r="2.6" fill="#C70E14" opacity=".55"/>
-    <g class="fb-spark"><circle cx="53" cy="10" r="7" fill="#C70E14" stroke="#fff" stroke-width="2"/><path d="M53 6.5v4.2M53 13.3v.2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>
+    <ellipse cx="25" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/><ellipse cx="35" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/>
+    <path d="M30 30c9 0 15.5 6.6 15.5 14.8S39 59 30 59 14.5 53 14.5 44.8 21 30 30 30z" fill="#6A3FC1"/>
+    <path d="M30 37c5.6 0 9.6 4.6 9.6 10.2S35.6 57.6 30 57.6s-9.6-4.8-9.6-10.4S24.4 37 30 37z" fill="#B9A3EF"/>
+    <path d="M25.5 45.2q1.5 1.4 3 0M31.5 45.2q1.5 1.4 3 0M28.5 49.6q1.5 1.4 3 0M25.5 53.6q1.5 1.2 3 0M31.5 53.6q1.5 1.2 3 0" stroke="#8F73DE" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    <path d="M17.5 38.5c-4.2 3.2-5.6 9.5-3.8 15.2.4 1.3 2 1.8 3 .9 2.4-2.4 3.4-6.6 3.1-11.1-.1-2.3-.8-4.1-2.3-5z" fill="#4B2A93"/>
+    <g class="fb-owlhead">
+      <path d="M15 17.5L11.2 4.8c-.2-.8.7-1.4 1.3-.9l9.3 7.6z" fill="#6A3FC1"/><path d="M12.6 7.4l2.8 6.8 3.6-3z" fill="#F4C542"/>
+      <path d="M45 17.5l3.8-12.7c.2-.8-.7-1.4-1.3-.9l-9.3 7.6z" fill="#6A3FC1"/><path d="M47.4 7.4l-2.8 6.8-3.6-3z" fill="#F4C542"/>
+      <path d="M30 8.5c11.6 0 20 7.3 20 17.2C50 35 41.2 41 30 41S10 35 10 25.7C10 15.8 18.4 8.5 30 8.5z" fill="#6A3FC1"/>
+      <path d="M30 16.2c-2.8-2.6-7.3-3.6-10.8-2.2-5.2 2.1-6.6 9.4-3 14.2 3 4 9 5.2 13.8 2.3 4.8 2.9 10.8 1.7 13.8-2.3 3.6-4.8 2.2-12.1-3-14.2-3.5-1.4-8-.4-10.8 2.2z" fill="#8E69E3"/>
+      <path d="M14.6 16.2c2.6-2.9 7.2-3.9 10.6-2.3M45.4 16.2c-2.6-2.9-7.2-3.9-10.6-2.3" stroke="#F4C542" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g class="fb-eyes">
+        <circle cx="22.2" cy="24.8" r="6.2" fill="#fff"/><circle cx="37.8" cy="24.8" r="6.2" fill="#fff"/>
+        <g class="fb-look">
+          <circle cx="23" cy="25.3" r="4" fill="#6C3CE0"/><circle cx="38.6" cy="25.3" r="4" fill="#6C3CE0"/>
+          <circle cx="23.3" cy="25.5" r="2.1" fill="#1B1035"/><circle cx="38.9" cy="25.5" r="2.1" fill="#1B1035"/>
+          <circle cx="21.8" cy="23.7" r="1.25" fill="#fff"/><circle cx="37.4" cy="23.7" r="1.25" fill="#fff"/>
+        </g>
+      </g>
+      <g fill="none" stroke="#E8B53A" stroke-width="1.7"><circle cx="22.2" cy="24.8" r="7.2"/><circle cx="37.8" cy="24.8" r="7.2"/><path d="M29.4 23.8q.6-.6 1.2 0"/></g>
+      <path d="M27.8 31.2h4.4c.6 0 .9.6.6 1.1L30.6 36c-.3.5-1 .5-1.2 0l-2.2-3.7c-.3-.5 0-1.1.6-1.1z" fill="#F59E0B"/>
+      <path d="M11.4 24.5C11.6 13.4 19.6 6.6 30 6.6s18.4 6.8 18.6 17.9" fill="none" stroke="#231D3D" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="7" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="8.3" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
+      <rect x="46" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="49.6" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
+      <path d="M10.5 30.6c.4 4.6 4.2 7.4 10 7.2" fill="none" stroke="#231D3D" stroke-width="1.7" stroke-linecap="round"/><rect x="19.8" y="36.1" width="4.2" height="3.2" rx="1.6" fill="#231D3D"/>
+    </g>
+    <g class="fb-wing">
+      <path d="M41.6 48.4C39.6 44.2 41.4 39.6 45.6 37.4L55.6 29.2C56.6 28.6 57.6 29.6 57 30.6L48.8 41.8C46.8 44.6 44.4 46.8 41.6 48.4z" fill="#4B2A93"/>
+      <path d="M44.2 44.4L52.8 34.2" stroke="#6A3FC1" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+    <g class="fb-spark"><circle cx="56" cy="8.5" r="6.2" fill="#C70E14" stroke="#fff" stroke-width="1.8"/><path d="M56 5.4v3.7M56 11.4v.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
   </svg>`;
 
   /* ---------- Settings → ข้อเสนอแนะ (admin) ---------- */
