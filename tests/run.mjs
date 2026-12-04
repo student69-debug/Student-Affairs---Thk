@@ -198,6 +198,15 @@ const tests = {
     Store.profile = { id: 'g', role: 'grade_head', name: 'z' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [{ userId: 'g', grade: 4 }];
     assert.match(btns(), /เห็นควรอนุญาต \(แทนครูที่ปรึกษา\)/); assert.doesNotMatch(btns(), /data-act="approve2"/);
   },
+  'leave: requests waiting on me come first in the list (button on page 1)': () => {
+    const L = ctx.LeaveApp;
+    Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก', status: 'studying', mine: true },
+      { id: '30002', first: 'ค', last: 'ง', grade: 5, room: 2, advisor: 'ครู ค', status: 'studying', mine: false }];
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }]; Store.data.teacherGrades = [];
+    Store.data.leave = [{ id: 'old', studentId: '30001', status: 'pending', at: '1' }, ...[2, 3, 4, 5, 6, 7].map((n) => ({ id: 'n' + n, studentId: '30002', status: 'pending', at: String(n) }))];
+    const h = JSON.stringify(L.page({ tab: 'list' }).html);
+    assert.ok(h.indexOf('data-act=\\"approve1\\"') > -1 && h.indexOf('data-act=\\"approve1\\"') < h.indexOf('30002'));
+  },
   'leave: a grade head of another grade gives step 2 and records out / back, never step 1, reminded only for own grade': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก', status: 'studying', mine: true }];

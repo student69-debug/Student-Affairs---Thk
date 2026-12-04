@@ -329,7 +329,7 @@ ${this.phoneHtml(x, false)}
         const tday = new Date().toISOString().slice(0, 10);
         const found = (q.who === 'me' ? mine : all()).filter((x) => (!q.status || (q.status === 'open' ? active(x) : q.status === 'done' ? ['out', 'returned'].includes(x.status) && x.term === t : x.status === q.status))
           && (q.day !== 'today' || (x.outAt && x.outAt.slice(0, 10) === tday)) && (!q.type || x.reason === q.type) && inDate(x.leaveDate)
-          && (!q.grade || String((Store.student(x.studentId) || {}).grade) === String(q.grade)) && (!q.grade || !q.room || String((Store.student(x.studentId) || {}).room) === String(q.room))).sort(byDate);
+          && (!q.grade || String((Store.student(x.studentId) || {}).grade) === String(q.grade)) && (!q.grade || !q.room || String((Store.student(x.studentId) || {}).room) === String(q.room))).sort((a, b) => (waitsOnMe(b) - waitsOnMe(a)) || byDate(a, b));
         const done = tab === 'done', list = found.filter((x) => active(x) !== done), other = found.length - list.length;
         const hint = other ? `<div class="card-body" style="padding-top:0"><a class="small" href="${Apps.hashOf(base, { ...q, tab: done ? 'list' : 'done' })}">${done ? 'ยังไม่เสร็จ' : 'เสร็จสิ้นแล้ว'}อีก ${other} รายการ ดูในแท็บ "${done ? 'รายการคำขอ' : 'เสร็จสิ้นแล้ว'}"</a></div>` : '';
         // admin: tick boxes + one delete for many (leave_delete_many: admin only, one password, 30-day bin)
