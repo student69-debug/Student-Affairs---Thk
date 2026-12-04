@@ -1158,3 +1158,16 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .lf-filter{flex-wrap:wrap}
 .lf-cap .badge{white-space:normal;align-self:flex-start;max-width:100%}
 @media (max-width:640px){.lf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lf-cap{font-size:12px;padding:6px 8px}}
+/* modern scrollbars (user, 4 Dec 2026): thin, rounded, no arrows; darker on hover; light on the navy sidebar */
+*{scrollbar-width:thin;scrollbar-color:rgba(17,23,112,.22) transparent}
+*:hover{scrollbar-color:rgba(17,23,112,.4) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(17,23,112,.22);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(17,23,112,.45);background-clip:padding-box}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:transparent}
+.sidebar{scrollbar-color:rgba(255,255,255,.18) transparent}
+.sidebar:hover{scrollbar-color:rgba(255,255,255,.35) transparent}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);background-clip:padding-box}
+.sidebar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.4);background-clip:padding-box}
