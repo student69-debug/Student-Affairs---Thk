@@ -355,6 +355,54 @@ ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
     },
   };
   Apps.all.push(app);
+  /* live camera only (user, 4 Dec 2026: "ใช้กล้องสดเท่านั้น" — no picture from the gallery): getUserMedia inside the page, snapshot → JPEG ≤1280 px
+     with the date / time drawn on it. A file input with capture= still offers the gallery on some phones, so it is not used here.
+     shortcut: the database cannot tell a live shot from an uploaded file; this is enforced in the page only. */
+  const liveCamField = (label) => `<div class="field full live-cam"><label>${esc(label)} <span class="req">*</span></label>
+    <div class="lc-box"><video playsinline muted hidden></video><img alt="รูปที่ถ่าย" hidden><div class="lc-msg muted small">กด "เปิดกล้อง" แล้วถ่ายภาพจากกล้องสด (เลือกรูปจากคลังภาพไม่ได้)</div></div>
+    <div class="lc-btns"><button type="button" class="btn secondary sm" data-lc="open">${icon('camera', 'i16')}เปิดกล้อง</button>
+      <button type="button" class="btn primary sm" data-lc="shot" hidden>${icon('aperture', 'i16')}ถ่ายภาพ</button>
+      <button type="button" class="btn ghost sm" data-lc="flip" hidden>${icon('switch-camera', 'i16')}สลับกล้อง</button>
+      <button type="button" class="btn ghost sm" data-lc="again" hidden>${icon('rotate-ccw', 'i16')}ถ่ายใหม่</button></div></div>`;
+  function liveCam(root) {
+    const box = root.querySelector('.live-cam'), v = box.querySelector('video'), img = box.querySelector('img'), msg = box.querySelector('.lc-msg');
+    const btn = (k) => box.querySelector(`[data-lc="${k}"]`), show = (...ks) => ['open', 'shot', 'flip', 'again'].forEach((k) => { btn(k).hidden = !ks.includes(k); });
+    const framed = window.top !== window.self, direct = location.origin + location.pathname;
+    let stream = null, facing = 'environment', blob = null;
+    const stop = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; v.hidden = true; };
+    async function open() {
+      stop();
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { msg.textContent = framed ? 'เปิดกล้องในหน้านี้ไม่ได้ ให้เปิดระบบจากลิงก์ ' + direct + ' โดยตรง' : 'เบราว์เซอร์นี้เปิดกล้องไม่ได้ ใช้ Chrome หรือ Safari'; return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 } }, audio: false });
+        v.srcObject = stream; v.hidden = false; img.hidden = true; blob = null; msg.textContent = '';
+        await v.play().catch(() => {});
+        show('shot', 'flip');
+      } catch (e) {
+        msg.textContent = e.name === 'NotAllowedError' ? (framed ? 'เปิดกล้องในหน้านี้ไม่ได้ ให้เปิดระบบจากลิงก์ ' + direct + ' โดยตรง' : 'ยังไม่อนุญาตให้ใช้กล้อง: อนุญาตกล้องในการตั้งค่าเบราว์เซอร์ แล้วกด "เปิดกล้อง" อีกครั้ง')
+          : e.name === 'NotFoundError' ? 'ไม่พบกล้องในเครื่องนี้ ใช้มือถือยื่นคำขอ' : 'เปิดกล้องไม่สำเร็จ: ' + e.message;
+        show('open');
+      }
+    }
+    function shot() {
+      const w = v.videoWidth, h = v.videoHeight;
+      if (!w) return;
+      const k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const g = c.getContext('2d'), fs = Math.max(14, Math.round(c.width / 32)), when = 'ถ่ายเมื่อ ' + new Date().toLocaleString('th-TH');
+      g.drawImage(v, 0, 0, c.width, c.height);
+      g.font = `${fs}px sans-serif`; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - fs * 1.8, g.measureText(when).width + fs, fs * 1.8);
+      g.fillStyle = '#fff'; g.fillText(when, fs / 2, c.height - fs * 0.55);
+      c.toBlob((b) => { blob = b; img.src = URL.createObjectURL(b); img.hidden = false; stop(); show('again'); }, 'image/jpeg', 0.82);
+    }
+    btn('open').addEventListener('click', open); btn('again').addEventListener('click', open); btn('shot').addEventListener('click', shot);
+    btn('flip').addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; open(); });
+    // the camera light goes off when the dialog closes
+    const mo = new MutationObserver(() => { if (!box.isConnected) { stop(); mo.disconnect(); } });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return { empty: () => !blob, blob: () => blob, stop };
+  }
+  app.liveCam = liveCam; app.liveCamField = liveCamField;
   app.signPad = signPad; app.signField = signField; // reused by the nurse acknowledgement
   app.picked = picked;
   window.LeaveApp = app;

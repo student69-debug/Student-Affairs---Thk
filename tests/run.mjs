@@ -38,6 +38,11 @@ const tests = {
   'no browser pop-ups: confirm / alert / prompt go through UI.confirm (centred box)': () => {
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) assert.equal((read(f).replace(/UI\.confirm\(|\.confirm = /g, '').match(/(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/gm) || []).length, 0, f);
   },
+  'leave pickup photo: live camera only, no file picker in the parent leave form (4 Dec 2026)': () => {
+    const f = read('parent.js'), form = f.slice(f.indexOf('function openLeave'), f.indexOf('function showDoc'));
+    assert.doesNotMatch(form, /type="file"/); assert.match(form, /liveCamField\(/); assert.match(form, /cam\.empty\(\)/);
+    assert.match(read('leave.js'), /getUserMedia/);
+  },
   'import: a wrong value anywhere stops the whole file': () => {
     const head = ['รหัสนักเรียน', 'เลขประจำตัวประชาชน', 'ชั้น', 'ห้อง'];
     for (const row of [['30001', '1.10E+12', '4', '1'], ['30001', '', 'x', '1'], ['30001', '', '4', 'ม.4/12'], ['30001', '', '7', '1'], ['<img>', '', '4', '1'], ['', '', '4', '1'], ['39999', '1234567890123', '4', '1']])

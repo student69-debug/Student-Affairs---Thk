@@ -1109,3 +1109,9 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 @media (max-width:640px){.tbl-wrap>.tbl>tbody>tr>td.acts-cell,.tbl-wrap>.tbl>thead>tr>th.acts-cell{min-width:0}} /* beats the 96 px phone column minimum */
 .tbl td.pin-acts,.tbl th.pin-acts{position:sticky;right:0;z-index:1;background:var(--white,#fff);box-shadow:-1px 0 0 var(--ink-200)}.tbl th.pin-acts{background:var(--ink-50)}.tbl tbody tr:hover td.pin-acts{background:var(--navy-50)} /* UI.pinActions: buttons-only last column stays visible */
 @media (max-width:640px){.tbl-wrap>.tbl>tbody>tr>td.pin-acts,.tbl-wrap>.tbl>thead>tr>th.pin-acts{min-width:0}.tbl td.pin-acts{padding-left:6px;padding-right:6px}.tbl td.pin-lbl{max-width:118px;width:118px}.tbl td.pin-lbl .actions{flex-direction:column;align-items:stretch;gap:4px}.tbl td.pin-lbl .btn{white-space:normal;height:auto;min-height:32px;line-height:1.25;padding:5px 8px;justify-content:center;text-align:center}.tbl td.pin-lbl .actions .icon-btn{align-self:flex-end}}
+/* live camera (leave pickup photo, 4 Dec 2026) */
+.lc-box{border:1.5px dashed var(--ink-300);border-radius:var(--radius-md);background:#0f172a0d;min-height:120px;display:grid;place-items:center;overflow:hidden}
+.lc-box video,.lc-box img{display:block;width:100%;max-height:340px;object-fit:contain;background:#000}
+.lc-box video[hidden],.lc-box img[hidden]{display:none}
+.lc-msg{padding:12px;text-align:center}
+.lc-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
