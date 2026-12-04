@@ -1139,6 +1139,7 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .lc-msg{padding:12px;text-align:center}
 .lc-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 @media (max-width:640px){.lc-btns .btn{min-height:44px;padding-inline:14px}}
+@media (max-width:640px){.page-head .actions .btn,.profile .actions .btn{height:44px}}
 
 /* ของหายได้คืน (4 Dec 2026): picture gallery, 2 per row on phones */
 .lf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
