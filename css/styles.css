@@ -17,7 +17,7 @@
 --shadow-2:0 4px 12px rgba(8,33,51,.08),0 1px 3px rgba(8,33,51,.06);
 --shadow-3:0 16px 40px rgba(8,33,51,.18),0 4px 12px rgba(8,33,51,.08);
 --focus-ring:0 0 0 3px rgba(46,54,158,.28);
---sidebar-w:248px;--topbar-h:60px;--content-max:1200px;
+--sidebar-w:248px;--topbar-h:60px;--content-max:1920px;
 --ease-out:cubic-bezier(.2,.7,.2,1);
 }
 
@@ -73,7 +73,7 @@ svg.i28{width:28px;height:28px}
 .avatar.lg{width:84px;height:84px;font-size:30px;border-radius:var(--radius-lg)}
 
 .main{min-width:0;overflow-x:clip}  /* clip (not hidden): nothing can widen the page sideways on phones, and the sticky top bar still sticks */
-.content{max-width:var(--content-max);margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:20px}
+.content{max-width:var(--content-max);margin:0 auto;padding:24px 28px;display:flex;flex-direction:column;gap:20px}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .page-head h2{font-size:24px;line-height:1.35}
 .page-head p{margin:2px 0 0;color:var(--ink-500)}
