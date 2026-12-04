@@ -160,13 +160,14 @@
   document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
   async function checkLost(first) {
     if (!lostOn() || document.hidden) return;
-    try { await LostApp.load(); } catch (e) { return; }
+    const onPage = /^#\/apps\/lost/.test(curHash());
+    try { await (onPage ? LostApp.load() : LostApp.loadWaiting()); } catch (e) { return; }
     const ids = LostApp.forMe().map((x) => x.id + ':' + x.status);
     const fresh = lostSeen && !first ? ids.filter((k) => !lostSeen.has(k)) : [];
     lostSeen = new Set(ids);
     Bell.update();
     if (fresh.length) UI.toast(`ของหายได้คืน: มีรายการใหม่ ${fresh.length} รายการ · กดกระดิ่งมุมขวาบน`, 'info');
-    if (fresh.length && /^#\/apps\/lost/.test(curHash()) && !document.getElementById('dialog-root').innerHTML) render();
+    if (fresh.length && onPage && !document.getElementById('dialog-root').innerHTML) render();
   }
   async function checkCctv(first) {
     if (!cctvOn() || document.hidden) return;

@@ -9,7 +9,7 @@
     glasses: 'แว่นตา', shoes: 'รองเท้า', schoolbag: 'กระเป๋านักเรียน', fan: 'พัดลมมือถือ', powerbank: 'แบตเตอรี่สำรอง', shirt: 'เสื้อ', watch: 'นาฬิกา', folder: 'แฟ้มเอกสาร', belt: 'เข็มขัด', other: 'อื่น ๆ' };
   const STATUS = { submitted: ['รอครูรับของ', 'b-warning'], stored: ['อยู่ที่ห้องปกครอง · รอเจ้าของ', 'b-info'], claimed: ['มีผู้ขอรับคืน', 'b-danger'],
     handed: ['ส่งคืนแล้ว · รอนักเรียนยืนยัน', 'b-navy'], returned: ['คืนเจ้าของแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'] };
-  let list = [], loaded = false, loading = null;
+  let list = [], loaded = false, loading = null, waiting = null; // waiting = [{id, status}] from the light check
   // buttons only; the database decides (private.lost_staff)
   const staff = () => Store.isAdmin() || (Store.profile && (Store.profile.role === 'inspector' || (Store.profile.apps && Store.profile.apps.lost_staff === true)));
   const hm = (t) => (t ? String(t).slice(0, 5) + ' น.' : '');
@@ -19,7 +19,7 @@
   async function load() {
     if (loading) return loading;
     loading = (async () => {
-      try { list = check(await Store.sb.from('lost_items').select('*').order('at', { ascending: false }).limit(500)) || []; loaded = true; }
+      try { list = check(await Store.sb.from('lost_items').select('*').order('at', { ascending: false }).limit(500)) || []; loaded = true; waiting = null; }
       finally { loading = null; }
       return list;
     })();
@@ -27,7 +27,14 @@
   }
   const by = (st) => list.filter((x) => x.status === st);
   // the bell: items handed in waiting for the teacher, and owners waiting to collect
-  const forMe = () => (staff() ? list.filter((x) => x.status === 'submitted' || x.status === 'claimed') : []);
+  const isWaiting = (x) => x.status === 'submitted' || x.status === 'claimed';
+  const forMe = () => (staff() ? (waiting || list.filter(isWaiting)) : []);
+  // the every-minute check away from the app page (perf, 4 Dec 2026): only the waiting items' id + status, not the whole list
+  async function loadWaiting() {
+    waiting = check(await Store.sb.from('lost_items').select('id,status').in('status', ['submitted', 'claimed']).limit(500)) || [];
+    loaded = false; // the full list may be old now: opening the app page reads it again
+    return waiting;
+  }
 
   // one item as a picture tile; tap = details + the next step
   const tile = (x) => `<button type="button" class="lf-tile" data-lf="${esc(x.id)}">
@@ -200,6 +207,6 @@
         } };
     },
   };
-  window.LostApp = { CATS, STATUS, load, forMe, staff, loaded: () => loaded, _test: { tile, details, match, set: (l) => { list = l; loaded = true; } } };
+  window.LostApp = { CATS, STATUS, load, loadWaiting, forMe, staff, loaded: () => loaded, _test: { tile, details, match, set: (l) => { list = l; loaded = true; waiting = null; }, setWaiting: (w) => { waiting = w; } } };
   Apps.all.push(app);
 })();

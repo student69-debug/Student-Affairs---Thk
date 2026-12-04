@@ -1098,6 +1098,17 @@ const tests = {
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
+  'lost & found: the every-minute check reads only waiting items (id + status), then the page reads the full list again (perf, 4 Dec 2026)': async () => {
+    const L = ctx.LostApp;
+    Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} };
+    L._test.set([{ id: 'a', status: 'stored' }]);
+    answer = () => ({ data: [{ id: 'b', status: 'submitted' }], error: null });
+    await L.loadWaiting();
+    const c = calls.find((q) => q.table === 'lost_items');
+    assert.deepEqual(op(c, 'select'), ['select', 'id,status']); assert.equal(JSON.stringify(op(c, 'in')), '["in","status",["submitted","claimed"]]');
+    assert.deepEqual(Array.from(L.forMe()).map((x) => x.id), ['b']); assert.equal(L.loaded(), false);
+    await L.load(); assert.equal(L.loaded(), true);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;
