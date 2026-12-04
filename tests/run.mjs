@@ -1098,6 +1098,12 @@ const tests = {
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
+  'lost & found: the reminder reads the waiting items only on its notice, its page, a return to the tab or every 15 minutes (perf, 4 Dec 2026)': () => {
+    const m = read('main.js');
+    assert.ok(m.includes("x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true"));
+    assert.ok(m.includes(String.raw`if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }`));
+    assert.ok(!m.includes(String.raw`due || /^#\/apps\/lost/`));
+  },
   'lost & found: the every-minute check reads only waiting items (id + status), then the page reads the full list again (perf, 4 Dec 2026)': async () => {
     const L = ctx.LostApp;
     Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} };

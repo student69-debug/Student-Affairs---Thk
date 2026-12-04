@@ -99,6 +99,7 @@
   }
   // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
   let notices = [], noticeIds = null;
+  let lostNews = false;
   async function checkNotices(first) {
     if (!first && document.hidden) return;
     let l; try { l = await Store.notices(); } catch (e) { return; }
@@ -106,6 +107,7 @@
     noticeIds = new Set(l.map((x) => x.id));
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
+    if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^discipline-/.test(x.tag)) && Store.data.discipline) await Store.refresh('discipline').catch(() => {}); // a check sent / confirmed: the bell and the list follow
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
@@ -201,7 +203,9 @@
     const h = curHash(), due = force === true || news || ++tick % 5 === 0;
     if (due || /^#\/apps\/behavior/.test(h)) checkInquiries(false);
     if (due || /^#\/apps\/cctv/.test(h)) checkCctv(false);
-    if (due || /^#\/apps\/lost/.test(h)) checkLost(false);
+    // perf (4 Dec 2026): ของหายได้คืน only on its own notice (new item / claim), on its page, on return to the tab,
+    // or every 15 minutes (another teacher may have handled an item: no notice for that)
+    if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }
     if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
