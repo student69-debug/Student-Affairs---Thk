@@ -52,13 +52,14 @@ Deno.serve(async (req) => {
       let text: string = String(ev.message.text ?? '');
       if (src !== 'user') {
         // "รายงานระบบ <code>": link this group to the daily usage report (code made by an admin in the site, 15 min, once)
-        const pair = text.match(/^\s*รายงานระบบ\s*([A-Za-z0-9]{6})\s*$/);
+        // the code typed alone also works, but then a wrong code stays quiet (ordinary 6-letter chat must not get a reply)
+        const pair = text.match(/^\s*(รายงานระบบ)?\s*([A-Za-z0-9]{6})\s*$/);
         if (pair) {
           const group = ev.source?.groupId ?? ev.source?.roomId;
-          const { data: okp, error: pe } = await sb.rpc('line_report_pair', { p_code: pair[1], p_group: group ?? '' });
+          const { data: okp, error: pe } = await sb.rpc('line_report_pair', { p_code: pair[2], p_group: group ?? '' });
           console.log('report pair', pe ? 'error ' + pe.message : okp ? 'linked' : 'refused');
-          await reply(ev.replyToken, okp ? 'เชื่อมกลุ่มนี้กับรายงานการใช้งานระบบประจำวันแล้ว ส่งทุกวันเวลา 18:00 น.' : 'รหัสไม่ถูกต้องหรือหมดอายุ ให้ผู้ดูแลสร้างรหัสใหม่ในเว็บ (ตั้งค่า → ถาม-ตอบ / LINE)');
-          continue;
+          if (okp) { await reply(ev.replyToken, 'เชื่อมกลุ่มนี้กับรายงานการใช้งานระบบประจำวันแล้ว ส่งทุกวันเวลา 18:00 น.'); continue; }
+          if (pair[1]) { await reply(ev.replyToken, 'รหัสไม่ถูกต้องหรือหมดอายุ ให้ผู้ดูแลสร้างรหัสใหม่ในเว็บ (ตั้งค่า → ถาม-ตอบ / LINE)'); continue; }
         }
         // in a group the bot speaks only when asked
         const mentions: any[] = ev.message.mention?.mentionees ?? [];
