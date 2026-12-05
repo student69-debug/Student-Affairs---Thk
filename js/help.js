@@ -23,7 +23,7 @@
   const mineHtml = (rows) => (rows.length ? `<div class="fb-mine-h muted small">คำถามของฉัน</div>${rows.map((h) => `<div class="fb-mine-row"><div class="fb-mine-top"><span class="badge ${h.status === 'answered' ? 'b-success' : h.status === 'closed' ? 'b-neutral' : 'b-warning'}">${h.status === 'answered' ? 'ตอบแล้ว' : h.status === 'closed' ? 'ปิดแล้ว' : 'รอแอดมิน'}</span><span class="muted small">${esc(fmtDate(h.at))}</span></div><div class="fb-mine-msg">${esc(h.question)}</div>${h.answer ? `<div class="small">ตอบ: ${esc(h.answer)}</div>` : ''}</div>`).join('')}` : '');
 
   /* ---------- admin: Settings → ถาม-ตอบ / LINE ---------- */
-  let qs = [], faq = [], show = 'open', log = [], logShow = 'all';
+  let qs = [], faq = [], show = 'open', log = [], logShow = 'all', rpt = null;
   const OUT = { answered: ['ตอบแล้ว', 'b-success'], maybe: ['อาจหมายถึง', 'b-info'], queued: ['ส่งถึงแอดมิน', 'b-warning'], uncertain: ['บอทไม่แน่ใจ', 'b-danger'] };
   const html = () => `<div id="help-admin"><div class="card"><div class="card-body">${icon('loader', 'i16')} กำลังโหลด…</div></div></div>`;
   async function after() {
@@ -32,7 +32,9 @@
         sb().from('help_questions').select('*').order('at', { ascending: false }).limit(500).then(check),
         sb().from('help_faq').select('*').order('hits', { ascending: false }).then(check),
         // every question the bot handled, last 90 days (the database purges older rows); question text only, no asker
-        sb().from('help_log').select('id,at,channel,source,question,faq_id,score,outcome,reviewed').order('at', { ascending: false }).limit(2000).then(check)]);
+        sb().from('help_log').select('id,at,channel,source,question,faq_id,score,outcome,reviewed').order('at', { ascending: false }).limit(2000).then(check),
+        // daily usage report to the admins' LINE group (5 Dec 2026): state + today's text, counts only
+        sb().rpc('admin_line_report', { p_action: 'status' }).then(({ data }) => data || null)]).then((r) => { rpt = r[3]; return r.slice(0, 3); });
     } catch (e) { const el = document.getElementById('help-admin'); if (el) el.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; return; }
     draw();
   }
@@ -49,7 +51,7 @@
       .sort((a, b) => b[1] - a[1]).slice(0, 10);
     const logList = (logShow === 'all' ? log : log.filter((x) => x.outcome === logShow)).slice(0, 200);
     el.innerHTML = `
-
+      ${reportCard()}
       <div class="card"><div class="card-head"><h3>คำถามรอตอบ</h3><div class="chips">
         <button type="button" class="chip${show === 'open' ? ' on' : ''}" data-help-show="open">รอตอบ <b>${open.length}</b></button>
         <button type="button" class="chip${show === 'all' ? ' on' : ''}" data-help-show="all">ทั้งหมด <b>${qs.length}</b></button></div></div>
@@ -91,9 +93,38 @@
     UI.refreshIcons();
     el.onclick = onClick;
   }
+  /* daily usage report → LINE group at 18:00 (admin_line_report; the group is linked by typing "รายงานระบบ <code>" in it) */
+  function reportCard() {
+    if (!rpt) return '';
+    const r = rpt, live = r.code && r.code_until;
+    const state = !r.linked ? '<span class="badge b-neutral">ยังไม่เชื่อมกลุ่ม</span>'
+      : r.enabled ? '<span class="badge b-success">ส่งทุกวัน 18:00</span>' : '<span class="badge b-warning">ปิดการส่งไว้</span>';
+    const last = r.last_at ? `ส่งล่าสุด ${esc(fmtDate(r.last_at, true))} · ${r.last_ok ? '<span class="badge b-success">สำเร็จ</span>' : `<span class="badge b-danger">ไม่สำเร็จ</span> <span class="muted">${esc(r.last_error || '')}</span>`}` : 'ยังไม่เคยส่ง';
+    return `<div class="card"><div class="card-head"><h3>รายงานการใช้งานระบบประจำวัน (กลุ่ม LINE)</h3>${state}</div><div class="card-body small" style="line-height:1.9">
+      <div>สรุปตัวเลขการใช้งานของวันนั้นส่งเข้ากลุ่ม LINE ของผู้ดูแลทุกวันเวลา 18:00 น. (ตัวเลขเท่านั้น ไม่มีชื่อครูหรือข้อมูลนักเรียน)${r.linked ? ` · เชื่อมเมื่อ ${esc(fmtDate(r.linked_at, true))}` : ''}</div>
+      <div>${last}</div>
+      ${live ? `<div class="notice" style="margin-top:6px">${icon('key', 'i16')}<span>พิมพ์ในกลุ่ม LINE ที่มีบอทอยู่: <b style="font-size:1.15em;letter-spacing:.05em">รายงานระบบ ${esc(r.code)}</b> · ใช้ได้ถึง ${esc(fmtDate(r.code_until, true))}</span></div>` : ''}
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+        <button class="btn blue sm" data-help-rep="code">${icon('link', 'i16')}${r.linked ? 'เปลี่ยนกลุ่ม (สร้างรหัส)' : 'สร้างรหัสเชื่อมกลุ่ม'}</button>
+        ${r.linked ? `<button class="btn green sm" data-help-rep="test">${icon('send', 'i16')}ส่งทดสอบตอนนี้</button>
+          <button class="btn ${r.enabled ? 'amber' : 'green'} sm" data-help-rep="${r.enabled ? 'off' : 'on'}">${r.enabled ? 'ปิดการส่ง' : 'เปิดการส่ง'}</button>
+          <button class="btn ghost sm" data-help-rep="unlink">ยกเลิกการเชื่อม</button>` : ''}</div>
+      <details style="margin-top:8px"><summary>ตัวอย่างข้อความวันนี้</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(r.preview || '')}</pre></details>
+    </div></div>`;
+  }
+  async function repAction(a) {
+    if (a === 'unlink' && !(await UI.confirm('หยุดส่งรายงานเข้ากลุ่มนี้ ถ้าจะใช้อีกต้องสร้างรหัสใหม่', { title: 'ยกเลิกการเชื่อมกลุ่ม LINE', ok: 'ยกเลิกการเชื่อม', tone: 'danger' }))) return;
+    const { data, error } = await sb().rpc('admin_line_report', { p_action: a });
+    if (error) { toast(error.message, 'error'); return; }
+    rpt = data;
+    toast({ code: 'สร้างรหัสแล้ว พิมพ์ในกลุ่มภายใน 15 นาที', test: 'ส่งแล้ว ดูในกลุ่ม LINE (ผลขึ้นในการ์ดภายในไม่กี่วินาที)', on: 'เปิดการส่งแล้ว', off: 'ปิดการส่งแล้ว', unlink: 'ยกเลิกการเชื่อมแล้ว' }[a]);
+    draw();
+    if (a === 'test') setTimeout(async () => { const { data: d } = await sb().rpc('admin_line_report', { p_action: 'status' }); if (d) { rpt = d; draw(); } }, 4000);
+  }
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.helpRep) return repAction(b.dataset.helpRep);
     if (b.dataset.helpShow) { show = b.dataset.helpShow; draw(); return; }
     if (b.dataset.helpLog) { logShow = b.dataset.helpLog; draw(); return; }
     if (b.dataset.helpSeen) { check(await sb().from('help_log').update({ reviewed: true }).eq('id', Number(b.dataset.helpSeen))); toast('ซ่อนแล้ว'); return after(); }
