@@ -463,8 +463,11 @@
   const refreshIfIdle = () => { if (lastGate && !document.hidden && !document.getElementById('dialog-root').innerHTML) render(lastGate, true); };
   async function render(gate, quiet) {
     lastGate = gate;
-    const t0 = quiet ? 0 : performance.now(); // usage report: time to the student page on a full load (counts only)
-    if (!timer) { timer = setInterval(refreshIfIdle, 120000); document.addEventListener('visibilitychange', refreshIfIdle); }
+    const t0 = quiet ? 0 : render.t0 || performance.now(); // kept across the busy-server retries below // usage report: time to the student page on a full load (counts only)
+    if (!timer) { // every 100-160 s, a different moment on each device: 700 pages opened together must not refresh together
+      const next = () => { timer = setTimeout(() => { refreshIfIdle(); next(); }, 100000 + Math.random() * 60000); };
+      next(); document.addEventListener('visibilitychange', refreshIfIdle);
+    }
     if (!quiet && !document.getElementById('splash')) gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
     // all six reads at once (7 Dec 2026, before the 700-student test): one round trip instead of six in a row
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
@@ -477,6 +480,15 @@
       rpc('parent_inquiry_list', []),
       rpc('parent_lost_list', null), // null = app off / failed: the card is hidden
     ]);
+    if (v && v.error) {
+      if (quiet) return; // a refresh that fails keeps the page as it is
+      if ((render.tries = (render.tries || 0) + 1) <= 4) { // busy server: wait 2-8 s at random and load again, no message
+        render.t0 = t0;
+        await new Promise((r) => setTimeout(r, 2000 + Math.random() * 6000));
+        return render(gate, quiet);
+      }
+    }
+    render.tries = 0; render.t0 = 0;
     students = (v && v.students) || [];
     const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
       <div class="bell-wrap"><button type="button" class="icon-btn bell-btn" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span></button><div class="bell-box" hidden></div></div>

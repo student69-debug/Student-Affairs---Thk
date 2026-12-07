@@ -32,6 +32,28 @@ const fresh = () => {
 };
 const op = (c, name) => c.ops.find((o) => o[0] === name);
 const tests = {
+  'student sign-in: a busy server is tried again quietly, a wrong ID is not (7 Dec 2026, 700 students at once)': async () => {
+    fresh();
+    const waits = [];
+    const run = async (answers) => {
+      let i = 0; const urls = [];
+      ctx.fetch = async (u) => { urls.push(u); const a = answers[Math.min(i++, answers.length - 1)]; if (a === 'net') throw new TypeError('Failed to fetch'); return { ok: a.status === 200, status: a.status, json: async () => a.body }; };
+      sb.auth.verifyOtp = async () => ({ data: {}, error: null });
+      let err = null;
+      try { await Store.parentSignIn('30001', '1234567890123', async (ms) => { waits.push(ms); }); } catch (e) { err = e.message; }
+      return { err, tries: urls.length };
+    };
+    let r = await run(['net', { status: 503, body: {} }, { status: 200, body: { ok: true, token: 't' } }]);
+    assert.deepEqual(r, { err: null, tries: 3 }, 'network error and 503 retried, then signed in');
+    assert.ok(waits.every((w) => w >= 2000 && w <= 8000), 'random 2-8 s waits');
+    r = await run([{ status: 401, body: { error: 'invalid' } }]);
+    assert.deepEqual(r, { err: 'invalid', tries: 1 }, 'wrong ID: no retry');
+    r = await run([{ status: 429, body: { error: 'locked' } }]);
+    assert.deepEqual(r, { err: 'locked', tries: 1 }, 'locked: no retry');
+    r = await run([{ status: 500, body: { error: 'server' } }]);
+    assert.deepEqual(r, { err: 'server', tries: 5 }, 'gives up after 5 tries');
+    delete sb.auth.verifyOtp; delete ctx.fetch;
+  },
   'the help owl never covers a page\'s last buttons: room under the content on computers and phones, hidden under the new-version bar (4 Dec 2026)': () => {
     const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
     const pads = [...css.matchAll(/body:has\(>\.fb\) \.content\{padding-bottom:(\d+)px\}/g)].map((m) => +m[1]);

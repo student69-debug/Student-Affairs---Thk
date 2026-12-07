@@ -354,15 +354,28 @@
     /* ---- parents ---- */
     parentEmail: (studentId) => 'p' + String(studentId).trim() + '@parents.thk-student-affairs.invalid',
     // parents sign in with student ID + the student's national ID every time (checked and rate limited by the edge function)
-    async parentSignIn(studentId, cid) {
-      const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', {
-        method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId, cid }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.token) throw new Error(body.error || 'server');
-      this.setRemember(true);
-      check(await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' }));
+    // busy server (5xx, network, auth rate limit): wait a random 2-8 s and try again, up to 4 times, without a message
+    // (7 Dec 2026, a whole school signing in at once; random waits spread the retries). Wrong ID / locked / inactive never retry.
+    async parentSignIn(studentId, cid, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
+      for (let n = 0; ; n++) {
+        let err;
+        try {
+          const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', {
+            method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ studentId, cid }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (res.ok && body.token) {
+            this.setRemember(true);
+            const r = await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' });
+            if (!r.error) return;
+            err = new Error('server');
+          } else if (res.status < 500 && res.status !== 408) throw Object.assign(new Error(body.error || 'server'), { final: true }); // invalid / locked / inactive
+          else err = new Error('server');
+        } catch (e) { if (e.final) throw e; err = new Error('server'); } // network error / busy: try again
+        if (n >= 4) throw err;
+        await wait(2000 + Math.random() * 6000);
+      }
     },
     async parentView() { return check(await sb.rpc('parent_view')); },
     // leave requests filed by the student / parent (own linked child only, checked in the database)
