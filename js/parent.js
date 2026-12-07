@@ -463,6 +463,7 @@
   const refreshIfIdle = () => { if (lastGate && !document.hidden && !document.getElementById('dialog-root').innerHTML) render(lastGate, true); };
   async function render(gate, quiet) {
     lastGate = gate;
+    const t0 = quiet ? 0 : performance.now(); // usage report: time to the student page on a full load (counts only)
     if (!timer) { timer = setInterval(refreshIfIdle, 120000); document.addEventListener('visibilitychange', refreshIfIdle); }
     if (!quiet && !document.getElementById('splash')) gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
     let v;
@@ -491,6 +492,7 @@
     bindPk(document.getElementById('gate'), gate);
     pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
+    if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
   window.Parent = { render, _test: { pvBellItems, lostCard, set: (l, i, s, n, lf, p) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; }, pkCard } };
