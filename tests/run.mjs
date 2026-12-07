@@ -32,6 +32,20 @@ const fresh = () => {
 };
 const op = (c, name) => c.ops.find((o) => o[0] === name);
 const tests = {
+  'grade head who is also a homeroom teacher: rooms shown + editable in ทะเบียนครู, approval keeps both, room cover counts them (7 Dec 2026)': () => {
+    fresh();
+    Store.profile = { id: 'me', role: 'admin', name: 'ฉัน' };
+    Store.data.students = [{ id: '30001', grade: 5, room: 2, advisor: 'นายสมพร ทดสอบ', status: 'studying', first: 'ก', last: 'ข' }];
+    Store.data.gradeStaff = [{ name: 'นายสมพร ทดสอบ', grade: 5 }];
+    Store.data.users = [{ id: 'me', role: 'admin', name: 'ฉัน' }, { id: 'g', role: 'grade_head', name: 'นายสมพร ทดสอบ' }];
+    Store.data.teacherGrades = [{ userId: 'g', grade: 5 }]; Store.data.teacherRooms = [{ userId: 'g', grade: 5, room: 2 }];
+    const h = Pages.usersTable(Store.data.users, true);
+    assert.ok(h.includes('ระดับ ม.5') && h.includes('ที่ปรึกษา ม.5/2'), 'grade + homeroom chips');
+    assert.ok(h.includes('data-action="room-edit" data-id="g"') && h.includes('data-action="grade-edit" data-id="g"'), 'both pencils');
+    const pl = Pages.planFor({ request: { name: 'นายสมพร ทดสอบ' } });
+    assert.equal(pl.role, 'grade_head'); assert.deepEqual(JSON.parse(JSON.stringify(pl.rooms)), [[5, 2]]); assert.deepEqual(JSON.parse(JSON.stringify(pl.grades)), [5]);
+    assert.equal(Pages.roomCover().find((x) => x.grade === 5).missing.length, 0, 'room 5/2 counts as covered');
+  },
   'student sign-in: a busy server is tried again quietly, a wrong ID is not (7 Dec 2026, 700 students at once)': async () => {
     fresh();
     const waits = [];

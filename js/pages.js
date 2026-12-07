@@ -284,7 +284,8 @@
           ${admin && u.role === 'pending' ? requestCell(u) + (canApprove(u) ? `<div class="req-line"><button class="btn primary sm" data-action="user-approve" data-id="${u.id}">${icon('user-check', 'i16')}อนุมัติ</button> <span class="muted small">หรือเลือกบทบาทเองในช่องถัดไป</span></div>` : '') : ''}</td>
           <td>${admin && u.id !== Store.user().id ? `<select class="select role-sel" style="height:32px" data-user-role="${u.id}" aria-label="บทบาทของ ${esc(u.name)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ROLES[u.role]}</td>
           <td class="muted small perm-cell">${u.role === 'admin' ? 'ทะเบียนกลาง · ตั้งค่า · ทุกแอป · เนื้อหาลับ' : u.role === 'counselor' ? 'ทุกแอป · เนื้อหาลับของการให้คำปรึกษา' : u.role === 'teacher' ? 'ค้นหา ดู และบันทึกได้เฉพาะนักเรียนห้องที่ปรึกษา (และห้องที่สอน)' : u.role === 'grade_head' ? 'ค้นหา/บันทึกพฤติกรรมได้ทุกคน · รายละเอียดทุกห้องในระดับชั้นที่ดูแล (ไม่เห็นเนื้อหาลับ)' : u.role === 'inspector' ? 'ดู/บันทึกพฤติกรรมได้ทั้งโรงเรียน · รายละเอียดอื่นเฉพาะห้องที่ปรึกษา (ถ้ามี)' : 'ยังเข้าถึงข้อมูลไม่ได้'}</td>
-          <td>${u.role === 'admin' || u.role === 'counselor' ? '<span class="muted small">ทุกห้อง</span>' : u.role === 'grade_head' ? `<div class="chips">${Store.gradesOf(u.id).map((g) => `<span class="badge b-navy">ระดับ ม.${g}</span>`).join('') || '<span class="badge b-warning">ยังไม่กำหนดระดับ</span>'}${admin ? `<button class="icon-btn" title="กำหนดระดับชั้น" data-action="grade-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : u.role === 'teacher' || u.role === 'inspector' ? `<div class="chips">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ม.${t.grade}/${t.room}</span>`).join('') || (u.role === 'inspector' ? '<span class="muted small">ไม่มี (ไม่บังคับ)</span>' : '<span class="badge b-warning">ยังไม่กำหนด</span>')}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : '—'}</td>
+          <td>${u.role === 'admin' || u.role === 'counselor' ? '<span class="muted small">ทุกห้อง</span>' : u.role === 'grade_head' ? `<div class="chips">${Store.gradesOf(u.id).map((g) => `<span class="badge b-navy">ระดับ ม.${g}</span>`).join('') || '<span class="badge b-warning">ยังไม่กำหนดระดับ</span>'}${admin ? `<button class="icon-btn" title="กำหนดระดับชั้น" data-action="grade-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>
+            <div class="chips" style="margin-top:6px">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ที่ปรึกษา ม.${t.grade}/${t.room}</span>`).join('') || '<span class="muted small">ไม่เป็นครูที่ปรึกษา</span>'}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา (หัวหน้าระดับที่เป็นครูที่ปรึกษาด้วย)" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : u.role === 'teacher' || u.role === 'inspector' ? `<div class="chips">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ม.${t.grade}/${t.room}</span>`).join('') || (u.role === 'inspector' ? '<span class="muted small">ไม่มี (ไม่บังคับ)</span>' : '<span class="badge b-warning">ยังไม่กำหนด</span>')}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : '—'}</td>
           <td>${appsCell(u, admin)}</td>${act ? `<td>${usedCell(u)}</td>` : ''}${admin ? `<td class="acts-cell"><div class="row-acts">${u.id !== Store.user().id && !['parent', 'security'].includes(u.role) ? `<button class="icon-btn" title="ตั้งรหัสผ่านชั่วคราว (ครูลืมรหัสผ่าน)" aria-label="ตั้งรหัสผ่านชั่วคราวให้ ${esc(u.name)}" data-action="user-temp-pw" data-id="${esc(u.id)}">${icon('key-round', 'i16')}</button>` : ''}${u.role !== 'pending' ? `<button class="icon-btn" title="ส่งการแจ้งเตือน" aria-label="ส่งการแจ้งเตือนถึง ${esc(u.name)}" data-action="user-push" data-id="${esc(u.id)}">${icon('bell-ring', 'i16')}</button>` : ''}${u.id !== Store.user().id ? `<button class="icon-btn danger" title="ลบผู้ใช้ออกจากระบบ" aria-label="ลบผู้ใช้ ${esc(u.name)}" data-action="user-delete" data-id="${u.id}">${icon('user-x', 'i16')}</button>` : ''}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -295,7 +296,7 @@
   // ทะเบียนครู: รายชื่อบุคลากร บทบาท ห้อง/ระดับชั้น แอป + ประวัติการเปลี่ยนแปลงของบัญชี
   // user, 2 Dec 2026: "ครูที่ปรึกษาแต่ละระดับตอนนี้เข้ามาสมัครแล้วมีห้องอะไรบ้าง" — rooms of every grade with / without an approved homeroom account
   function roomCover() {
-    const tr = new Set((D().teacherRooms || []).filter((t) => (D().users.find((u) => u.id === t.userId) || {}).role === 'teacher').map((t) => t.grade + '/' + t.room));
+    const tr = new Set((D().teacherRooms || []).filter((t) => ['teacher', 'grade_head'].includes((D().users.find((u) => u.id === t.userId) || {}).role)).map((t) => t.grade + '/' + t.room));
     const rooms = new Map();
     D().students.filter((s) => s.status === 'studying').forEach((s) => {
       const k = s.grade + '/' + s.room;
@@ -1139,7 +1140,7 @@
   // what to suggest for a pending account: match its Thai name with the grade-head list (→ grade head + grades) and the advisor list (→ homeroom teacher + rooms)
   function planByName(name) {
     const grades = gradesByName(name);
-    if (grades.length) return { role: 'grade_head', rooms: [], grades };
+    if (grades.length) return { role: 'grade_head', rooms: roomsByName(name), grades }; // a head who is also a homeroom teacher (7 Dec 2026)
     const rooms = roomsByName(name);
     if (rooms.length) return { role: 'teacher', rooms, grades: [] };
     return { role: '', rooms: [], grades: [] };
@@ -1315,6 +1316,8 @@
       if (u.role === 'grade_head') {
         const grades = gradesByName(u.name);
         if (grades.length) { await Store.setGrades(u.id, grades); done++; } else missed.push(u.name);
+        const rooms = roomsByName(u.name);
+        if (rooms.length && !Store.roomsOf(u.id).length) await Store.setRooms(u.id, rooms);
       } else {
         const rooms = roomsByName(u.name);
         if (rooms.length) { await Store.setRooms(u.id, rooms); done++; } else missed.push(u.name);
