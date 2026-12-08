@@ -994,6 +994,15 @@ const tests = {
     assert.ok(!JSON.stringify(r.skipped).includes('1100000000'));
     assert.match(Pages.numberRows([{ name: 'x', rows: [['เลขที่', 'ชื่อ'], ['1', 'a']] }]).error, /ไม่พบชีต/);
   },
+  'students online (8 Dec 2026): student pages ping, the admin gets a count only (total + per grade)': async () => {
+    ctx.document.hidden = false;
+    Store.profile = { id: 'p', role: 'parent', name: 'x' }; Store.pingAt = 0; calls = [];
+    Store.presencePing(); assert.ok(calls.some((c) => c.table.startsWith('rpc:presence_ping')), 'student page pings');
+    Store.profile = { id: 'u', role: 'admin', name: 'x' };
+    answer = (c) => (c.table.startsWith('rpc:student_online_now') ? { data: { total: 3, grades: { 1: 2, 4: 1 } }, error: null } : { data: [], error: null });
+    await Store.loadOnline(); assert.equal(Store.studentsOnline.total, 3);
+    const src = read('pages.js'); assert.match(src, /นักเรียนออนไลน์ตอนนี้/); assert.match(src, /'ม\.' \+ k/);
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

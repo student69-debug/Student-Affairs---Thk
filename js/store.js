@@ -768,7 +768,7 @@
     },
     /* ---- who is online now (29 Nov 2026): every open page says "still here" once a minute; admin reads who was seen in 5 minutes ---- */
     presencePing() {
-      if (!this.profile || ['parent', 'pending', 'security', 'none'].includes(this.profile.role) || document.hidden) return;
+      if (!this.profile || ['pending', 'security', 'none'].includes(this.profile.role) || document.hidden) return; // parents too since 8 Dec 2026 (count only)
       if (this.pingAt && Date.now() - this.pingAt < 50000) return;
       this.pingAt = Date.now();
       sb.rpc('presence_ping').then(({ error }) => { if (error) this.pingAt = 0; });
@@ -776,9 +776,10 @@
     online: null, // Map user id → last seen (admin only)
     async loadOnline() {
       if (!this.isAdmin()) return null;
-      const { data, error } = await sb.rpc('staff_online_now');
+      const [{ data, error }, st] = await Promise.all([sb.rpc('staff_online_now'), sb.rpc('student_online_now')]);
       if (error) throw error;
       this.online = new Map((data || []).map((r) => [r.user_id, r.seen_at]));
+      this.studentsOnline = st.error ? null : st.data; // { total, grades: { '1': n } } — a count, never who
       return this.online;
     },
     activity: null, // Map user id → { last, d7, d30 } (admin, loaded when ทะเบียนครู opens)

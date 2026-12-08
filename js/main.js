@@ -201,9 +201,10 @@
     if (!Store.isAdmin() || document.hidden) return;
     const onPage = /^#\/?(\?|$)|^#\/teachers/.test(curHash());
     if (!onPage && !force) return;
-    const before = Store.online ? [...Store.online.keys()].sort().join() : null;
+    const sig = () => (Store.online ? [...Store.online.keys()].sort().join() : '') + '|' + JSON.stringify(Store.studentsOnline);
+    const before = Store.online ? sig() : null;
     try { await Store.loadOnline(); } catch (e) { return; }
-    const now = [...Store.online.keys()].sort().join();
+    const now = sig();
     const typing = document.activeElement && document.activeElement.closest('#content') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (before !== now && onPage && !typing && !document.getElementById('dialog-root').innerHTML) render();
   }

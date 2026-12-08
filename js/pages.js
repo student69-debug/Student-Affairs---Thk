@@ -129,12 +129,13 @@
       <div class="page-head"><div><h2>ภาพรวมวันนี้</h2><p>${fmtDate(new Date().toISOString())} · ภาคเรียนที่ ${Store.s.term}/${Store.s.year}${Store.seesAll() ? ' · นักเรียนทั้งโรงเรียน' : Store.myScopeText() ? ' · ' + Store.myScopeText() + ' (' + act.length.toLocaleString() + ' คน)' : ''}</p></div></div>
       ${myRoomsHtml()}
       ${!Store.seesAll() && !Store.myScopeText() && Store.user().role !== 'inspector' ? `<div class="notice warn">${icon('info', 'i16')}<span>บัญชีของคุณยังไม่ได้กำหนด${Store.user().role === 'grade_head' ? 'ระดับชั้นที่ดูแล' : 'ห้องที่ปรึกษา'} — ค้นหาและบันทึกพฤติกรรมได้ แต่จะยังไม่เห็นรายละเอียดนักเรียน กรุณาแจ้งผู้ดูแลระบบ</span></div>` : ''}
-      <div class="grid ${Store.isAdmin() ? 'g7' : 'g5'}">
+      <div class="grid ${Store.isAdmin() ? 'g8' : 'g5'}">
         ${stat('file-plus', 'บันทึกใหม่วันนี้', today.length, 'รายการ', '', 'จากทุกแอป', '#/?show=today&go=recent-list')}
         ${stat('triangle-alert', 'นักเรียนเฝ้าระวัง', watch.length, 'คน', 'amber', 'คะแนนต่ำ / คัดกรองมีปัญหา', '#/?show=watch&go=watch-list')}
         ${stat('messages-square', 'ให้คำปรึกษาเดือนนี้', cMonth, 'ครั้ง', 'green', '', on('counsel') ? (Store.seesAll() ? '#/apps/counsel?tab=cases&sfrom=' + monthIso : '#/apps/counsel?tab=overview&go=appts') : '')}
         ${stat('calendar-clock', 'นัดติดตาม 7 วัน', fu, 'นัด', 'red', '', on('counsel') ? '#/apps/counsel?tab=overview&go=appts' : '')}
         ${Store.isAdmin() ? stat('wifi', 'ครูออนไลน์ตอนนี้', Store.online ? Store.online.size : '…', 'คน', 'green', 'ใช้งานอยู่ใน 5 นาทีล่าสุด', '#/teachers?role=online') : ''}
+        ${Store.isAdmin() ? (() => { const so = Store.studentsOnline, g = so && so.grades ? Object.keys(so.grades).sort().map((k) => 'ม.' + k + ' ' + so.grades[k]).join(' · ') : ''; return stat('smartphone', 'นักเรียนออนไลน์ตอนนี้', so ? so.total : '…', 'คน', 'blue', g || 'ใช้งานอยู่ใน 5 นาทีล่าสุด', '#/settings?tab=usage'); })() : ''}
         ${Store.isAdmin() ? (() => { const n = (D().users || []).filter((u) => u.role === 'pending').length; return stat('hourglass', 'รออนุมัติ', n, 'คน', 'amber', n ? 'กดเพื่อเลือกบทบาทและอนุมัติ' : 'ไม่มีผู้รออนุมัติ', '#/teachers?role=pending'); })() : ''}
         ${window.Feedback ? Feedback.statCard() : ''}
       </div>

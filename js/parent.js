@@ -499,7 +499,7 @@
     lastGate = gate;
     const t0 = quiet ? 0 : render.t0 || performance.now(); // kept across the busy-server retries below // usage report: time to the student page on a full load (counts only)
     if (!timer) { // every 100-160 s, a different moment on each device: 700 pages opened together must not refresh together
-      const next = () => { timer = setTimeout(() => { refreshIfIdle(); next(); }, 100000 + Math.random() * 60000); };
+      const next = () => { timer = setTimeout(() => { Store.presencePing(); refreshIfIdle(); next(); }, 100000 + Math.random() * 60000); };
       next(); document.addEventListener('visibilitychange', refreshIfIdle);
     }
     if (!quiet && !document.getElementById('splash')) gate(`<div class="login" style="align-items:center">${icon('loader', 'i28')}<div class="muted">กำลังโหลดข้อมูล…</div></div>`);
@@ -544,6 +544,7 @@
     bindPoll(document.getElementById('gate'));
     pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
+    Store.presencePing(); // admin's "นักเรียนออนไลน์ตอนนี้" card counts this page (no name is shown)
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
