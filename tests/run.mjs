@@ -1140,6 +1140,7 @@ const tests = {
     assert.equal(L.staff(), false); assert.equal(a.show(), false);
     Store.profile.apps = { lost_staff: true }; assert.equal(L.staff(), true);
     Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} }; assert.equal(L.staff(), true);
+    Store.profile = { id: 'g', role: 'grade_head', name: 'x', apps: {} }; assert.equal(L.staff(), true); assert.equal(a.show(), true); // 8 Dec 2026
     const x = { id: 'a1', category: 'phone', found_date: '2026-12-04', found_time: '10:30:00', place: '<img src=x>โรงอาหาร', detail: '<script>', status: 'stored', photo: 'a1/found-1.jpg' };
     assert.ok(T.match(x, { cat: 'phone', from: '2026-12-01', to: '2026-12-04', place: 'โรงอาหาร' }));
     assert.ok(!T.match(x, { cat: 'keys' })); assert.ok(!T.match(x, { from: '2026-12-05' })); assert.ok(!T.match(x, { place: 'สนาม' }));

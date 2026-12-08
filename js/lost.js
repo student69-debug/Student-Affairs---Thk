@@ -11,7 +11,7 @@
     handed: ['ส่งคืนแล้ว · รอนักเรียนยืนยัน', 'b-navy'], returned: ['คืนเจ้าของแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'] };
   let list = [], loaded = false, loading = null, waiting = null; // waiting = [{id, status}] from the light check
   // buttons only; the database decides (private.lost_staff)
-  const staff = () => Store.isAdmin() || (Store.profile && (Store.profile.role === 'inspector' || (Store.profile.apps && Store.profile.apps.lost_staff === true)));
+  const staff = () => Store.isAdmin() || (Store.profile && (['inspector', 'grade_head'].includes(Store.profile.role) || (Store.profile.apps && Store.profile.apps.lost_staff === true)));
   const hm = (t) => (t ? String(t).slice(0, 5) + ' น.' : '');
   const badge = (s) => { const [l, c] = STATUS[s] || STATUS.submitted; return `<span class="badge ${c}">${esc(l)}</span>`; };
   const catOpts = (cur, all) => (all ? `<option value="">ทุกหมวด</option>` : '') + Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
@@ -170,7 +170,7 @@
         signs: [[x.claim_name || '', 'ผู้รับของคืน'], [x.return_name || '', 'ครูผู้คืนของ'], ['', 'ผู้รับรอง']] };
     },
     page(q) {
-      if (!staff()) return { title: this.name, html: `<div class="card">${empty('แอปนี้สำหรับครูห้องปกครอง (ผู้ดูแล สารวัตร หรือเจ้าหน้าที่ของหาย) · นักเรียนแจ้งเก็บของได้ / ขอรับคืนที่หน้านักเรียน', 'lock')}</div>` };
+      if (!staff()) return { title: this.name, html: `<div class="card">${empty('แอปนี้สำหรับครูห้องปกครอง (ผู้ดูแล สารวัตร หัวหน้าระดับ หรือเจ้าหน้าที่ของหาย) · นักเรียนแจ้งเก็บของได้ / ขอรับคืนที่หน้านักเรียน', 'lock')}</div>` };
       if (!loaded) {
         return { title: this.name, html: `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`,
           after: () => load().then(() => App.render()).catch((e) => { document.getElementById('content').innerHTML = `<div class="card card-body">${esc(e.message)}</div>`; }) };
