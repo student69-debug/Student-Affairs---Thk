@@ -426,6 +426,10 @@
     const LF_NEWS = { stored: 'ครูรับของที่เก็บได้แล้ว ขอบคุณที่นำมาส่ง', cancelled: 'ครูยังไม่ได้รับของที่แจ้งเก็บได้ · ดูเหตุผล', handed: 'ครูบันทึกคืนของแล้ว · กด "ได้รับของคืนแล้ว"' };
     ((lost && lost.mine) || []).filter((x) => ((x.role === 'finder' && (x.status === 'stored' || (x.status === 'cancelled' && x.cancel_note !== 'นักเรียนยกเลิกเอง'))) || (x.role === 'owner' && x.status === 'handed')) && m['lf:' + x.id] !== x.status)
       .forEach((x) => out.push({ key: 'lf:' + x.id, val: x.status, ic: 'package-search', text: `ของหายได้คืน: ${LF_NEWS[x.status]} · ${(LC()[x.category] || '')}`, target: 'pv-lf-' + x.id }));
+    // new items in the gallery (found in the last 7 days, not the family's own find): every student is told, tap = open the gallery (user, 8 Dec 2026)
+    const wk7 = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), own = new Set(((lost && lost.mine) || []).map((x) => x.id));
+    ((lost && lost.gallery) || []).filter((x) => x.found_date >= wk7 && !own.has(x.id) && !m['lg:' + x.id])
+      .forEach((x) => out.push({ key: 'lg:' + x.id, val: 1, ic: 'package-search', text: `มีคนเก็บของได้: ${LC()[x.category] || 'สิ่งของ'} · ${x.place || ''} · เป็นของคุณไหม? กดดูรูป`, go: 'gallery' }));
     const PK_NEWS = { approved: 'อนุมัติแล้ว นับ 1 วัน', rejected: 'ไม่อนุมัติ · ดูเหตุผลแล้วส่งใหม่' };
     pk.forEach((x) => {
       if (!m['pko:' + x.id]) out.push({ key: 'pko:' + x.id, val: 1, ic: 'calendar-check', text: `ต้อง${[x.report_days ? 'รายงานตัว ' + x.report_days + ' วัน' : '', x.service_days ? 'บำเพ็ญประโยชน์ ' + x.service_days + ' วัน' : ''].filter(Boolean).join(' และ ')} (ปค.04) · ส่งรูปวันละครั้ง`, target: 'pv-pko-' + x.id });
@@ -447,6 +451,7 @@
       box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
         const x = items[Number(b.dataset.i)];
         markSeen(x.key, x.val); box.hidden = true; draw();
+        if (x.go === 'gallery') { if (lastGate) openGallery(lastGate); return; }
         const el = document.getElementById(x.target);
         if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('pv-flash'); setTimeout(() => el.classList.remove('pv-flash'), 2000); }
       }));

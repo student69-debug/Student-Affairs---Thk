@@ -883,6 +883,18 @@ const tests = {
     assert.equal(T.pvBellItems().length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
   },
+  'parent page: a new item in the lost & found gallery shows in every student bell, not their own find, not old ones (8 Dec 2026)': () => {
+    const T = ctx.Parent._test, keep = ctx.localStorage, mem = new Map();
+    ctx.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const g = (id, d) => ({ id, found_date: d, category: 'phone', place: '<b>โรงอาหาร' });
+    T.set([], [], [{ id: '30001' }], [], { mine: [{ id: 'own', role: 'finder', status: 'stored', category: 'phone' }], gallery: [g('a', today), g('own', today), g('old', '2020-01-01')] });
+    const it = T.pvBellItems().filter((x) => x.key.startsWith('lg:'));
+    assert.equal(JSON.stringify(it.map((x) => x.key)), '["lg:a"]'); assert.equal(it[0].go, 'gallery');
+    ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'lg:a': 1 }));
+    assert.equal(T.pvBellItems().filter((x) => x.key.startsWith('lg:')).length, 0);
+    T.set([], [], [], []); ctx.localStorage = keep;
+  },
   'roles: executive reads everything but is read-only in the site; registry menu shown': () => {
     const keep = Store.profile;
     Store.profile = { id: 'e', role: 'executive', apps: {} };
