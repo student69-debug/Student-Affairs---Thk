@@ -68,6 +68,7 @@
   /* ---- the bell in the top bar (user, 29 Nov 2026: "อยากให้มีรูปกระดิ่งแจ้งเตือนด้วย"): everything waiting on this person in one place ---- */
   const cctvOn = () => window.CctvApp && Store.s.apps.cctv !== false && Store.appOk('cctv');
   let cctvSeen = null;
+  const pollOn = () => window.PollApp && Store.s.apps.poll !== false && Store.appOk('poll');
   const lostOn = () => window.LostApp && Store.s.apps.lost !== false && Store.appOk('lost') && LostApp.staff();
   let lostSeen = null;
   function bellItems() {
@@ -97,12 +98,13 @@
       if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
     }
     if (on('nurse') && Apps.get('nurse')) { const n = Apps.get('nurse').pendingAck().length; if (n) out.push(['signature', `ห้องพยาบาล: รอคุณรับทราบ (กลับบ้าน / ส่ง รพ.) ${n} คน`, '#/apps/nurse?tab=ack', n]); }
+    if (pollOn()) { const n = PollApp.forMe().length; if (n) out.push(['clipboard-list', `แบบสำรวจรอคุณตอบ ${n} ห้อง`, '#/apps/poll', n]); }
     if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
   }
   // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
   let notices = [], noticeIds = null;
-  let lostNews = false, cctvNews = false, inqNews = false;
+  let lostNews = false, cctvNews = false, inqNews = false, pollNews = false;
   async function checkNotices(first) {
     if (!first && document.hidden) return;
     let l; try { l = await Store.notices(); } catch (e) { return; }
@@ -110,6 +112,7 @@
     noticeIds = new Set(l.map((x) => x.id));
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
+    if (fresh.some((x) => /^poll/.test(x.tag || ''))) pollNews = true;
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
     if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
@@ -176,6 +179,14 @@
     if (fresh.length) UI.toast(`ของหายได้คืน: มีรายการใหม่ ${fresh.length} รายการ · กดกระดิ่งมุมขวาบน`, 'info');
     if (fresh.length && onPage && !document.getElementById('dialog-root').innerHTML) render();
   }
+  // เมนูสำรวจ: the list decides whether the menu shows; re-read on its notice, on its page or every 15 minutes
+  async function checkPoll() {
+    if (!pollOn() || document.hidden) return;
+    const before = PollApp.show() + ':' + PollApp.forMe().length;
+    try { await PollApp.load(); } catch (e) { return; }
+    Bell.update();
+    if (before !== PollApp.show() + ':' + PollApp.forMe().length && !document.getElementById('dialog-root').innerHTML) render();
+  }
   async function checkCctv(first) {
     if (!cctvOn() || document.hidden) return;
     try { await CctvApp.load(); } catch (e) { return; }
@@ -214,6 +225,7 @@
     // perf (4 Dec 2026): ของหายได้คืน only on its own notice (new item / claim), on its page, on return to the tab,
     // or every 15 minutes (another teacher may have handled an item: no notice for that)
     if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }
+    if (force === true || pollNews || tick % 15 === 0 || /^#\/apps\/poll/.test(h)) { pollNews = false; checkPoll(); }
     if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
@@ -235,6 +247,7 @@
     checkInquiries(true);
     checkCctv(true);
     checkLost(true);
+    checkPoll();
     checkNotices(true);
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);

@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages } = ctx;
 
 const fresh = () => {
@@ -882,6 +882,25 @@ const tests = {
     ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'nv:v': 1 }));
     assert.equal(T.pvBellItems().length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
+  },
+  'เมนูสำรวจ: counts per choice and grade, rooms not answered, bell = own unanswered rooms, menu only while open (8 Dec 2026)': () => {
+    const P = ctx.PollApp, a = ctx.Apps.get('poll');
+    assert.equal(typeof a.report, 'function'); assert.equal(a.name, 'สำรวจ');
+    const p = { id: 'p1', status: 'open', title: 't', choices: [{ id: 'none', label: 'ไม่มี' }, { id: 'bbq', label: 'หมูกระทะ' }], rules: ['r'] };
+    const ans = [{ poll_id: 'p1', grade: 1, room: 1, choice: 'bbq' }, { poll_id: 'p1', grade: 1, room: 2, choice: 'none' }, { poll_id: 'other', grade: 2, room: 1, choice: 'bbq' }];
+    const s = P._test.summary(p, ans, [{ grade: 1, room: 1 }, { grade: 1, room: 2 }, { grade: 2, room: 1 }]);
+    assert.equal(JSON.stringify(s.byChoice), '{"none":1,"bbq":1}'); assert.equal(s.byGrade[1].bbq, 1); assert.equal(s.byGrade[2]._none, 1);
+    assert.equal(JSON.stringify(s.missing), '[{"grade":2,"room":1}]'); assert.equal(s.total, 3); assert.equal(s.answered, 2);
+    Store.profile = { id: 't1', role: 'teacher', name: 'ครู' };
+    Store.data.teacherRooms = [{ userId: 't1', grade: 1, room: 1 }, { userId: 't1', grade: 2, room: 1 }];
+    P._test.set([p], ans);
+    assert.equal(P.forMe().map((x) => x.grade + '/' + x.room).join(), '2/1'); assert.equal(P.show(), true);
+    P._test.set([{ ...p, status: 'closed' }], ans);
+    assert.equal(P.forMe().length, 0); assert.equal(P.show(), false);
+    P._test.set([{ ...p, closes_at: '2000-01-01T00:00:00Z' }], ans);
+    assert.equal(P.show(), false, 'past its closing time = closed');
+    Store.profile = { id: 'u', role: 'admin', name: 'ทดสอบ' }; assert.equal(P.show(), true);
+    P._test.set([], []); Store.data.teacherRooms = [];
   },
   'parent page: a new item in the lost & found gallery shows in every student bell, not their own find, not old ones (8 Dec 2026)': () => {
     const T = ctx.Parent._test, keep = ctx.localStorage, mem = new Map();

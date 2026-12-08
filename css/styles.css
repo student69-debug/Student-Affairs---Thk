@@ -1222,3 +1222,16 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
 .btn.green:hover{background:var(--green-700)}
 .btn.amber{background:var(--amber-700);color:var(--white)}
 .btn.amber:hover{background:var(--amber-500)}
+
+/* เมนูสำรวจ (8 Dec 2026): one form per own room, choices and the acknowledgement tick are large tap targets */
+.pl-form{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:14px;margin-top:12px;display:grid;gap:10px;min-width:0}
+.pl-room{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}
+.pl-choices{display:grid;gap:6px}
+.pl-choice,.pl-ack{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
+.pl-choice input,.pl-ack input{width:20px;height:20px;flex:none;margin-top:2px}
+.pl-choice:has(input:checked){border-color:var(--navy,#111770);background:rgba(17,23,112,.06)}
+.pl-rules ol{margin:6px 0 8px 1.2em;padding:0}
+.pl-rules li{margin:3px 0}
+.pl-ack{font-weight:600;background:#fffbeb;border-color:#f59e0b}
+.pl-miss{margin:12px 0}
+.pl-miss summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
