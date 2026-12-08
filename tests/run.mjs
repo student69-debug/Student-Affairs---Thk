@@ -118,6 +118,10 @@ const tests = {
     const m = read('main.js'), r = m.slice(m.indexOf('function route('), m.indexOf('function route(') + 4000);
     assert.doesNotMatch(r, /ไม่พบหน้าที่ต้องการ/); assert.match(r, /setRoute\('#\/'\);\s*return Pages\.home\(\{\}\)/);
   },
+  'nurse: a nurse-room notice for the class teacher (nurse-class) refreshes the resting board; teacher hint names both (8 Dec 2026)': () => {
+    assert.match(read('main.js'), /\^nurse-\(in\|class\)\$[^\n]*refresh\('nurseNow'\)/);
+    assert.match(read('nurse.js'), /นักเรียนในที่ปรึกษา และห้องที่คุณสอนในคาบนั้น/);
+  },
   'leave pickup photo: live camera only, no file picker in the parent leave form (4 Dec 2026)': () => {
     const f = read('parent.js'), form = f.slice(f.indexOf('function openLeave'), f.indexOf('function showDoc'));
     assert.doesNotMatch(form, /type="file"/); assert.match(form, /liveCamField\(/); assert.match(form, /cam\.empty\(\)/);

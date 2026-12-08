@@ -116,6 +116,7 @@
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
     if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
+    if (fresh.some((x) => /^nurse-(in|class)$/.test(x.tag || '')) && Store.data.nurseNow) await Store.refresh('nurseNow').catch(() => {}); // a student just came in: the resting board follows
     if (fresh.some((x) => /^discipline-/.test(x.tag)) && Store.data.discipline) await Store.refresh('discipline').catch(() => {}); // a check sent / confirmed: the bell and the list follow
     Bell.update();
     if (fresh.length) UI.toast(`${fresh[0].title}${fresh.length > 1 ? ` และอีก ${fresh.length - 1} รายการ` : ''} · กดกระดิ่งมุมขวาบน`, 'info');
