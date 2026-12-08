@@ -1202,11 +1202,14 @@ const tests = {
       { ...x, id: 'f1', role: 'finder', status: 'submitted' }, { ...x, id: 'o1', role: 'owner', status: 'claimed', mine_claim: true },
       { ...x, id: 'o2', role: 'owner', status: 'handed' }, { ...x, id: 'f2', role: 'finder', status: 'stored', received_name: '<b>ครู</b>' }] });
     const c = P.lostCard();
-    assert.match(c, /ดูของที่มีคนเก็บได้ \(1\)/);
+    assert.match(c, /data-g="a1"/); assert.match(c, /data-pic="lost-photos:a1\/found-1.jpg"/); assert.match(c, /data-pv-lf="gallery"[^>]*>.*ค้นหา/); // 8 Dec 2026: gallery shown on the page itself
     assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.match(c, /data-pv-lfa="unclaim" data-id="o1"/); assert.match(c, /data-pv-lfa="confirm" data-id="o2"/);
     assert.ok(!c.includes('<b>ครู</b>') && !c.includes('<img src=x>'));
     const keys = Array.from(P.pvBellItems()).map((i) => i.key);
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
+    P.set([], [], [], [], { me, mine: [], gallery: Array.from({ length: 9 }, (_, i) => ({ ...x, id: 'g' + i, found_date: '2026-12-0' + (i + 1) })) });
+    const g = P.lostCard(); assert.equal((g.match(/data-g="/g) || []).length, 6); assert.match(g, /data-g="g8"/); assert.ok(!g.includes('data-g="g0"')); assert.match(g, /ดูทั้งหมด \/ ค้นหา \(9\)/);
+    P.set([], [], [], [], { me, mine: [], gallery: [] }); assert.match(P.lostCard(), /ยังไม่มีของที่มีคนเก็บได้/);
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
   'lost & found: a teacher files a found item and sees only their own list; a staff filing shows no student id (8 Dec 2026)': () => {

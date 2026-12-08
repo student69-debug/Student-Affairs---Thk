@@ -325,13 +325,18 @@
     return { claimed: ['b-warning', 'ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง (นำบัตรนักเรียนไปด้วย)'], handed: ['b-danger', 'ครูบันทึกการคืนแล้ว · กด "ได้รับของคืนแล้ว"'],
       returned: ['b-success', 'ได้รับของคืนแล้ว'] }[x.status] || ['b-neutral', 'ยกเลิก'];
   }
+  const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+    <span class="lf-cap"><b>${esc(LC()[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span><span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span></span></button>`).join('')}</div>`;
+  const LF_SHOW = 6; // newest tiles shown on the page itself; the rest via ดูทั้งหมด / ค้นหา
+  const galleryNewest = () => (lost && lost.gallery || []).slice().sort((a, b) => String(b.found_date + (b.found_time || '')).localeCompare(String(a.found_date + (a.found_time || ''))));
   function lostCard() {
     if (!lost) return '';
     const mine = lost.mine || [], n = (lost.gallery || []).length;
     return `<div class="card" id="pv-lost"><div class="card-head"><h3>${icon('package-search', 'i16')} ของหายได้คืน</h3>
       <div class="actions"><button class="btn primary sm" data-pv-lf="found">${icon('plus', 'i16')}เก็บของได้</button>
-      <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}ดูของที่มีคนเก็บได้ (${n})</button></div></div>
-      <div class="card-body muted small">เก็บของได้: กรอกแล้วนำของไปส่งที่ห้องปกครอง · ของหาย: ดูรูปของที่มีคนเก็บได้ กด "ขอรับคืน" แล้วไปรับที่ห้องปกครอง</div>
+      <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}${n > LF_SHOW ? `ดูทั้งหมด / ค้นหา (${n})` : 'ค้นหา'}</button></div></div>
+      <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? กดที่รูป → ขอรับคืน · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
+      ${n ? lfGrid(galleryNewest().slice(0, LF_SHOW)) : '<p class="muted small" style="margin:0">ตอนนี้ยังไม่มีของที่มีคนเก็บได้</p>'}</div>
       ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
         ${UI.picImg('lost-photos', x.photo, 'class="lf-thumb" alt=""')}<div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)} · ${esc(x.place)}</div>
         <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
@@ -389,9 +394,7 @@
     const draw = () => {
       const f = { cat: root.querySelector('#lf-cat').value, from: root.querySelector('#lf-from').value, to: root.querySelector('#lf-to').value, place: root.querySelector('#lf-place').value.trim() };
       const l = all.filter((x) => LostApp._test.match(x, f));
-      box.innerHTML = l.length ? `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
-        <span class="lf-cap"><b>${esc(LC()[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span><span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span></span></button>`).join('')}</div>`
-        : empty('ไม่มีของที่ตรงกับที่เลือก', 'package-search');
+      box.innerHTML = l.length ? lfGrid(l) : empty('ไม่มีของที่ตรงกับที่เลือก', 'package-search');
       UI.refreshIcons(); UI.hydratePhotos(box);
       box.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => claim(all.find((x) => x.id === b.dataset.g), b.querySelector('img'), gate)));
     };
@@ -409,6 +412,7 @@
   }
   function bindLost(root, gate) {
     root.querySelectorAll('[data-pv-lf]').forEach((b) => b.addEventListener('click', () => (b.dataset.pvLf === 'found' ? openFound(gate) : openGallery(gate))));
+    root.querySelectorAll('#pv-lost [data-g]').forEach((b) => b.addEventListener('click', () => claim((lost.gallery || []).find((x) => x.id === b.dataset.g), b.querySelector('img'), gate)));
     const TXT = { cancel: ['ยกเลิกการแจ้งเก็บของได้?', 'ยกเลิก'], unclaim: ['ยกเลิกคำขอรับคืน?', 'ยกเลิกคำขอ'], confirm: ['ยืนยันว่าได้รับของคืนแล้ว?', 'ได้รับของคืนแล้ว'] };
     root.querySelectorAll('[data-pv-lfa]').forEach((b) => b.addEventListener('click', async () => {
       const [t, ok] = TXT[b.dataset.pvLfa];
@@ -525,7 +529,7 @@
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
     else if (!v.enabled) body = `<div class="card">${empty('ระบบสำหรับผู้ปกครองปิดใช้งานชั่วคราว', 'lock')}</div>`;
     else if (!v.students.length) body = `<div class="card">${empty('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน กรุณาติดต่อครูที่ปรึกษา', 'user-x')}</div>`;
-    else body = pollCard() + v.students.map(childCard).join('') + lostCard();
+    else body = pollCard() + lostCard() + v.students.map(childCard).join('');
     gate(`<div class="pv">${head}<main class="pv-main">${window.Push && v && v.enabled ? Push.slot() : ''}${body}
       <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main></div>`, true);
     document.getElementById('pv-out').addEventListener('click', () => Store.signOut());
