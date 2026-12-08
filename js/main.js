@@ -797,7 +797,7 @@
     UI.refreshIcons();
     hideSplash();
   }
-  const BRAND = `<div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>กลุ่มบริหารกิจการนักเรียน · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>`;
+  const BRAND = `<div class="brand-row"><div class="brand-mark"><img src="img/brand.webp?v=20261208h" alt=""></div><div><b>STUDENT LIFE</b><span>กลุ่มบริหารกิจการนักเรียน · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>`;
 
   /* ---- sign-in pages in Thai or English (TH/EN switch; the rest of the site stays Thai) ---- */
   const SCHOOL_TH = 'ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม', SCHOOL_EN = 'Thammasat Klongluang Wittayakom School';
@@ -909,7 +909,7 @@
   ];
   const HERO_ICONS = ['clipboard-pen', 'hand-heart', 'messages-square', 'cigarette-off', 'bed', 'users'];
   let heroStats = null;
-  const welcome = (title, sub) => `<div class="auth-welcome"><div class="auth-logo"><img src="img/logo.png?v=20261117e" alt=""></div><h2>${title}</h2><p class="muted">${sub}</p></div>`;
+  const welcome = (title, sub) => `<div class="auth-welcome"><div class="auth-logo"><img src="img/brand.webp?v=20261208h" alt=""></div><h2>${title}</h2><p class="muted">${sub}</p></div>`;
   const field = (ic, inner, eye = false) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="${t('showPw')}">${icon('eye', 'i16')}</button>` : ''}</div>`;
   const notice = (ic, html, cls = '') => `<div class="notice ${cls}">${icon(ic, 'i16')}<span>${html}</span></div>`;
   function authGate(formHtml) {
@@ -917,7 +917,7 @@
     gate(`<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>${t('school')}</b><span>${t('dept')}</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/brand.webp?v=20261208h" alt=""></div><div><b>${t('school')}</b><span>${t('dept')}</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} Student Life – Thk</span>
           <div class="auth-title">${t('title1')}<br><em>${t('title2')}</em></div>

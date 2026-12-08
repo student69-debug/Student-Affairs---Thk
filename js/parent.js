@@ -518,7 +518,7 @@
     }
     render.tries = 0; render.t0 = 0;
     students = (v && v.students) || [];
-    const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/logo.png?v=20261117e" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
+    const head = `<header class="pv-top"><div class="brand-row" style="border:0;padding:0"><div class="brand-mark"><img src="img/brand.webp?v=20261208h" alt=""></div><div><b>STUDENT LIFE</b><span>สำหรับผู้ปกครอง · ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div></div>
       <div class="bell-wrap"><button type="button" class="icon-btn bell-btn" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span></button><div class="bell-box" hidden></div></div>
       <button class="btn ghost sm" id="pv-out">${icon('log-out', 'i16')}ออกจากระบบ</button></header>`;
     let body;
