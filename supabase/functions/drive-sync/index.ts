@@ -16,7 +16,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.45.4";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos", "staff-photos", "nurse-signs", "lost-photos", "behavior-tasks"];
+const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos", "staff-photos", "nurse-signs", "lost-photos", "behavior-tasks", "repair-files"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

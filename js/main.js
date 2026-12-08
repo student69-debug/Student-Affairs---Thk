@@ -278,6 +278,8 @@
   function route(path, q) {
     const parts = path.split('/');
     if (path === '') return Pages.home(q);
+    // THK-Repair notices (push / bell) carry #/repair: the repair site lives next to this one on the same origin (8 Dec 2026)
+    if (parts[0] === 'repair') { location.href = new URL('../THK-Repair/', location.href).href; return { title: 'ระบบแจ้งซ่อม', html: '<div class="card"><div class="card-body">กำลังไปที่ระบบแจ้งซ่อม THK-Repair…</div></div>' }; }
     if (parts[0] === 'search') return Pages.search(q);
     if (parts[0] === 'student') return Pages.student(decodeURIComponent(parts[1] || ''), q);
     if (parts[0] === 'registry') return Pages.registry(q);
