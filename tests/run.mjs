@@ -1203,16 +1203,17 @@ const tests = {
     assert.ok(!T.match(x, { cat: 'keys' })); assert.ok(!T.match(x, { from: '2026-12-05' })); assert.ok(!T.match(x, { place: 'สนาม' }));
     const h = T.tile(x); assert.ok(!h.includes('<img src=x>')); assert.match(h, /data-pic="lost-photos:a1\/found-1.jpg"/);
     T.set([x, { ...x, id: 'b', status: 'submitted' }, { ...x, id: 'c', status: 'claimed' }]);
-    assert.equal(L.forMe().length, 2);
+    assert.equal(L.forMe().length, 1); // 8 Dec 2026: only items waiting to be received (no online claims)
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; assert.equal(L.forMe().length, 0);
     // student page card
     const P = ctx.Parent._test, me = [{ id: '30001', name: 'ก', grade: 1, room: 1, no: 1, phone: '' }];
     P.set([], [], [], [], { me, gallery: [x], mine: [
       { ...x, id: 'f1', role: 'finder', status: 'submitted' }, { ...x, id: 'o1', role: 'owner', status: 'claimed', mine_claim: true },
-      { ...x, id: 'o2', role: 'owner', status: 'handed' }, { ...x, id: 'f2', role: 'finder', status: 'stored', received_name: '<b>ครู</b>' }] });
+      { ...x, id: 'o2', role: 'owner', status: 'returned', returned_at: new Date().toISOString() }, { ...x, id: 'f2', role: 'finder', status: 'stored', received_name: '<b>ครู</b>' }] });
     const c = P.lostCard();
     assert.match(c, /data-g="a1"/); assert.match(c, /data-pic="lost-photos:a1\/found-1.jpg"/); assert.match(c, /data-pv-lf="gallery"[^>]*>.*ค้นหา/); // 8 Dec 2026: gallery shown on the page itself
-    assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.match(c, /data-pv-lfa="unclaim" data-id="o1"/); assert.match(c, /data-pv-lfa="confirm" data-id="o2"/);
+    assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.ok(!/data-pv-lfa="(unclaim|confirm)"/.test(c)); // 8 Dec 2026: students never claim or confirm; the teacher records the return
+    { const src = read('lost.js'); assert.match(src, /submitLabel: 'ยืนยันการรับของคืน'/); assert.ok(!src.includes('name="close"') && !src.includes("['claims'")); }
     assert.ok(!c.includes('<b>ครู</b>') && !c.includes('<img src=x>'));
     const keys = Array.from(P.pvBellItems()).map((i) => i.key);
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
@@ -1262,7 +1263,7 @@ const tests = {
     answer = () => ({ data: [{ id: 'b', status: 'submitted' }], error: null });
     await L.loadWaiting();
     const c = calls.find((q) => q.table === 'lost_items');
-    assert.deepEqual(op(c, 'select'), ['select', 'id,status']); assert.equal(JSON.stringify(op(c, 'in')), '["in","status",["submitted","claimed"]]');
+    assert.deepEqual(op(c, 'select'), ['select', 'id,status']); assert.equal(JSON.stringify(op(c, 'in')), '["in","status",["submitted"]]');
     assert.deepEqual(Array.from(L.forMe()).map((x) => x.id), ['b']); assert.equal(L.loaded(), false);
     await L.load(); assert.equal(L.loaded(), true);
   },

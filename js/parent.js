@@ -322,7 +322,7 @@
   function lostState(x) {
     if (x.role === 'finder') return { submitted: ['b-warning', 'ส่งแล้ว · นำของไปส่งที่ห้องปกครอง รอครูกดรับของ'], cancelled: ['b-neutral', 'ยกเลิก' + (x.cancel_note ? ' · ' + x.cancel_note : '')] }[x.status]
       || ['b-success', `ครูรับของแล้ว${x.received_name ? ' (' + x.received_name + ')' : ''} · ขอบคุณที่นำมาส่ง`];
-    return { claimed: ['b-warning', 'ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง (นำบัตรนักเรียนไปด้วย)'], handed: ['b-danger', 'ครูบันทึกการคืนแล้ว · กด "ได้รับของคืนแล้ว"'],
+    return { claimed: ['b-warning', 'ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง (นำบัตรนักเรียนไปด้วย)'], handed: ['b-success', 'ครูบันทึกการคืนแล้ว'],
       returned: ['b-success', 'ได้รับของคืนแล้ว'] }[x.status] || ['b-neutral', 'ยกเลิก'];
   }
   // 8 Dec 2026: found cash never shows a picture or amount to students (the database leaves photo / detail out too)
@@ -338,15 +338,14 @@
     return `<div class="card" id="pv-lost"><div class="card-head"><h3>${icon('package-search', 'i16')} ของหายได้คืน</h3>
       <div class="actions"><button class="btn primary sm" data-pv-lf="found">${icon('plus', 'i16')}เก็บของได้</button>
       <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}${n > LF_SHOW ? `ดูทั้งหมด / ค้นหา (${n})` : 'ค้นหา'}</button></div></div>
-      <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? กดที่รูป → ขอรับคืน · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
+      <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? ไปรับที่ห้องปกครอง หรือหัวหน้าระดับ (นำบัตรนักเรียนไปด้วย) · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
       ${LF_WARN}${n ? lfGrid(galleryNewest().slice(0, LF_SHOW)) : '<p class="muted small" style="margin:0">ตอนนี้ยังไม่มีของที่มีคนเก็บได้</p>'}</div>
       ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
         ${UI.picImg('lost-photos', x.photo, 'class="lf-thumb" alt=""')}<div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)} · ${esc(x.place)}</div>
         <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
         ${x.role === 'finder' && x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-lfa="cancel" data-id="${esc(x.id)}">ยกเลิก</button>` : ''}
-        ${x.role === 'owner' && x.status === 'claimed' && x.mine_claim ? `<button class="btn ghost sm" data-pv-lfa="unclaim" data-id="${esc(x.id)}">ยกเลิกคำขอ</button>` : ''}
-        ${x.role === 'owner' && x.status === 'handed' ? `<button class="btn primary sm" data-pv-lfa="confirm" data-id="${esc(x.id)}">${icon('check', 'i16')}ได้รับของคืนแล้ว</button>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
+</div></div>`; }).join('')}</div>` : ''}</div>`;
   }
   const lostAct = async (id, action, p) => { const r = await Store.sb.rpc('lost_action', { p_id: id, p_action: action, p: p || {} }); if (r.error) throw new Error(r.error.message); };
   function openFound(gate) {
@@ -392,7 +391,7 @@
         <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="lf-from"></div>
         <div class="field"><label>ถึงวันที่</label><input class="input" type="date" id="lf-to"></div>
         <div class="field grow"><label>สถานที่</label><input class="input" id="lf-place" maxlength="100" placeholder="เช่น โรงอาหาร"></div></div>
-        ${LF_WARN}<div id="lf-g"></div><p class="muted small">กดที่รูปของที่เป็นของคุณ → ขอรับคืน แล้วไปรับที่ห้องปกครอง</p>` });
+        ${LF_WARN}<div id="lf-g"></div><p class="muted small">เป็นของคุณ? ไปรับที่ห้องปกครอง หรือหัวหน้าระดับ (นำบัตรนักเรียนไปด้วย) ครูจะตรวจและบันทึกการคืนให้</p>` });
     const root = dlg.form, box = root.querySelector('#lf-g');
     const draw = () => {
       const f = { cat: root.querySelector('#lf-cat').value, from: root.querySelector('#lf-from').value, to: root.querySelector('#lf-to').value, place: root.querySelector('#lf-place').value.trim() };
@@ -405,21 +404,18 @@
   }
   function claim(x, img, gate) {
     if (!x) return;
-    const me = lost.me || [];
-    UI.dialog({ title: 'ขอรับของคืน', submitLabel: 'นี่ของฉัน · ขอรับคืน',
+    // 8 Dec 2026: view only — the student goes to the teacher, who records the return (no online claim)
+    UI.dialog({ title: 'ของที่มีคนเก็บได้', cancelLabel: 'ปิด',
       body: `${LF_WARN}${img && img.src ? `<img class="lf-big" src="${esc(img.src)}" alt="">` : ''}<p><b>${esc(lfLabel(x))}</b> · ${fmtDate(x.found_date)} · ${esc(x.place)}${x.detail ? `<br><span class="muted">${esc(x.detail)}</span>` : ''}</p>
-        ${me.length > 1 ? `<div class="field"><label>นักเรียนที่เป็นเจ้าของ</label><select class="select" name="student_id">${me.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select></div>` : ''}
-        <div class="field"><label>บอกลักษณะเพื่อยืนยันว่าเป็นของคุณ</label><input class="input" name="note" maxlength="300" placeholder="เช่น มีสติกเกอร์รูปแมวด้านหลัง"></div>
-        <div class="notice">${icon('info', 'i16')}<span>ขอรับคืนแล้วไปรับที่<b>ห้องปกครอง</b> (นำบัตรนักเรียนไปด้วย) ครูจะถ่ายรูปตอนส่งของ แล้วกด "ได้รับของคืนแล้ว" ที่หน้านี้</span></div>`,
-      onSubmit: async (v) => { await lostAct(x.id, 'claim', { note: (v.note || '').trim(), student_id: v.student_id || (me[0] && me[0].id) }); UI.toast('ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง'); render(gate, true); } });
+        <div class="notice">${icon('info', 'i16')}<span>เป็นของคุณ? ไปรับที่<b>ห้องปกครอง</b> หรือ<b>หัวหน้าระดับ</b> (นำบัตรนักเรียนไปด้วย) ครูจะตรวจ ถ่ายรูป และบันทึกการคืนให้</span></div>` });
   }
   function bindLost(root, gate) {
     root.querySelectorAll('[data-pv-lf]').forEach((b) => b.addEventListener('click', () => (b.dataset.pvLf === 'found' ? openFound(gate) : openGallery(gate))));
     root.querySelectorAll('#pv-lost [data-g]').forEach((b) => b.addEventListener('click', () => claim((lost.gallery || []).find((x) => x.id === b.dataset.g), b.querySelector('img'), gate)));
-    const TXT = { cancel: ['ยกเลิกการแจ้งเก็บของได้?', 'ยกเลิก'], unclaim: ['ยกเลิกคำขอรับคืน?', 'ยกเลิกคำขอ'], confirm: ['ยืนยันว่าได้รับของคืนแล้ว?', 'ได้รับของคืนแล้ว'] };
+    const TXT = { cancel: ['ยกเลิกการแจ้งเก็บของได้?', 'ยกเลิก'] };
     root.querySelectorAll('[data-pv-lfa]').forEach((b) => b.addEventListener('click', async () => {
       const [t, ok] = TXT[b.dataset.pvLfa];
-      if (await UI.confirm(t, { title: 'ของหายได้คืน', ok, tone: b.dataset.pvLfa === 'confirm' ? 'info' : 'warn', run: () => lostAct(b.dataset.id, b.dataset.pvLfa) })) { UI.toast(b.dataset.pvLfa === 'confirm' ? 'ขอบคุณ · คืนของเรียบร้อย' : 'ยกเลิกแล้ว'); render(gate, true); }
+      if (await UI.confirm(t, { title: 'ของหายได้คืน', ok, tone: 'warn', run: () => lostAct(b.dataset.id, b.dataset.pvLfa) })) { UI.toast('ยกเลิกแล้ว'); render(gate, true); }
     }));
   }
 
@@ -451,8 +447,8 @@
       const s = students.find((c) => c.id === x.student_id);
       out.push({ key: 'nv:' + x.id, val: 1, ic: 'heart-pulse', text: `${nurseText(x)} · ${fmtDate(x.at)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-nv-' + x.id });
     });
-    const LF_NEWS = { stored: 'ครูรับของที่เก็บได้แล้ว ขอบคุณที่นำมาส่ง', cancelled: 'ครูยังไม่ได้รับของที่แจ้งเก็บได้ · ดูเหตุผล', handed: 'ครูบันทึกคืนของแล้ว · กด "ได้รับของคืนแล้ว"' };
-    ((lost && lost.mine) || []).filter((x) => ((x.role === 'finder' && (x.status === 'stored' || (x.status === 'cancelled' && x.cancel_note !== 'นักเรียนยกเลิกเอง'))) || (x.role === 'owner' && x.status === 'handed')) && m['lf:' + x.id] !== x.status)
+    const LF_NEWS = { stored: 'ครูรับของที่เก็บได้แล้ว ขอบคุณที่นำมาส่ง', cancelled: 'ครูยังไม่ได้รับของที่แจ้งเก็บได้ · ดูเหตุผล', returned: 'ครูบันทึกการคืนของให้แล้ว · เสร็จสิ้น' };
+    ((lost && lost.mine) || []).filter((x) => ((x.role === 'finder' && (x.status === 'stored' || (x.status === 'cancelled' && x.cancel_note !== 'นักเรียนยกเลิกเอง'))) || (x.role === 'owner' && x.status === 'returned' && x.returned_at >= new Date(Date.now() - 7 * 864e5).toISOString())) && m['lf:' + x.id] !== x.status)
       .forEach((x) => out.push({ key: 'lf:' + x.id, val: x.status, ic: 'package-search', text: `ของหายได้คืน: ${LF_NEWS[x.status]} · ${(LC()[x.category] || '')}`, target: 'pv-lf-' + x.id }));
     // new items in the gallery (found in the last 7 days, not the family's own find): every student is told, tap = open the gallery (user, 8 Dec 2026)
     const wk7 = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), own = new Set(((lost && lost.mine) || []).map((x) => x.id));

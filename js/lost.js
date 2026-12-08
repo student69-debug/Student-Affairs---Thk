@@ -27,11 +27,11 @@
   }
   const by = (st) => list.filter((x) => x.status === st);
   // the bell: items handed in waiting for the teacher, and owners waiting to collect
-  const isWaiting = (x) => x.status === 'submitted' || x.status === 'claimed';
+  const isWaiting = (x) => x.status === 'submitted'; // 8 Dec 2026: students no longer claim online; teachers record the return
   const forMe = () => (staff() ? (waiting || list.filter(isWaiting)) : []);
   // the every-minute check away from the app page (perf, 4 Dec 2026): only the waiting items' id + status, not the whole list
   async function loadWaiting() {
-    waiting = check(await Store.sb.from('lost_items').select('id,status').in('status', ['submitted', 'claimed']).limit(500)) || [];
+    waiting = check(await Store.sb.from('lost_items').select('id,status').in('status', ['submitted']).limit(500)) || [];
     loaded = false; // the full list may be old now: opening the app page reads it again
     return waiting;
   }
@@ -65,7 +65,7 @@
 
   /* ---------- details + the teacher's steps ---------- */
   const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
-    hand: 'ครูบันทึกการคืนของ', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
+    hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
   function details(x) {
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
     return `<div class="lf-detail">${UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของที่เก็บได้"')}
@@ -88,7 +88,7 @@
     const st = staff();
     const foot = [`<button type="button" class="btn ghost" data-close>ปิด</button>`];
     if (st && x.status === 'submitted') foot.push(`<button type="button" class="btn ghost" data-lfa="reject">ไม่ได้รับของ</button>`, `<button type="button" class="btn accent" data-lfa="receive">${icon('package-check', 'i16')}รับของแล้ว</button>`);
-    if (st && (x.status === 'stored' || x.status === 'claimed')) foot.push(`<button type="button" class="btn accent" data-lfa="hand">${icon('hand-helping', 'i16')}บันทึกการรับคืน</button>`);
+    if (st && (x.status === 'stored' || x.status === 'claimed' || x.status === 'handed')) foot.push(`<button type="button" class="btn accent" data-lfa="hand">${icon('hand-helping', 'i16')}บันทึกการรับคืน</button>`);
     // a teacher's own filing still waiting for ห้องปกครอง: cancel (the database checks it is theirs)
     if (!st && x.status === 'submitted' && x.by_user === (Store.profile && Store.profile.id)) foot.push(`<button type="button" class="btn ghost" data-lfa="cancel">ยกเลิกรายการ</button>`);
     if (st) foot.unshift(`<button type="button" class="icon-btn" title="ลบ" aria-label="ลบรายการ" data-action="lost-delete" data-id="${esc(x.id)}" style="margin-right:auto">${icon('trash-2', 'i16')}</button>`);
@@ -143,29 +143,26 @@
     fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
   }
 
-  // the hand-back: the student id of who takes it (filled when the owner asked online), their details, a photo, then save
+  // the hand-back (8 Dec 2026: only teachers): student id → their details, a photo, ยืนยันการรับของคืน = finished; the student presses nothing
   function handBack(x) {
     let who = null;
-    const dlg = dialog({ title: 'บันทึกการรับสิ่งของคืน', submitLabel: 'บันทึกการคืนของ', submitClass: 'accent',
+    const dlg = dialog({ title: 'บันทึกการรับสิ่งของคืน', submitLabel: 'ยืนยันการรับของคืน', submitClass: 'accent',
       body: `<div class="lf-mini">${UI.picImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(CATS[x.category] || '')}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
         <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
         <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
         <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required></div>
         <img id="lf-prev" alt="รูปตอนส่งของคืน" hidden class="lf-big">
-        <label class="chip-check" style="margin-top:8px"><input type="checkbox" name="close"> นักเรียนไม่มีมือถือ / ยืนยันเองไม่ได้ — ปิดงานเลย</label>
-        <div class="field" id="lf-why" hidden><label>เหตุผล <span class="req">*</span></label><input class="input" name="note" maxlength="300" placeholder="เช่น นักเรียนไม่มีมือถือ ครูส่งของให้ต่อหน้า"></div>
-        <div class="notice">${icon('info', 'i16')}<span>บันทึกแล้วนักเรียนได้รับแจ้งเตือน และต้องกด "ได้รับของคืนแล้ว" ที่หน้านักเรียน งานจึงเสร็จ</span></div>`,
+        <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="ไม่บังคับ เช่น ตรวจบัตรนักเรียนแล้ว"></div>
+        <div class="notice">${icon('info', 'i16')}<span>ตรวจชื่อและรูปนักเรียนให้ตรง แล้วกด <b>ยืนยันการรับของคืน</b> = เสร็จสิ้น นักเรียนไม่ต้องกดอะไร</span></div>`,
       onSubmit: async (v, form) => {
         const f = form.querySelector('[name=photo]').files[0];
         if (!who) { toast('ไม่พบเลขประจำตัวนักเรียนนี้'); return false; }
         if (!f) { toast('ถ่ายรูปตอนส่งของคืนก่อน'); return false; }
-        const close = !!v.close;
-        if (close && (v.note || '').trim().length < 3) { toast('พิมพ์เหตุผลที่ปิดงานแทนนักเรียน'); return false; }
         const path = x.id + `/return-${Date.now().toString(36)}.jpg`;
         check(await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
-        await act(x.id, 'hand', { student_id: who.id, photo: path, close, note: (v.note || '').trim() });
+        await act(x.id, 'hand', { student_id: who.id, photo: path, note: (v.note || '').trim() });
         Store.driveSync('lost-photos', path); // Drive copy, like every picture
-        toast(close ? 'คืนของเรียบร้อย · ปิดงานแล้ว' : 'บันทึกการคืนแล้ว · รอนักเรียนกดยืนยันได้รับของ');
+        toast('คืนของเรียบร้อย · เสร็จสิ้น');
       } });
     const form = dlg.form, box = form.querySelector('#lf-who'), sid = form.querySelector('[name=sid]');
     UI.hydratePhotos(form);
@@ -187,8 +184,6 @@
     sid.addEventListener('input', look); look();
     const fl = form.querySelector('[name=photo]'), im = form.querySelector('#lf-prev');
     fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
-    const cl = form.querySelector('[name=close]'), why = form.querySelector('#lf-why');
-    cl.addEventListener('change', () => { why.hidden = !cl.checked; });
   }
 
   const app = {
@@ -220,27 +215,23 @@
           after: () => { const root = document.getElementById('content'); UI.hydratePhotos(root); bindTiles(root); bindNew(); } };
       }
       const base = '#/apps/lost';
-      const sub = by('submitted'), clm = by('claimed'), gal = list.filter((x) => x.status === 'stored' || x.status === 'claimed');
+      const sub = by('submitted'), gal = list.filter((x) => x.status === 'stored' || x.status === 'claimed');
       const tab = q.tab || (sub.length ? 'receive' : 'gallery');
-      const cards = `<div class="grid g5">
+      const cards = `<div class="grid g3">
         ${Apps.stat('inbox', 'รอครูรับของ', sub.length, 'ชิ้น', 'amber', 'นักเรียนแจ้งแล้ว', `${base}?tab=receive`)}
         ${Apps.stat('package', 'อยู่ที่ห้องปกครอง', by('stored').length, 'ชิ้น', '', 'รอเจ้าของ', `${base}?tab=gallery&st=stored`)}
-        ${Apps.stat('hand', 'มีผู้ขอรับคืน', clm.length, 'ชิ้น', 'red', 'รอมารับ', `${base}?tab=claims`)}
-        ${Apps.stat('hourglass', 'รอนักเรียนยืนยัน', by('handed').length, 'ชิ้น', '', '', `${base}?tab=history&st=handed`)}
         ${Apps.stat('package-check', 'คืนเจ้าของแล้ว', by('returned').length, 'ชิ้น', 'green', '', `${base}?tab=history&st=returned`)}</div>`;
-      const tabs = Apps.tabsBar([['gallery', 'หน้ารวมสิ่งของ'], ['receive', `รอรับของ (${sub.length})`], ['claims', `ขอรับคืน (${clm.length})`], ['history', 'ประวัติ']], tab, base);
+      const tabs = Apps.tabsBar([['gallery', 'หน้ารวมสิ่งของ'], ['receive', `รอรับของ (${sub.length})`], ['history', 'ประวัติ']], tab, base);
       let html, src = [], msg = '';
       if (tab === 'trash') html = Apps.trashView('lost', 'ของหายได้คืน');
       else if (tab === 'receive') {
         html = `<div class="notice">${icon('info', 'i16')}<span>นักเรียนแจ้งเก็บของได้จากเครื่องตัวเองแล้ว เมื่อนักเรียนยื่นของให้ กดที่รูป → <b>รับของแล้ว</b></span></div><div id="lf-list">${grid(sub, 'ไม่มีของรอรับ')}</div>`;
-      } else if (tab === 'claims') {
-        html = `<div class="notice">${icon('info', 'i16')}<span>นักเรียนกด "ขอรับคืน" แล้ว เมื่อมารับ กดที่รูป → <b>บันทึกการรับคืน</b> (ตรวจชื่อ ถ่ายรูปตอนส่งของ)</span></div><div id="lf-list">${grid(clm, 'ไม่มีคำขอรับคืน')}</div>`;
       } else if (tab === 'history') {
         src = list.filter((x) => (q.st ? x.status === q.st : ['handed', 'returned', 'cancelled'].includes(x.status))); msg = 'ยังไม่มีประวัติ';
         html = filterBar(q) + `<div id="lf-list">${grid(src.filter((x) => match(x, q)), msg)}</div>`;
       } else {
         src = q.st ? gal.filter((x) => x.status === q.st) : gal; msg = 'ไม่มีสิ่งของที่รอเจ้าของ';
-        html = `<p class="muted">สิ่งของที่อยู่ที่ห้องปกครอง (นักเรียนเห็นหน้ารวมนี้ที่หน้านักเรียน โดยไม่เห็นชื่อคนเก็บได้) · นักเรียนเดินมารับเอง กดที่รูป → บันทึกการรับคืน</p>`
+        html = `<p class="muted">สิ่งของที่อยู่ที่ห้องปกครอง (นักเรียนเห็นหน้ารวมนี้ที่หน้านักเรียน โดยไม่เห็นชื่อคนเก็บได้) · เจ้าของมารับ: กดที่รูป → บันทึกการรับคืน → ใส่เลขประจำตัว ถ่ายรูป → ยืนยันการรับของคืน</p>`
           + filterBar(q) + `<div id="lf-list">${grid(src.filter((x) => match(x, q)), msg)}</div>`;
       }
       return { title: this.name, actions, html: cards + tabs + html,
