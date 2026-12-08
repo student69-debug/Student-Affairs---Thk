@@ -325,8 +325,11 @@
     return { claimed: ['b-warning', 'ขอรับคืนแล้ว · ไปรับที่ห้องปกครอง (นำบัตรนักเรียนไปด้วย)'], handed: ['b-danger', 'ครูบันทึกการคืนแล้ว · กด "ได้รับของคืนแล้ว"'],
       returned: ['b-success', 'ได้รับของคืนแล้ว'] }[x.status] || ['b-neutral', 'ยกเลิก'];
   }
-  const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
-    <span class="lf-cap"><b>${esc(LC()[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span><span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span></span></button>`).join('')}</div>`;
+  // 8 Dec 2026: found cash never shows a picture or amount to students (the database leaves photo / detail out too)
+  const lfLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : LC()[x.category] || '');
+  const LF_WARN = `<div class="notice danger lf-warn">${icon('alert-triangle', 'i16')}<span><b>ประกาศสำคัญ :</b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี</span></div>`;
+  const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${x.category === 'cash' ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+    <span class="lf-cap"><b>${esc(lfLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span><span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span></span></button>`).join('')}</div>`;
   const LF_SHOW = 6; // newest tiles shown on the page itself; the rest via ดูทั้งหมด / ค้นหา
   const galleryNewest = () => (lost && lost.gallery || []).slice().sort((a, b) => String(b.found_date + (b.found_time || '')).localeCompare(String(a.found_date + (a.found_time || ''))));
   function lostCard() {
@@ -336,7 +339,7 @@
       <div class="actions"><button class="btn primary sm" data-pv-lf="found">${icon('plus', 'i16')}เก็บของได้</button>
       <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}${n > LF_SHOW ? `ดูทั้งหมด / ค้นหา (${n})` : 'ค้นหา'}</button></div></div>
       <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? กดที่รูป → ขอรับคืน · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
-      ${n ? lfGrid(galleryNewest().slice(0, LF_SHOW)) : '<p class="muted small" style="margin:0">ตอนนี้ยังไม่มีของที่มีคนเก็บได้</p>'}</div>
+      ${LF_WARN}${n ? lfGrid(galleryNewest().slice(0, LF_SHOW)) : '<p class="muted small" style="margin:0">ตอนนี้ยังไม่มีของที่มีคนเก็บได้</p>'}</div>
       ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
         ${UI.picImg('lost-photos', x.photo, 'class="lf-thumb" alt=""')}<div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)} · ${esc(x.place)}</div>
         <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
@@ -389,7 +392,7 @@
         <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="lf-from"></div>
         <div class="field"><label>ถึงวันที่</label><input class="input" type="date" id="lf-to"></div>
         <div class="field grow"><label>สถานที่</label><input class="input" id="lf-place" maxlength="100" placeholder="เช่น โรงอาหาร"></div></div>
-        <div id="lf-g"></div><p class="muted small">กดที่รูปของที่เป็นของคุณ → ขอรับคืน แล้วไปรับที่ห้องปกครอง</p>` });
+        ${LF_WARN}<div id="lf-g"></div><p class="muted small">กดที่รูปของที่เป็นของคุณ → ขอรับคืน แล้วไปรับที่ห้องปกครอง</p>` });
     const root = dlg.form, box = root.querySelector('#lf-g');
     const draw = () => {
       const f = { cat: root.querySelector('#lf-cat').value, from: root.querySelector('#lf-from').value, to: root.querySelector('#lf-to').value, place: root.querySelector('#lf-place').value.trim() };
@@ -404,7 +407,7 @@
     if (!x) return;
     const me = lost.me || [];
     UI.dialog({ title: 'ขอรับของคืน', submitLabel: 'นี่ของฉัน · ขอรับคืน',
-      body: `${img && img.src ? `<img class="lf-big" src="${esc(img.src)}" alt="">` : ''}<p><b>${esc(LC()[x.category] || '')}</b> · ${fmtDate(x.found_date)} · ${esc(x.place)}${x.detail ? `<br><span class="muted">${esc(x.detail)}</span>` : ''}</p>
+      body: `${LF_WARN}${img && img.src ? `<img class="lf-big" src="${esc(img.src)}" alt="">` : ''}<p><b>${esc(lfLabel(x))}</b> · ${fmtDate(x.found_date)} · ${esc(x.place)}${x.detail ? `<br><span class="muted">${esc(x.detail)}</span>` : ''}</p>
         ${me.length > 1 ? `<div class="field"><label>นักเรียนที่เป็นเจ้าของ</label><select class="select" name="student_id">${me.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select></div>` : ''}
         <div class="field"><label>บอกลักษณะเพื่อยืนยันว่าเป็นของคุณ</label><input class="input" name="note" maxlength="300" placeholder="เช่น มีสติกเกอร์รูปแมวด้านหลัง"></div>
         <div class="notice">${icon('info', 'i16')}<span>ขอรับคืนแล้วไปรับที่<b>ห้องปกครอง</b> (นำบัตรนักเรียนไปด้วย) ครูจะถ่ายรูปตอนส่งของ แล้วกด "ได้รับของคืนแล้ว" ที่หน้านี้</span></div>`,
@@ -454,7 +457,7 @@
     // new items in the gallery (found in the last 7 days, not the family's own find): every student is told, tap = open the gallery (user, 8 Dec 2026)
     const wk7 = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), own = new Set(((lost && lost.mine) || []).map((x) => x.id));
     ((lost && lost.gallery) || []).filter((x) => x.found_date >= wk7 && !own.has(x.id) && !m['lg:' + x.id])
-      .forEach((x) => out.push({ key: 'lg:' + x.id, val: 1, ic: 'package-search', text: `มีคนเก็บของได้: ${LC()[x.category] || 'สิ่งของ'} · ${x.place || ''} · เป็นของคุณไหม? กดดูรูป`, go: 'gallery' }));
+      .forEach((x) => out.push({ key: 'lg:' + x.id, val: 1, ic: 'package-search', text: x.category === 'cash' ? `มีผู้เก็บเงินได้ · ${x.place || ''} · เป็นของคุณไหม? กดดู` : `มีคนเก็บของได้: ${LC()[x.category] || 'สิ่งของ'} · ${x.place || ''} · เป็นของคุณไหม? กดดูรูป`, go: 'gallery' }));
     const PK_NEWS = { approved: 'อนุมัติแล้ว นับ 1 วัน', rejected: 'ไม่อนุมัติ · ดูเหตุผลแล้วส่งใหม่' };
     pk.forEach((x) => {
       if (!m['pko:' + x.id]) out.push({ key: 'pko:' + x.id, val: 1, ic: 'calendar-check', text: `ต้อง${[x.report_days ? 'รายงานตัว ' + x.report_days + ' วัน' : '', x.service_days ? 'บำเพ็ญประโยชน์ ' + x.service_days + ' วัน' : ''].filter(Boolean).join(' และ ')} (ปค.04) · ส่งรูปวันละครั้ง`, target: 'pv-pko-' + x.id });

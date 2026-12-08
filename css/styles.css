@@ -1158,6 +1158,8 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .lf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .lf-tile{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--ink-200);border-radius:var(--radius-md);background:#fff;overflow:hidden;cursor:pointer;font:inherit;color:inherit;min-width:0}
 .lf-tile:hover,.lf-tile:focus-visible{border-color:var(--navy-500,#111770);box-shadow:0 2px 8px rgba(17,23,112,.12)}
+.lf-cash{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;aspect-ratio:4/3;background:var(--green-50,#ecfdf3);color:var(--green-700,#15803d);font-weight:600;text-align:center;padding:8px}
+.lf-warn{margin:0 0 10px}
 .lf-tile img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--ink-100,#f1f3f7);display:block}
 .lf-cap{display:flex;flex-direction:column;gap:2px;padding:8px 10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
 .lf-place{display:flex;gap:4px;align-items:center;color:var(--ink-600,#555)}

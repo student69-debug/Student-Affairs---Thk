@@ -1210,6 +1210,11 @@ const tests = {
     P.set([], [], [], [], { me, mine: [], gallery: Array.from({ length: 9 }, (_, i) => ({ ...x, id: 'g' + i, found_date: '2026-12-0' + (i + 1) })) });
     const g = P.lostCard(); assert.equal((g.match(/data-g="/g) || []).length, 6); assert.match(g, /data-g="g8"/); assert.ok(!g.includes('data-g="g0"')); assert.match(g, /ดูทั้งหมด \/ ค้นหา \(9\)/);
     P.set([], [], [], [], { me, mine: [], gallery: [] }); assert.match(P.lostCard(), /ยังไม่มีของที่มีคนเก็บได้/);
+    // 8 Dec 2026: found cash = no picture, no category word, only "มีผู้เก็บเงินได้"; legal warning on the card
+    P.set([], [], [], [], { me, mine: [], gallery: [{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }] });
+    const cc = P.lostCard(); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<'));
+    assert.match(cc, /ประกาศสำคัญ :<\/b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี/);
+    assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'lg:cash1' && /^มีผู้เก็บเงินได้/.test(i.text)));
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
   'lost & found: a teacher files a found item and sees only their own list; a staff filing shows no student id (8 Dec 2026)': () => {
