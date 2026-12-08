@@ -293,6 +293,8 @@
     const parts = path.split('/');
     if (path === '') return Pages.home(q);
     // THK-Repair notices (push / bell) carry #/repair: the repair site lives next to this one on the same origin (8 Dec 2026)
+    // THK-Academic supervision notices carry #/sv/<id> (8 Dec 2026): open that check on the academic site (same origin, same sign-in)
+    if (parts[0] === 'sv') { location.href = new URL('../THK-Academic/', location.href).href + '#/' + parts.map(encodeURIComponent).join('/'); return { title: 'นิเทศภายในสถานศึกษา', html: '<div class="card"><div class="card-body">กำลังไปที่ THK-Academic…</div></div>' }; }
     if (parts[0] === 'repair') { location.href = new URL('../THK-Repair/', location.href).href; return { title: 'ระบบแจ้งซ่อม', html: '<div class="card"><div class="card-body">กำลังไปที่ระบบแจ้งซ่อม THK-Repair…</div></div>' }; }
     if (parts[0] === 'search') return Pages.search(q);
     if (parts[0] === 'student') return Pages.student(decodeURIComponent(parts[1] || ''), q);
