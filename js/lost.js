@@ -64,14 +64,14 @@
   function bindTiles(root) { root.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => openItem(b.dataset.lf))); }
 
   /* ---------- details + the teacher's steps ---------- */
-  const logTh = { found: 'นักเรียนแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
+  const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
     hand: 'ครูบันทึกการคืนของ', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
   function details(x) {
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
     return `<div class="lf-detail">${UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของที่เก็บได้"')}
       <div>${badge(x.status)}
       ${row('หมวด', esc(CATS[x.category] || ''))}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
-      ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')} · ${esc(x.finder_id)}</span>`)}
+      ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')}${x.finder_id ? ' · ' + esc(x.finder_id) : ''}</span>`)}
       ${row('ครูผู้รับของ', x.received_name ? `${esc(x.received_name)} · ${fmtDate(x.received_at, true)}` : '')}
       ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')} · ${esc(x.claim_student || '')}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
       ${row('ครูผู้คืนของ', x.return_name ? `${esc(x.return_name)} · ${fmtDate(x.return_at, true)}${x.return_note ? ` · ${esc(x.return_note)}` : ''}` : '')}
@@ -89,6 +89,8 @@
     const foot = [`<button type="button" class="btn ghost" data-close>ปิด</button>`];
     if (st && x.status === 'submitted') foot.push(`<button type="button" class="btn ghost" data-lfa="reject">ไม่ได้รับของ</button>`, `<button type="button" class="btn accent" data-lfa="receive">${icon('package-check', 'i16')}รับของแล้ว</button>`);
     if (st && (x.status === 'stored' || x.status === 'claimed')) foot.push(`<button type="button" class="btn accent" data-lfa="hand">${icon('hand-helping', 'i16')}บันทึกการรับคืน</button>`);
+    // a teacher's own filing still waiting for ห้องปกครอง: cancel (the database checks it is theirs)
+    if (!st && x.status === 'submitted' && x.by_user === (Store.profile && Store.profile.id)) foot.push(`<button type="button" class="btn ghost" data-lfa="cancel">ยกเลิกรายการ</button>`);
     if (st) foot.unshift(`<button type="button" class="icon-btn" title="ลบ" aria-label="ลบรายการ" data-action="lost-delete" data-id="${esc(x.id)}" style="margin-right:auto">${icon('trash-2', 'i16')}</button>`);
     const d = dialog({ title: `${CATS[x.category] || 'สิ่งของ'} · ${x.place}`, size: 'lg', body: details(x), footer: foot.join('') });
     const root = d.form.closest('.dialog') || d.form;
@@ -104,7 +106,41 @@
           body: `<div class="field"><label>เหตุผล <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required minlength="3" placeholder="เช่น นักเรียนไม่ได้นำของมาส่งภายในวันนี้ / แจ้งซ้ำ"></textarea></div>`,
           onSubmit: async (v) => { if ((v.note || '').trim().length < 3) { toast('พิมพ์เหตุผล'); return false; } await act(x.id, 'reject', { note: v.note.trim() }); toast('บันทึกแล้ว · แจ้งนักเรียนแล้ว'); } });
       } else if (a === 'hand') { d.close(); handBack(x); }
+      else if (a === 'cancel') {
+        if (await UI.confirm('ยกเลิกรายการที่แจ้งเก็บของได้นี้?', { title: 'ยกเลิกรายการ', ok: 'ยกเลิกรายการ', tone: 'warn', run: () => act(x.id, 'cancel') })) { d.close(); toast('ยกเลิกแล้ว'); }
+      }
     }));
+  }
+
+  // a teacher / staff member who found something (user, 8 Dec 2026): same form as the student page, finder = the teacher.
+  // ห้องปกครอง staff filing → stored at once (lost_staff_found decides); others → waits for รับของ.
+  function openFound() {
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), min = new Date(Date.now() + 7 * 36e5 - 30 * 864e5).toISOString().slice(0, 10);
+    const d = new Date(), now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const keep = staff();
+    const dlg = dialog({ title: 'เก็บของได้ (ครู / บุคลากร)', submitLabel: keep ? 'บันทึก · ขึ้นหน้ารวมรูป' : 'บันทึก · แจ้งห้องปกครอง', submitClass: 'accent',
+      body: `<div class="form-grid">
+        <div class="field"><label>วันที่เก็บได้ <span class="req">*</span></label><input class="input" type="date" name="found_date" value="${today}" min="${min}" max="${today}" required></div>
+        <div class="field"><label>เวลา</label><input class="input" type="time" name="found_time" value="${now}"></div>
+        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${catOpts('', false)}</select></div>
+        <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ เคสลายการ์ตูน"></div>
+        <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น ห้อง 2305 ใต้โต๊ะ"></div>
+        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+          <img id="lf-prev" class="lf-big" alt="รูปสิ่งของ" hidden></div></div>
+        <div class="notice">${icon('info', 'i16')}<span>${keep ? 'คุณเป็นครูห้องปกครอง ของจะขึ้นหน้ารวมรูปทันที และแจ้งนักเรียนทุกคน' : 'บันทึกแล้วนำของไปส่งที่<b>ห้องปกครอง</b> ครูห้องปกครองกด "รับของแล้ว" ของจึงขึ้นให้นักเรียนเห็น'}</span></div>`,
+      onSubmit: async (v, form) => {
+        const f = form.querySelector('[name=photo]').files[0];
+        if (!f) { toast('แนบรูปสิ่งของที่เก็บได้ก่อน'); return false; }
+        if (!(v.place || '').trim()) { toast('ระบุสถานที่ที่พบของ'); return false; }
+        const id = crypto.randomUUID(), path = `${id}/found-${Date.now().toString(36)}.jpg`;
+        check(await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
+        check(await Store.sb.rpc('lost_staff_found', { p: { id, photo: path, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } }));
+        Store.driveSync('lost-photos', path); // Drive copy, like every picture
+        await load(); if (window.Bell) Bell.update(); App.render();
+        toast(keep ? 'บันทึกแล้ว · ของขึ้นหน้ารวมรูป แจ้งนักเรียนแล้ว' : 'บันทึกแล้ว · นำของไปส่งที่ห้องปกครอง');
+      } });
+    const fl = dlg.form.querySelector('[name=photo]'), im = dlg.form.querySelector('#lf-prev');
+    fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
   }
 
   // the hand-back: the student id of who takes it (filled when the owner asked online), their details, a photo, then save
@@ -157,7 +193,7 @@
 
   const app = {
     id: 'lost', name: 'ของหายได้คืน', short: 'ของหาย', icon: 'package-search', rule: '', staffOnly: true,
-    show: () => staff(), // only the ห้องปกครอง side sees the app; students use their own page
+    show: () => true, // every staff member: ห้องปกครอง works the app, other teachers file what they found + see their own filings
     list: () => [], events: () => [], studentTab: () => '', summary: () => ({ big: '', label: '', badge: '', rows: [] }),
     report(kind, id) {
       const x = list.find((y) => y.id === id);
@@ -170,10 +206,18 @@
         signs: [[x.claim_name || '', 'ผู้รับของคืน'], [x.return_name || '', 'ครูผู้คืนของ'], ['', 'ผู้รับรอง']] };
     },
     page(q) {
-      if (!staff()) return { title: this.name, html: `<div class="card">${empty('แอปนี้สำหรับครูห้องปกครอง (ผู้ดูแล สารวัตร หัวหน้าระดับ หรือเจ้าหน้าที่ของหาย) · นักเรียนแจ้งเก็บของได้ / ขอรับคืนที่หน้านักเรียน', 'lock')}</div>` };
+      const actions = Store.readOnly() ? '' : `<button class="btn accent" type="button" id="lf-new">${icon('package-plus')}เก็บของได้</button>`;
+      const bindNew = () => { const b = document.getElementById('lf-new'); if (b) b.addEventListener('click', openFound); };
       if (!loaded) {
         return { title: this.name, html: `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`,
           after: () => load().then(() => App.render()).catch((e) => { document.getElementById('content').innerHTML = `<div class="card card-body">${esc(e.message)}</div>`; }) };
+      }
+      if (!staff()) {
+        const mine = list; // RLS: only rows this teacher filed
+        return { title: this.name, actions,
+          html: `<div class="notice">${icon('info', 'i16')}<span>ครูเก็บของได้ กด <b>เก็บของได้</b> ถ่ายรูป แล้วนำของไปส่ง<b>ห้องปกครอง</b> · เมื่อห้องปกครองรับของ ของจะขึ้นหน้ารวมรูปให้นักเรียนเห็น และแจ้งคุณกลับ</span></div>
+            <h2 class="h3" style="margin:16px 0 8px">ของที่ฉันแจ้งเก็บได้</h2><div id="lf-list">${grid(mine, 'ยังไม่มีรายการ')}</div>`,
+          after: () => { const root = document.getElementById('content'); UI.hydratePhotos(root); bindTiles(root); bindNew(); } };
       }
       const base = '#/apps/lost';
       const sub = by('submitted'), clm = by('claimed'), gal = list.filter((x) => x.status === 'stored' || x.status === 'claimed');
@@ -199,8 +243,9 @@
         html = `<p class="muted">สิ่งของที่อยู่ที่ห้องปกครอง (นักเรียนเห็นหน้ารวมนี้ที่หน้านักเรียน โดยไม่เห็นชื่อคนเก็บได้) · นักเรียนเดินมารับเอง กดที่รูป → บันทึกการรับคืน</p>`
           + filterBar(q) + `<div id="lf-list">${grid(src.filter((x) => match(x, q)), msg)}</div>`;
       }
-      return { title: this.name, html: cards + tabs + html,
+      return { title: this.name, actions, html: cards + tabs + html,
         after: () => {
+          bindNew();
           const root = document.getElementById('content');
           UI.hydratePhotos(root); bindTiles(root);
           if (src.length || msg) bindFilter(root, src, msg);

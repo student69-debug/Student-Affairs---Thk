@@ -1185,7 +1185,7 @@ const tests = {
     const L = ctx.LostApp, T = L._test, a = ctx.Apps.get('lost');
     assert.ok(a.staffOnly);
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} };
-    assert.equal(L.staff(), false); assert.equal(a.show(), false);
+    assert.equal(L.staff(), false); assert.equal(a.show(), true); // 8 Dec 2026: every teacher may file a found item
     Store.profile.apps = { lost_staff: true }; assert.equal(L.staff(), true);
     Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} }; assert.equal(L.staff(), true);
     Store.profile = { id: 'g', role: 'grade_head', name: 'x', apps: {} }; assert.equal(L.staff(), true); assert.equal(a.show(), true); // 8 Dec 2026
@@ -1208,6 +1208,20 @@ const tests = {
     const keys = Array.from(P.pvBellItems()).map((i) => i.key);
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
+  },
+  'lost & found: a teacher files a found item and sees only their own list; a staff filing shows no student id (8 Dec 2026)': () => {
+    const L = ctx.LostApp, T = L._test, a = ctx.Apps.get('lost');
+    Store.profile = { id: 't', role: 'teacher', name: 'ครู', apps: {} };
+    const mine = { id: 'm1', category: 'phone', found_date: '2026-12-08', place: '<i>ห้อง 101</i>', status: 'submitted', photo: 'm1/found-1.jpg', by_user: 't',
+      finder_id: null, finder_name: 'ครูสมมติ', finder_class: 'ครู / บุคลากร', log: [{ at: '2026-12-08T03:00:00Z', action: 'found_staff', by: 'ครูสมมติ' }] };
+    T.set([mine]);
+    const pg = a.page({});
+    assert.match(pg.actions, /id="lf-new"/); assert.match(pg.html, /ของที่ฉันแจ้งเก็บได้/); assert.match(pg.html, /data-lf="m1"/);
+    assert.ok(!pg.html.includes('<i>ห้อง 101</i>')); assert.ok(!pg.html.includes('tabs'));
+    const d = T.details(mine);
+    assert.ok(!d.includes('null')); assert.match(d, /ครู \/ บุคลากร/); assert.match(d, /ครูแจ้งเก็บของได้/);
+    Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} };
+    assert.match(a.page({}).actions, /id="lf-new"/);
   },
   'lost & found: the reminder reads the waiting items only on its notice, its page, a return to the tab or every 15 minutes (perf, 4 Dec 2026)': () => {
     const m = read('main.js');
