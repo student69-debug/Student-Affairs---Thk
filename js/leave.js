@@ -254,7 +254,7 @@
       let pad;
       const sub = standIn(x), many = sub && advisorsOf(s) >= 2;
       const d = dialog({ title: sub ? 'เห็นควรอนุญาต แทนครูที่ปรึกษา' : 'ความเห็นครูที่ปรึกษา · เห็นควรอนุญาต', submitLabel: 'เห็นควรอนุญาต', submitClass: 'primary',
-        body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>
+        body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>${UI.ttNow(s)}
           ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}${pickupPicHtml(x)}${signsHtml(x)}
           ${sub ? `<div class="field full"><label>เหตุผลที่อนุญาตแทน ${many ? '<span class="req">*</span>' : ''}</label><input class="input" name="why" maxlength="200" ${many ? 'required' : ''} placeholder="เช่น ครูที่ปรึกษาลาป่วย / ไปราชการ"></div>` : ''}${signField(sub ? 'ผู้อนุญาตแทนครูที่ปรึกษา' : 'ครูที่ปรึกษา')}`,
         onSubmit: async (v) => {
@@ -268,7 +268,7 @@
       const s = Store.student(x.studentId);
       let pad;
       const d = dialog({ title: 'อนุญาต (หัวหน้าระดับ) · ลงลายมือชื่อ', submitLabel: 'อนุญาต', submitClass: 'primary',
-        body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.pickupName ? ` · ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}` : ''}</div>
+        body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.pickupName ? ` · ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}` : ''}</div>${UI.ttNow(s)}
 ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
           ${x.advisorName ? `<div class="muted small">ขั้นที่ 1 โดย ${esc(x.advisorName)} · ขั้นที่ 2 ต้องเป็นคนละคน</div>` : ''}
           ${signField('หัวหน้าระดับ / ผู้อนุญาต')}`,

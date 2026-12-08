@@ -69,6 +69,8 @@
   const telNums = (p) => String(p || '').split(/[,/;]|\s{2,}/).map((t) => t.trim()).filter((t) => t.replace(/\D/g, '').length >= 9);
   // a phone field as tap-to-call links (user, 27 Nov 2026); text that holds no number stays plain text
   const telLinks = (p) => { const n = telNums(p); return n.length ? n.map((t) => `<a class="tel-link mono" href="tel:${t.replace(/[^\d+]/g, '')}">${icon('phone', 'i16')}${esc(t)}</a>`).join(' ') : `<span class="mono">${esc(p)}</span>`; };
+  // "what is this class studying now" (ตารางสอน, 8 Dec 2026): filled after render by hydratePhotos through Store.ttNow
+  const ttNow = (s) => (s && s.grade && s.room ? `<div class="tt-now muted small no-print" data-ttnow="${Number(s.grade)}/${Number(s.room)}"></div>` : '');
   function studentCard(s) {
     if (!s) return '';
     const pic = s.photoPath ? `<img class="avatar lg" data-photo="${esc(s.photoPath)}" alt="${esc('รูปถ่าย ' + fullName(s))}" role="button" tabindex="0" title="แตะเพื่อดูรูปเต็ม" style="object-fit:cover">` : `<div class="avatar lg">${esc(initials(s))}</div>`;
@@ -77,7 +79,7 @@
       .flatMap(([who, n, p]) => tel(p).map((t) => `<a class="btn secondary sm" href="tel:${t.replace(/[^\d+]/g, '')}">${icon('phone', 'i16')}${esc(who)}${n ? ' ' + esc(n) : ''} · ${esc(t)}</a>`));
     const telHtml = !s.mine ? '<span class="muted small">เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแลนักเรียนคนนี้</span>'
       : nums.length ? nums.join('') : `<span class="muted small">${s.guardianPhone ? 'ผู้ปกครอง ' + esc(s.guardianPhone) : 'ยังไม่มีเบอร์โทรในทะเบียน'}</span>`;
-    return `${pic}<div class="grow"><div><b>${esc(fullName(s))}</b> <span class="muted small">${klass(s)} · ${esc(s.id)}</span></div>${s.advisor ? `<div class="muted small">ครูที่ปรึกษา ${esc(s.advisor)}</div>` : ''}<div class="st-tel">${telHtml}</div></div>`;
+    return `${pic}<div class="grow"><div><b>${esc(fullName(s))}</b> <span class="muted small">${klass(s)} · ${esc(s.id)}</span></div>${s.advisor ? `<div class="muted small">ครูที่ปรึกษา ${esc(s.advisor)}</div>` : ''}${ttNow(s)}<div class="st-tel">${telHtml}</div></div>`;
   }
   const PICKER = '.field input[list="dl-students"], .field input[list="dl-cs"]';
   function showStudentCard(inp) {
@@ -281,6 +283,12 @@
         imgs.forEach((i) => { const u = urls.get(i.dataset.photo); if (u) i.src = u; });
       } catch (e) { /* photo stays as a blank circle */ }
     }
+    // where is the class now: <div data-ttnow="g/r"> (empty when the class has no timetable)
+    root.querySelectorAll('[data-ttnow]:empty').forEach((el) => {
+      if (!Store.ttNow) return;
+      const [g, r] = el.dataset.ttnow.split('/');
+      Store.ttNow(+g, +r).then((t) => { if (t) el.innerHTML = `${icon('calendar-clock', 'i16')} ${esc(t)}`; if (t) refreshIcons(); }).catch(() => { /* stays empty */ });
+    });
     // leave-pass signatures (private leave-photos bucket): <img data-lv-sign="path">
     const signs = [...root.querySelectorAll('img[data-lv-sign]:not([src])')];
     if (signs.length && Store.leaveUrls) {
@@ -468,5 +476,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();

@@ -22,7 +22,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
 for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
-const { Store, Pages } = ctx;
+const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
   calls = []; answer = () => ({ data: [], error: null });
@@ -32,6 +32,18 @@ const fresh = () => {
 };
 const op = (c, name) => c.ops.find((o) => o[0] === name);
 const tests = {
+  'ตารางสอน: the "now" sentence follows Bangkok time, breaks, weekends, classes without a timetable (8 Dec 2026)': () => {
+    const P = [{ period: 1, starts: '08:30:00', ends: '09:20:00' }, { period: 4, starts: '11:00:00', ends: '11:50:00' }];
+    const S = [{ day: 2, period: 1, kind: 'class', subject: 'คณิต พฐ', teacher: 'ก', place: '247' }, { day: 2, period: 4, kind: 'break' }];
+    const d = { periods: P, slots: S };
+    // Tue 8 Dec 2026 01:40 UTC = 08:40 Bangkok
+    if (Store.ttText(d, new Date('2026-12-08T01:40:00Z')) !== 'ตอนนี้ คาบ 1 (08:30–09:20): คณิต พฐ · ครูก · ห้อง 247') throw new Error('class');
+    if (!Store.ttText(d, new Date('2026-12-08T04:10:00Z')).endsWith(': พัก')) throw new Error('break');
+    if (Store.ttText(d, new Date('2026-12-08T12:00:00Z')) !== 'นอกเวลาเรียน') throw new Error('after school');
+    if (!Store.ttText(d, new Date('2026-12-06T02:00:00Z')).startsWith('วันหยุด')) throw new Error('sunday');
+    if (Store.ttText({ periods: P, slots: [] }, new Date('2026-12-08T01:40:00Z')) !== '') throw new Error('no timetable');
+    if (!/data-ttnow="4\/12"/.test(UI.studentCard({ ...Store.data.students[0], mine: true }))) throw new Error('picker card has no now line');
+  },
   'grade head who is also a homeroom teacher: rooms shown + editable in ทะเบียนครู, approval keeps both, room cover counts them (7 Dec 2026)': () => {
     fresh();
     Store.profile = { id: 'me', role: 'admin', name: 'ฉัน' };

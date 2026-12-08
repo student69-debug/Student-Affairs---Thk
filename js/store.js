@@ -3,6 +3,22 @@
    ทุกการเขียนส่งไปฐานข้อมูลก่อน แล้วโหลดตารางนั้นใหม่ */
 (function () {
   // "remember me": on = session kept in localStorage for 30 days from sign-in; off = sessionStorage (gone when the browser closes)
+  // ตารางสอน: the sentence for the slot that is on at `at` (Asia/Bangkok); pure, tested in tests/run.mjs
+  const ttCache = new Map();
+  function ttText(d, at) {
+    if (!d.slots.length) return '';
+    const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+    const part = (k) => (f.find((x) => x.type === k) || {}).value;
+    const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].indexOf(part('weekday')) + 1, hm = part('hour') + ':' + part('minute');
+    if (!day) return 'วันหยุด · ไม่มีคาบเรียน';
+    const p = d.periods.find((x) => String(x.starts).slice(0, 5) <= hm && hm < String(x.ends).slice(0, 5));
+    if (!p) return 'นอกเวลาเรียน';
+    const s = d.slots.find((x) => x.day === day && x.period === p.period), when = `คาบ ${p.period} (${String(p.starts).slice(0, 5)}–${String(p.ends).slice(0, 5)})`;
+    if (!s) return `ตอนนี้ ${when}: ว่าง`;
+    if (s.kind === 'break') return `ตอนนี้ ${when}: พัก`;
+    if (s.kind === 'homeroom') return `ตอนนี้ ${when}: โฮมรูม`;
+    return `ตอนนี้ ${when}: ${s.subject || ''}${s.teacher ? ' · ครู' + s.teacher : ''}${s.place ? ' · ห้อง ' + s.place : ''}`;
+  }
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } },
@@ -673,6 +689,20 @@
     },
     // any private bucket: signed links (1 hour) for the paths the storage policies let this person read
     signedUrls(bucket, paths) { return signCached(bucket, paths); },
+    // ตารางสอน (8 Dec 2026, tables tt_periods / tt_slots, staff read): what one class has right now, Bangkok time.
+    // One request per class, kept in memory 10 minutes; '' when the class has no timetable or it is the weekend.
+    ttNow(g, r, at = new Date()) {
+      const key = this.s.year + '/' + this.s.term + ':' + g + '/' + r, c = ttCache.get(key), now = at.getTime();
+      const load = c && c.t > now ? c.p : (async () => {
+        const [p, sl] = await Promise.all([
+          sb.from('tt_periods').select('period,starts,ends').eq('year', this.s.year).eq('term', this.s.term),
+          sb.from('tt_slots').select('day,period,kind,subject,teacher,place').eq('year', this.s.year).eq('term', this.s.term).eq('grade', g).eq('room', r)]);
+        if (p.error || sl.error) throw p.error || sl.error;
+        return { periods: p.data || [], slots: sl.data || [] };
+      })();
+      if (!(c && c.t > now)) { ttCache.set(key, { p: load, t: now + 10 * 6e4 }); load.catch(() => ttCache.delete(key)); }
+      return load.then((d) => ttText(d, at));
+    },
     // own profile photo (29 Nov 2026): <user id>.jpg in the private bucket staff-photos, copied to Drive (ทะเบียนครู › ปี › รูปครู)
     async setMyPhoto(blob) {
       const path = this.user().id + '.jpg';
@@ -970,5 +1000,6 @@
     },
   };
 
+  Store.ttText = ttText;
   window.Store = Store;
 })();
