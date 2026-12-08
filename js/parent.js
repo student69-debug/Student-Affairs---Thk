@@ -296,6 +296,27 @@
   /* ---- ของหายได้คืน (user, 4 Dec 2026): the student files a found item from their own phone, browses items waiting for owners,
      asks for one back, and confirms receiving it; parent_lost_list gives only the family's own items + the gallery without finder names ---- */
   let lost = null;
+  // แบบสำรวจ (user, 8 Dec 2026): surveys the admin opened for students; one form per linked student (form shared with the staff page, js/poll.js)
+  let polls = [];
+  const pollAns = (p, sid) => (p.answers || []).find((a) => String(a.student_id) === String(sid));
+  function pollCard() {
+    if (!polls.length || !students.length || !window.PollApp) return '';
+    return polls.map((p) => `<div class="card" id="pv-pl-${esc(p.id)}"><div class="card-head"><h3>${icon('clipboard-list', 'i16')} แบบสำรวจ: ${esc(p.title)}</h3></div><div class="card-body">
+      ${p.event_date ? `<p><b>วันจัดกิจกรรม:</b> ${fmtDate(p.event_date)}</p>` : ''}${p.notice ? `<div class="notice warn">${icon('megaphone', 'i16')}<span>${esc(p.notice)}</span></div>` : ''}
+      ${students.map((c) => PollApp.formHtml(p, pollAns(p, c.id), `<b>${esc(`${c.prefix}${c.first} ${c.last}`)}</b> · ม.${esc(c.grade)}/${esc(c.room)}`, `data-pv-poll="${esc(p.id)}" data-sid="${esc(c.id)}"`, false)).join('')}
+      </div></div>`).join('');
+  }
+  function bindPoll(root) {
+    root.querySelectorAll('form[data-pv-poll]').forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = PollApp.formValue(f); if (!v) return;
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      const r = await Store.sb.rpc('parent_poll_answer', { p_poll: f.dataset.pvPoll, p_student: f.dataset.sid, p_choice: v.choice, p_ack: v.ack });
+      if (r.error) { UI.toast(r.error.message, 'error'); btn.disabled = false; return; }
+      UI.toast('ส่งแบบสำรวจแล้ว · แก้ได้จนกว่าจะปิด');
+      render(lastGate, true);
+    }));
+  }
   const LC = () => (window.LostApp ? LostApp.CATS : {});
   const hmT = (t) => (t ? String(t).slice(0, 5) + ' น.' : '');
   function lostState(x) {
@@ -435,6 +456,7 @@
       if (!m['pko:' + x.id]) out.push({ key: 'pko:' + x.id, val: 1, ic: 'calendar-check', text: `ต้อง${[x.report_days ? 'รายงานตัว ' + x.report_days + ' วัน' : '', x.service_days ? 'บำเพ็ญประโยชน์ ' + x.service_days + ' วัน' : ''].filter(Boolean).join(' และ ')} (ปค.04) · ส่งรูปวันละครั้ง`, target: 'pv-pko-' + x.id });
       (x.tasks || []).filter((t) => PK_NEWS[t.status] && m['pk:' + t.id] !== t.status).forEach((t) => out.push({ key: 'pk:' + t.id, val: t.status, ic: 'calendar-check', text: `${PK_KIND[t.kind] || ''} วันที่ ${fmtDate(t.day)}: ${PK_NEWS[t.status]}`, target: 'pv-pk-' + t.id }));
     });
+    polls.forEach((p) => students.filter((c) => !pollAns(p, c.id)).forEach((c) => { if (!m['pl:' + p.id + ':' + c.id]) out.push({ key: 'pl:' + p.id + ':' + c.id, val: 1, ic: 'clipboard-list', text: `แบบสำรวจรอตอบ: ${p.title}${students.length > 1 ? ' · ' + (c.first || '') : ''}`, target: 'pv-pl-' + p.id }); }));
     inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
     return out;
   }
@@ -477,13 +499,14 @@
     // all six reads at once (7 Dec 2026, before the 700-student test): one round trip instead of six in a row
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
     let v;
-    [v, leaves, nurse, pk, inquiries, lost] = await Promise.all([
+    [v, leaves, nurse, pk, inquiries, lost, polls] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
       rpc('parent_pk04_list', []),
       rpc('parent_inquiry_list', []),
       rpc('parent_lost_list', null), // null = app off / failed: the card is hidden
+      rpc('parent_poll_list', []),
     ]);
     if (v && v.error) {
       if (quiet) return; // a refresh that fails keeps the page as it is
@@ -502,7 +525,7 @@
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
     else if (!v.enabled) body = `<div class="card">${empty('ระบบสำหรับผู้ปกครองปิดใช้งานชั่วคราว', 'lock')}</div>`;
     else if (!v.students.length) body = `<div class="card">${empty('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน กรุณาติดต่อครูที่ปรึกษา', 'user-x')}</div>`;
-    else body = v.students.map(childCard).join('') + lostCard();
+    else body = pollCard() + v.students.map(childCard).join('') + lostCard();
     gate(`<div class="pv">${head}<main class="pv-main">${window.Push && v && v.enabled ? Push.slot() : ''}${body}
       <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main></div>`, true);
     document.getElementById('pv-out').addEventListener('click', () => Store.signOut());
@@ -511,10 +534,11 @@
     bindLeave(document.getElementById('gate'), gate);
     bindLost(document.getElementById('gate'), gate);
     bindPk(document.getElementById('gate'), gate);
+    bindPoll(document.getElementById('gate'));
     pvBell(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { pvBellItems, lostCard, set: (l, i, s, n, lf, p) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; }, pkCard } };
+  window.Parent = { render, _test: { pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard } };
 })();

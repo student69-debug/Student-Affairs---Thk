@@ -887,7 +887,7 @@ const tests = {
     const P = ctx.PollApp, a = ctx.Apps.get('poll');
     assert.equal(typeof a.report, 'function'); assert.equal(a.name, 'สำรวจ');
     const p = { id: 'p1', status: 'open', title: 't', choices: [{ id: 'none', label: 'ไม่มี' }, { id: 'bbq', label: 'หมูกระทะ' }], rules: ['r'] };
-    const ans = [{ poll_id: 'p1', grade: 1, room: 1, choice: 'bbq' }, { poll_id: 'p1', grade: 1, room: 2, choice: 'none' }, { poll_id: 'other', grade: 2, room: 1, choice: 'bbq' }];
+    const ans = [{ poll_id: 'p1', grade: 1, room: 1, choice: 'bbq', by_user: 't1' }, { poll_id: 'p1', grade: 1, room: 2, choice: 'none', by_user: 'x' }, { poll_id: 'other', grade: 2, room: 1, choice: 'bbq', by_user: 't1' }];
     const s = P._test.summary(p, ans, [{ grade: 1, room: 1 }, { grade: 1, room: 2 }, { grade: 2, room: 1 }]);
     assert.equal(JSON.stringify(s.byChoice), '{"none":1,"bbq":1}'); assert.equal(s.byGrade[1].bbq, 1); assert.equal(s.byGrade[2]._none, 1);
     assert.equal(JSON.stringify(s.missing), '[{"grade":2,"room":1}]'); assert.equal(s.total, 3); assert.equal(s.answered, 2);
@@ -900,6 +900,23 @@ const tests = {
     P._test.set([{ ...p, closes_at: '2000-01-01T00:00:00Z' }], ans);
     assert.equal(P.show(), false, 'past its closing time = closed');
     Store.profile = { id: 'u', role: 'admin', name: 'ทดสอบ' }; assert.equal(P.show(), true);
+    // round 2: each advisor answers — the co-advisor's answer does not count as mine
+    P._test.set([p], [{ poll_id: 'p1', grade: 2, room: 1, choice: 'bbq', by_user: 'other-teacher' }]);
+    Store.profile = { id: 't1', role: 'teacher', name: 'ครู' };
+    assert.equal(P.forMe().length, 2, 'both own rooms still wait for my own answer');
+    P._test.set([{ ...p, audience: 'student' }], []);
+    assert.equal(P.forMe().length, 0, 'a student-only survey is not in the teacher bell');
+    const ss = P._test.studentSummary({ ...p, audience: 'both' }, [{ poll_id: 'p1', grade: 1, room: 1, choice: 'bbq', student_id: '30001' }, { poll_id: 'p1', grade: 1, room: 1, choice: 'x', by_user: 't1' }],
+      [{ id: '30001', grade: 1, room: 1 }, { id: '30002', grade: 1, room: 1 }]);
+    assert.equal(ss.answered, 1); assert.equal(ss.total, 2); assert.equal(ss.byGrade[1]._none, 1); assert.equal(ss.rooms[0].answered, 1);
+    // the student page: one form per own child, values escaped, unanswered survey in the student bell
+    const Pa = ctx.Parent;
+    Pa._test.set([], [], [{ id: '30001', prefix: 'ด.ช.', first: '<b>', last: 'x', grade: 1, room: 1 }], [], null, [], [{ id: 'q1', title: '<i>t', choices: p.choices, rules: ['r'], answers: [] }]);
+    const card = Pa._test.pollCard();
+    assert.match(card, /data-pv-poll="q1"/); assert.match(card, /&lt;b&gt;/); assert.ok(!card.includes('<i>t') && !card.includes('<b>x'));
+    assert.ok(Pa._test.pvBellItems().some((x) => x.key === 'pl:q1:30001'));
+    Pa._test.set([], [], [], [], null, [], []);
+    Store.profile = { id: 'u', role: 'admin', name: 'ทดสอบ' };
     P._test.set([], []); Store.data.teacherRooms = [];
   },
   'parent page: a new item in the lost & found gallery shows in every student bell, not their own find, not old ones (8 Dec 2026)': () => {
