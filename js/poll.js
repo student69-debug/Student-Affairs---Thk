@@ -248,8 +248,9 @@
     page(q) {
       if (!loaded) return { title: this.name, html: `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`, after: () => load().then(() => App.render()).catch((e) => toast(e.message, 'error')) };
       const sum = Store.readsAll(), admin = Store.isAdmin();
-      const tabs = [['answer', `ตอบแบบสำรวจ${forMe().length ? ` (${forMe().length})` : ''}`], ...(sum ? [['summary', 'ผลสรุป']] : []), ...(admin ? [['manage', 'จัดการแบบสำรวจ']] : [])];
-      const tab = tabs.some(([k]) => k === q.tab) ? q.tab : (rooms().length || !sum ? 'answer' : 'summary');
+      // user, 8 Dec 2026: จัดการแบบสำรวจ first (and the admin's default tab)
+      const tabs = [...(admin ? [['manage', 'จัดการแบบสำรวจ']] : []), ['answer', `ตอบแบบสำรวจ${forMe().length ? ` (${forMe().length})` : ''}`], ...(sum ? [['summary', 'ผลสรุป']] : [])];
+      const tab = tabs.some(([k]) => k === q.tab) ? q.tab : admin ? 'manage' : (rooms().length || !sum ? 'answer' : 'summary');
       let html;
       if (tab === 'answer') html = open().map(answerCard).join('') || `<div class="card">${empty('ตอนนี้ไม่มีแบบสำรวจที่เปิดอยู่', 'clipboard-list')}</div>`;
       else if (tab === 'summary') {
