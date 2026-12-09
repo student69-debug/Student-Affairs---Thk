@@ -1240,3 +1240,26 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
 .pl-ack{font-weight:600;background:#fffbeb;border-color:#f59e0b}
 .pl-miss{margin:12px 0}
 .pl-miss summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+/* ตรวจระเบียบวินัย on phones (teachers / grade heads, 9 Dec 2026: "ใช้งานยาก ไม่เต็มจอ"): topics as chips, one card per student, no sideways scroll, summary stays in view */
+.dc-no{display:none}
+.dc-topics{flex-direction:row;flex-wrap:wrap;gap:6px}
+.dc-topics label{align-items:center;border:1px solid var(--ink-200);border-radius:999px;padding:4px 10px;background:var(--white)}
+.dc-topics input{margin:0}
+@media (max-width:640px){
+  #dc-grid{max-height:none;overflow:visible}
+  #dc-grid>.tbl.dc-grid,#dc-grid>.tbl.dc-grid tbody{display:block;width:100%}
+  #dc-grid>.tbl.dc-grid thead{display:none}
+  #dc-grid>.tbl.dc-grid tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--ink-200)}
+  #dc-grid>.tbl.dc-grid td{display:block;min-width:0;padding:0;border:0;position:static;box-shadow:none;background:none;text-align:center}
+  #dc-grid>.tbl.dc-grid td.num{display:none}
+  #dc-grid>.tbl.dc-grid td:nth-child(2){grid-column:1/-1;text-align:left;font-weight:600;min-width:0}
+  #dc-grid .dc-no{display:inline}
+  #dc-grid>.tbl.dc-grid td[data-l]::before{content:attr(data-l);display:block;font-size:11px;line-height:1.2;color:var(--ink-500);margin-bottom:2px;overflow-wrap:anywhere}
+  #dc-grid .dc-cell{width:100%;min-width:0;height:44px}
+  #dc-grid>.tbl.dc-grid td.dc-notec{grid-column:1/-1}
+  #dc-grid .dc-note{width:100%;min-width:0;height:40px}
+  #dc-grid>.tbl.dc-grid td:last-child{grid-column:1/-1;text-align:left}
+  #dc-grid>.tbl.dc-grid td:last-child:empty{display:none}
+  #dc-sum{position:sticky;bottom:0;z-index:3;margin:0!important;box-shadow:0 -4px 8px rgba(0,0,0,.06)}
+  #dc-allpass,#dc-clear{min-height:44px}
+}

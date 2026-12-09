@@ -119,7 +119,7 @@
         body: `<div class="form-grid">
           ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${again ? '<br>แก้ไขได้ — บันทึกแล้วผลจะกลับไปให้หัวหน้าระดับตรวจสอบใหม่ (คนที่ยังไม่ผ่านคงผลเดิมไว้)' : ''}${ro ? '<br>ดูอย่างเดียว (แก้ได้เฉพาะห้องที่ดูแล ภายใน 60 วัน)' : ''}</span></div></div>` : ''}
           ${live ? `<div class="field full"><div class="notice success" id="dc-live">${icon('radio', 'i16')}<span>ตรวจพร้อมกันได้ — ทุกช่องที่กดบันทึกทันที ครูที่ปรึกษาอีกคนที่เปิดห้องนี้วันเดียวกันจะเห็นทันที เมื่อตรวจครบกด "ส่งให้หัวหน้าระดับ" <b class="dc-live-st">กำลังเชื่อมต่อ…</b></span></div></div>` : ''}
-          <div class="field full"><label>หัวข้อการตรวจระเบียบ</label><div class="checks">${TOPICS.map(([k, l]) => `<label><input type="checkbox" name="it" value="${k}" ${(base.items || []).includes(k) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${esc(l)}</label>`).join('')}</div></div>
+          <div class="field full"><label>หัวข้อการตรวจระเบียบ</label><div class="checks dc-topics">${TOPICS.map(([k, l]) => `<label><input type="checkbox" name="it" value="${k}" ${(base.items || []).includes(k) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${esc(l)}</label>`).join('')}</div></div>
           <div class="field full"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><label style="margin:0">ผลการตรวจ <span class="muted small">กดช่อง: — → ผ่าน → ไม่ผ่าน</span></label>${ro ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="dc-allpass">${icon('check-check', 'i16')}ผ่านทั้งหมด</button><button type="button" class="btn sm ghost" id="dc-clear">${icon('rotate-ccw', 'i16')}ยกเลิกทั้งหมด</button></span>`}</div>
             <div id="dc-grid" class="tbl-wrap"></div><div class="notice" id="dc-sum" style="margin-top:8px"></div></div>
           <div class="field full"><label>หมายเหตุ (ทั้งห้อง)</label><textarea class="textarea" name="note" maxlength="2000" style="min-height:48px" ${ro ? 'disabled' : ''}>${esc(base.note || '')}</textarea></div></div>`,
@@ -155,8 +155,8 @@
         const it = ticked();
         form.querySelector('#dc-grid').innerHTML = st.length ? `<table class="tbl dc-grid" data-no-page><thead><tr><th>เลขที่</th><th>ชื่อ</th>${it.map((k) => `<th>${esc(label(k))}</th>`).join('')}<th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
           ${st.map((s) => { const dd = decOf(base, s.id);
-            return `<tr><td class="num">${esc(s.no)}</td><td>${esc(fullName(s))}</td>${it.map((k) => `<td><button type="button" class="dc-cell" data-f="${esc(s.id)}" data-t="${k}" aria-label="${esc(fullName(s))} ${esc(label(k))}" ${ro ? 'disabled' : ''}>—</button></td>`).join('')}
-              <td><input class="input dc-note" data-f="${esc(s.id)}" maxlength="300" ${ro ? 'disabled' : ''}></td><td>${dd ? badge(DEC[dd]) : ''}</td></tr>`; }).join('')}</tbody></table>`
+            return `<tr><td class="num">${esc(s.no)}</td><td><span class="dc-no">${esc(s.no)}.</span> ${esc(fullName(s))}</td>${it.map((k) => `<td data-l="${esc(label(k))}"><button type="button" class="dc-cell" data-f="${esc(s.id)}" data-t="${k}" aria-label="${esc(fullName(s))} ${esc(label(k))}" ${ro ? 'disabled' : ''}>—</button></td>`).join('')}
+              <td class="dc-notec"><input class="input dc-note" placeholder="หมายเหตุ" data-f="${esc(s.id)}" maxlength="300" ${ro ? 'disabled' : ''}></td><td>${dd ? badge(DEC[dd]) : ''}</td></tr>`; }).join('')}</tbody></table>`
           : empty('ไม่พบนักเรียนในห้องนี้', 'users');
         st.forEach((s) => {
           const r = now.get(s.id); if (!r) return;
