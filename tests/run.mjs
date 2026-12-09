@@ -953,6 +953,24 @@ const tests = {
     assert.equal(T.pvBellItems().filter((x) => x.key.startsWith('lg:')).length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
   },
+  'leave pickup photo retake (9 Dec 2026): teacher asks, approval waits, student gets a button + bell line, text escaped': () => {
+    const T = ctx.Parent._test, keep = ctx.localStorage, mem = new Map();
+    ctx.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const lv = { id: 'L1', student_id: '30001', leave_date: today, status: 'pending', reason: 'sick', photo_retake: '<b>ไม่ใช่ผู้ปกครอง', mine: true };
+    T.set([lv], [], [{ id: '30001' }], []);
+    const h = T.leaveCard({ id: '30001' });
+    assert.match(h, /data-pv-retake="L1"/); assert.doesNotMatch(h, /<b>ไม่ใช่/);
+    const b = T.pvBellItems().filter((x) => x.key === 'rt:L1');
+    assert.equal(b.length, 1); assert.equal(b[0].target, 'pv-lv-L1');
+    T.set([{ ...lv, status: 'approved' }], [], [{ id: '30001' }], []);
+    assert.doesNotMatch(T.leaveCard({ id: '30001' }), /data-pv-retake/);
+    assert.equal(T.pvBellItems().filter((x) => x.key === 'rt:L1').length, 0);
+    T.set([], [], [], []); ctx.localStorage = keep;
+    const src = read('leave.js');
+    assert.match(src, /data-lv-retake/); assert.match(src, /photoRetake\) \{ toast\('รอนักเรียนถ่ายรูปผู้มารับใหม่/);
+    assert.match(read('store.js'), /\['photoRetake', 'photo_retake'\]/);
+  },
   'roles: executive reads everything but is read-only in the site; registry menu shown': () => {
     const keep = Store.profile;
     Store.profile = { id: 'e', role: 'executive', apps: {} };

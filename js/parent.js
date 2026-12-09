@@ -220,6 +220,7 @@
           <div><b>${fmtDate(x.leave_date)}</b>${x.out_plan ? ' · ออก ' + esc(String(x.out_plan).slice(0, 5)) + ' น.' : ''} · ${esc(L().REASONS[x.reason] || x.reason)}${x.doc ? ` <span class="muted small">ที่ ${esc(x.doc)}</span>` : ''}</div>
           <div class="small"><span class="badge ${tone(x.status)}">${esc(STEP[x.status] || x.status)}</span>
 </div>
+          ${x.photo_retake && ['pending', 'advisor_ok'].includes(x.status) ? `<div class="notice warn" style="margin-top:6px">${icon('camera', 'i16')}<span>ครูขอรูปผู้ปกครองที่มารับใหม่: ${esc(x.photo_retake)}<br><button class="btn amber" style="margin-top:6px;min-height:44px" data-pv-retake="${esc(x.id)}">${icon('camera', 'i16')}ถ่ายรูปผู้มารับใหม่</button></span></div>` : ''}
           ${(() => { const d = decision(x); return d ? `<div class="small" style="margin-top:4px;color:${d.tone === 'danger' ? 'var(--red-700)' : d.tone === 'success' ? 'var(--green-700, #1a7f37)' : 'var(--ink-600)'}">${d.text}</div>` : ''; })()}</div>
           <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${['approved', 'out', 'returned'].includes(x.status) ? `<button class="btn primary sm" data-pv-doc="${esc(x.id)}">${icon('file-text', 'i16')}ดูใบอนุญาต</button>` : ''}
           ${x.mine && ['pending', 'advisor_ok', 'approved'].includes(x.status) ? `<button class="btn ghost sm" data-pv-cancel="${esc(x.id)}">ยกเลิก</button>` : ''}</div></div>`).join('')}</div>` : ''}</div>`;
@@ -272,6 +273,25 @@
     const sync = () => { back.hidden = ret.value === 'false'; if (back.hidden) back.querySelector('input').value = ''; };
     ret.addEventListener('change', sync); sync();
   }
+  // the teacher asked for a new pickup photo (user, 9 Dec 2026): live camera again, into the same request's folder
+  function retakePhoto(id, gate) {
+    const x = leaves.find((y) => y.id === id);
+    if (!x) return;
+    let cam;
+    const dlg = UI.dialog({ title: 'ถ่ายรูปผู้ปกครองที่มารับใหม่', submitLabel: 'ส่งรูปใหม่',
+      body: `<div class="notice warn">${icon('info', 'i16')}<span>ครูขอรูปใหม่: ${esc(x.photo_retake || '')}<br>ถ่ายให้เห็นหน้าผู้ปกครองที่มารับชัด ๆ</span></div><div class="form-grid">${L().liveCamField('ถ่ายรูปผู้ปกครองที่มารับ (กล้องสด)')}</div>`,
+      onSubmit: async () => {
+        if (cam.empty()) { UI.toast('ถ่ายรูปผู้ปกครองที่มารับก่อน'); return false; }
+        const photo = `${id}/pickup-${Date.now().toString(36)}.jpg`;
+        const up = await Store.sb.storage.from('leave-photos').upload(photo, cam.blob(), { contentType: 'image/jpeg', cacheControl: '3600' });
+        if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+        await Store.parentLeavePhoto(id, photo);
+        Store.driveSync('leave-photos', photo);
+        UI.toast('ส่งรูปใหม่แล้ว · รอครูตรวจอีกครั้ง');
+        render(gate);
+      } });
+    cam = L().liveCam(dlg.form);
+  }
   // the finished form ปค.22, only after both steps are given (the database lists only this parent's own child)
   function showDoc(id) {
     const x = leaves.find((y) => y.id === id), c = students.find((s) => s.id === (x && x.student_id));
@@ -288,6 +308,7 @@
     root.querySelectorAll('[data-pv-doc]').forEach((b) => b.addEventListener('click', () => showDoc(b.dataset.pvDoc)));
     root.querySelectorAll('[data-pv-inq]').forEach((b) => b.addEventListener('click', () => { markSeen('iq:' + b.dataset.pvInq, 1); pvBell.redraw && pvBell.redraw(); showInquiry(b.dataset.pvInq); }));
     root.querySelectorAll('[data-pv-leave]').forEach((b) => b.addEventListener('click', () => openLeave(b.dataset.pvLeave, gate)));
+    root.querySelectorAll('[data-pv-retake]').forEach((b) => b.addEventListener('click', () => retakePhoto(b.dataset.pvRetake, gate)));
     root.querySelectorAll('[data-pv-cancel]').forEach((b) => b.addEventListener('click', () => UI.confirmDialog('ยกเลิกคำขอ', 'ต้องการยกเลิกคำขอออกนอกโรงเรียนนี้?', 'ยกเลิกคำขอ', async () => {
       await Store.parentLeaveCancel(b.dataset.pvCancel); UI.toast('ยกเลิกคำขอแล้ว'); render(gate);
     }, true)));
@@ -442,6 +463,9 @@
       const s = students.find((c) => c.id === x.student_id);
       out.push({ key: 'lv:' + x.id, val: x.status, ic: LEAVE_NEWS[x.status][0], text: `${LEAVE_NEWS[x.status][1]} · คำขอวันที่ ${fmtDate(x.leave_date)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-lv-' + x.id });
     });
+    // the teacher wants a new pickup photo (9 Dec 2026): stays in the bell until a new photo is sent (each new request shows again)
+    leaves.filter((x) => x.photo_retake && ['pending', 'advisor_ok'].includes(x.status) && m['rt:' + x.id] !== x.photo_retake)
+      .forEach((x) => out.push({ key: 'rt:' + x.id, val: x.photo_retake, ic: 'camera', text: `ครูขอรูปผู้ปกครองที่มารับใหม่ · คำขอวันที่ ${fmtDate(x.leave_date)} · กดเพื่อถ่ายรูปใหม่`, target: 'pv-lv-' + x.id }));
     nurse.filter((x) => x.at >= new Date(Date.now() - 7 * 864e5).toISOString() && !m['nv:' + x.id]).forEach((x) => {
       const s = students.find((c) => c.id === x.student_id);
       out.push({ key: 'nv:' + x.id, val: 1, ic: 'heart-pulse', text: `${nurseText(x)} · ${fmtDate(x.at)}${students.length > 1 && s ? ' · ' + (s.first || '') : ''}`, target: 'pv-nv-' + x.id });
@@ -543,5 +567,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard } };
+  window.Parent = { render, _test: { pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
 })();

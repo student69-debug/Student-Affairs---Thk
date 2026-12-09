@@ -57,7 +57,7 @@
     return h ? `<div class="lv-signs">${h}</div>` : '';
   }
   // the photo of who picks up, taken by the student when filing (user, 4 Dec 2026)
-  const pickupPicHtml = (x) => (x.pickupPhoto ? `<div class="field full"><label>รูปผู้ปกครองที่มารับ (นักเรียนถ่ายตอนยื่นคำขอ) · ตรวจว่าเป็นผู้ปกครองจริง</label>${UI.picImg('leave-photos', x.pickupPhoto, 'alt="รูปผู้ปกครองที่มารับ" style="max-width:100%;max-height:320px;object-fit:contain;border-radius:8px"')}</div>`
+  const pickupPicHtml = (x) => (x.pickupPhoto ? `<div class="field full"><label>รูปผู้ปกครองที่มารับ (นักเรียนถ่ายตอนยื่นคำขอ) · ตรวจว่าเป็นผู้ปกครองจริง</label>${UI.picImg('leave-photos', x.pickupPhoto, 'alt="รูปผู้ปกครองที่มารับ" style="max-width:100%;max-height:320px;object-fit:contain;border-radius:8px"')}<div><button type="button" class="btn amber" data-lv-retake="${esc(x.id)}" style="margin-top:6px;min-height:44px">${icon('camera', 'i16')}ไม่ใช่ผู้ปกครอง · ขอรูปใหม่</button></div></div>`
     : '<div class="muted small">คำขอนี้ไม่มีรูปผู้มารับ (ยื่นก่อนวันที่ 4 ธ.ค. 2569)</div>');
   /* signature pad (finger, stylus or mouse): white JPEG so it prints and fits the photo bucket */
   function signPad(root) {
@@ -101,7 +101,9 @@
     if (!c && !n && !p) return '';
     return c && n && p ? `${c} ${n} ${p}` : null;
   };
-  const plateHtml = (x) => (x.pickupPlate ? `<div class="muted small">${icon('car', 'i16')} ทะเบียนรถ ${esc(x.pickupPlate)}</div>` : '');
+  // the teacher asked for a new pickup photo (user, 9 Dec 2026)
+  const retakeHtml = (x) => (x.photoRetake ? `<div class="small" style="color:var(--amber-700,#8a5a00)">${icon('camera', 'i16')} รอนักเรียนถ่ายรูปผู้มารับใหม่: ${esc(x.photoRetake)}</div>` : '');
+  const plateHtml = (x) => (x.pickupPlate ? `<div class="muted small">${icon('car', 'i16')} ทะเบียนรถ ${esc(x.pickupPlate)}</div>` : '') + retakeHtml(x);
   const RETURNS_OPTS = '<option value="false">กลับบ้าน (ไม่กลับมาเรียนต่อ)</option><option value="true">กลับมาเรียนต่อในวันนี้</option><option value="other">อื่น ๆ (ระบุในรายละเอียด)</option>';
   const app = {
     REASONS, STATUS, RETURNS_OPTS, plateField, plateValue, plateHtml,
@@ -238,6 +240,7 @@
       if (!x) return;
       const go = async (note) => { await Store.leaveAction(id, a, note); toast(ACT[a] + ' แล้ว'); App.render(); };
       // step 2: signature (the pickup photo comes from the student since 4 Dec 2026)
+      if ((a === 'approve1' || a === 'approve2') && x.photoRetake) { toast('รอนักเรียนถ่ายรูปผู้มารับใหม่ก่อน (ขอรูปใหม่ไว้แล้ว)'); return; }
       if (a === 'approve2') { this.approveWithPhoto(x); return; }
       if (a === 'approve1') { this.approveWithSign(x); return; }
       if (a === 'reject' || a === 'cancel') {
@@ -248,6 +251,18 @@
       }
       const s = Store.student(x.studentId);
       UI.confirmDialog(ACT[a], `${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}<br>${a === 'out' ? 'บันทึกเวลาออกจากโรงเรียนเป็นตอนนี้' : a === 'back' ? 'บันทึกเวลากลับเข้าโรงเรียนเป็นตอนนี้' : 'ยืนยันการอนุมัติ'}`, ACT[a], () => go(''));
+    },
+    // ask the student for a new pickup photo (user, 9 Dec 2026); the approval waits until it comes (the database refuses meanwhile)
+    bindRetake(d, x) {
+      const b = d.form.querySelector('[data-lv-retake]');
+      if (b) b.addEventListener('click', () => { d.close(); this.retake(x); });
+    },
+    retake(x) {
+      const s = Store.student(x.studentId);
+      dialog({ title: 'ขอรูปผู้มารับใหม่', size: 'sm', submitLabel: 'ส่งให้นักเรียนถ่ายรูปใหม่', submitClass: 'amber',
+        body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)}</div><div class="muted small">นักเรียนจะได้แจ้งเตือนและปุ่ม "ถ่ายรูปผู้มารับใหม่" ในหน้านักเรียน · อนุญาตได้เมื่อได้รูปใหม่แล้ว</div>
+          <div class="field"><label>เหตุผล <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required placeholder="เช่น ไม่ใช่ผู้ปกครอง / รูปไม่ชัด เห็นหน้าไม่ชัด"></textarea></div>`,
+        onSubmit: async (v) => { await Store.leaveRetake(x.id, v.note.trim()); toast('ส่งคำขอรูปใหม่ให้นักเรียนแล้ว'); App.render(); } });
     },
     approveWithSign(x) {
       const s = Store.student(x.studentId);
@@ -262,7 +277,7 @@
           await Store.leaveAction(x.id, 'approve1', sub && v.why ? 'แทนครูที่ปรึกษา: ' + v.why.trim() : '', null, await upSign(x, pad, 1));
           toast('เห็นควรอนุญาตแล้ว · ส่งต่อหัวหน้าระดับ'); App.render();
         } });
-      pad = signPad(d.form); UI.hydratePhotos(d.form); // the parent's signature
+      pad = signPad(d.form); UI.hydratePhotos(d.form); this.bindRetake(d, x); // the parent's signature
     },
     approveWithPhoto(x) { // step 2: signature only since 4 Dec 2026 (the student takes the pickup photo when filing)
       const s = Store.student(x.studentId);
@@ -278,7 +293,7 @@ ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
           toast(x.parentSign ? 'อนุญาตแล้ว · ลงลายมือชื่อครบ 3 คน บันทึกออกให้อัตโนมัติ' : 'อนุญาตแล้ว'); App.render();
           if (window.Docs) Docs.archive('leave', x.id, { quiet: true }); // ปค.22 as PDF into Google Drive (background)
         } });
-      pad = signPad(d.form); UI.hydratePhotos(d.form);
+      pad = signPad(d.form); UI.hydratePhotos(d.form); this.bindRetake(d, x);
     },
     async view(id) {
       const x = all().find((y) => y.id === id);
