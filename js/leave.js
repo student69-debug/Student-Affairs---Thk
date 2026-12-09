@@ -30,8 +30,9 @@
   const role = () => Store.user().role;
   const headOf = () => Store.isAdmin() || ['grade_head', 'inspector'].includes(role()); // + สารวัตรนักเรียน standing in for any grade (27 Nov 2026)
   const ownHead = (s) => !!s && role() === 'grade_head' && Store.myGrades().includes(Number(s.grade));
-  const step1 = (x) => { const s = Store.student(x.studentId); return !!s && (Store.homeroomOf(s) || ownHead(s)); };
-  const standIn = (x) => { const s = Store.student(x.studentId); return !!s && !Store.homeroomOf(s) && ownHead(s); };
+  // any grade head / deputy may stand in for the homeroom teacher (user, 9 Dec 2026); another grade's head always gives a reason
+  const step1 = (x) => { const s = Store.student(x.studentId); return !!s && (Store.homeroomOf(s) || role() === 'grade_head'); };
+  const standIn = (x) => { const s = Store.student(x.studentId); return !!s && !Store.homeroomOf(s) && role() === 'grade_head'; };
   const head2 = (x) => headOf(x) && x.advisorBy !== Store.user().id;
   const step2 = () => Store.isAdmin() || ['inspector', 'grade_head'].includes(role());
   // who is waited on (for the reminder): the homeroom teacher (or the grade head when the room has one listed advisor),
@@ -267,7 +268,7 @@
     approveWithSign(x) {
       const s = Store.student(x.studentId);
       let pad;
-      const sub = standIn(x), many = sub && advisorsOf(s) >= 2;
+      const sub = standIn(x), many = sub && (!ownHead(s) || advisorsOf(s) >= 2);
       const d = dialog({ title: sub ? 'เห็นควรอนุญาต แทนครูที่ปรึกษา' : 'ความเห็นครูที่ปรึกษา · เห็นควรอนุญาต', submitLabel: 'เห็นควรอนุญาต', submitClass: 'primary',
         body: `<div>${esc(s ? fullName(s) + ' ' + klass(s) : x.studentId)} · ${esc(REASONS[x.reason] || '')}${x.detail ? ' · ' + esc(x.detail) : ''}</div>${UI.ttNow(s)}
           ${x.pickupName ? `<div class="muted small">ผู้มารับ ${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, false)}${pickupPicHtml(x)}${signsHtml(x)}
