@@ -852,6 +852,12 @@ const tests = {
     const src = fs.readFileSync(new URL('../js/leave.js', import.meta.url), 'utf8');
     assert.match(src, /leavePhoneToRegistry\(x\.id, nameField/); assert.doesNotMatch(src, /updateStudentFields/);
   },
+  'gate TV: a pass a grade head gave step 1 for prints (แทนครูที่ปรึกษา) (9 Dec 2026)': () => {
+    const tp = ctx.Gate._test.toPass, base = { id: 'g', student_id: '30001', leave_date: '2026-12-09', status: 'approved', advisor_name: 'ครู ก', advisor_at: '2026-12-09T07:00:00Z', approve_name: 'ข' };
+    const st = { id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1 };
+    assert.match(ctx.LeaveApp.pk22(tp({ ...base, stand_in: true }), st), /\(แทนครูที่ปรึกษา\)<br>/);
+    assert.doesNotMatch(ctx.LeaveApp.pk22(tp(base), st), /แทนครูที่ปรึกษา/);
+  },
   'gate TV voice: the spoken sentence spells out the title, class and who picks up': () => {
     const say = ctx.Gate._test.sayText;
     assert.equal(say({ student: { prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 4, room: 2 }, pickup_relation: 'แม่', pickup_name: 'x' }),

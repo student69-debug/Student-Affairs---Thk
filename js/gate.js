@@ -14,7 +14,8 @@
   const toPass = (x) => ({ id: x.id, studentId: x.student_id, leaveDate: x.leave_date, docNo: x.doc_no, docYear: x.doc_year, outPlan: x.out_plan, backPlan: x.back_plan,
     returns: x.returns, reason: x.reason, detail: x.detail, pickupName: x.pickup_name, pickupRelation: x.pickup_relation, pickupPhone: x.pickup_phone, pickupPlate: x.pickup_plate,
     status: x.status, advisorName: x.advisor_name, advisorAt: x.advisor_at, advisorSign: x.advisor_sign, approveName: x.approve_name, approveAt: x.approve_at,
-    approveSign: x.approve_sign, parentSign: x.parent_sign, outAt: x.out_at, backAt: x.back_at, log: [] });
+    approveSign: x.approve_sign, parentSign: x.parent_sign, outAt: x.out_at, backAt: x.back_at,
+    log: x.stand_in ? [{ action: 'approve1', note: 'แทนครูที่ปรึกษา' }] : [] }); // only the stand-in flag, the note text never leaves the database
   // part 1 of ปค.22 only (the half meant for the guard)
   function pkPart1(x) {
     const html = window.LeaveApp ? LeaveApp.pk22(toPass(x), x.student) : '';
