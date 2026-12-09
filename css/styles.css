@@ -1196,7 +1196,6 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .pk04 .pk-grid th,.pk-sheet .pk-grid th{text-align:center;font-weight:700}
 .pk04 .pk-sg{text-align:center;margin-top:10px;line-height:1.9}
 .pk04 .pk-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
-.pk04 .pk-sdc{border:1px solid #000;padding:6px 8px;font-size:12.5px;margin-top:10px}
 .pk-sheet .pk-days-tbl td{height:30px;text-align:center}
 .pk-sheet .pk-days-tbl td:nth-child(4),.pk-sheet .pk-days-tbl td:nth-child(5){text-align:left}
 .pk-h{margin:14px 0 6px;font-size:15px}

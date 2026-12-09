@@ -158,6 +158,7 @@
   const sign = (title, name) => `<div class="pk-sg">ลงชื่อ ${u('', 'w')} ${title}<br>( ${u(name, 'w')} )</div>`;
   // "สมชาย ใจดี (มารดา)" → [name, relation]
   const splitRel = (g) => { const m = String(g || '').match(/^(.*?)\s*\(([^)]+)\)\s*$/); return m ? [m[1], m[2]] : [g || '', '']; };
+  // 9 Dec 2026 (user): homeroom name from the registry snapshot, grade-head line = who filed the form (signed in), no SDC box
   function pk04(x) {
     const i = x.info || {}, r = rule(x.rule_id), [dd, mm, yy] = thDate(x.day), [gName, gRel] = splitRel(i.guardian);
     const adv = String(i.advisor || '').split(/\s*(?:,|\/|และ)\s*/).filter(Boolean);
@@ -179,13 +180,12 @@
       <p style="text-indent:3em">ข้าพเจ้าขอรับรองว่าข้อความที่ได้บันทึกไว้ข้างต้นนี้เป็นความจริงทุกประการ</p>
       <div class="pk-r">${sign('นักเรียน', '')}</div>
       <table class="pk-grid"><tr><th>การดำเนินการของครูที่ปรึกษา</th><th>ความคิดเห็นของผู้ปกครอง (กรณีความผิดร้ายแรง)</th></tr>
-        <tr><td><div class="pk-note"></div>${sign('ครูที่ปรึกษา', '')}</td><td><div class="pk-note"></div>${sign('ผู้ปกครอง', '')}</td></tr>
+        <tr><td><div class="pk-note"></div>${sign('ครูที่ปรึกษา', adv.join(' / '))}</td><td><div class="pk-note"></div>${sign('ผู้ปกครอง', '')}</td></tr>
         <tr><th colspan="2">การดำเนินการของงานระดับชั้นเรียน</th></tr>
         <tr><td colspan="2"><p>${box(x.warn)} ว่ากล่าวตักเตือน &nbsp; ${box(!!x.points)} ตัดคะแนนความประพฤติ จำนวน ${u(x.points ? Math.abs(x.points) : '')} คะแนน${r ? ` <span class="small">(ข้อ ${esc(r.code || '')} ${esc(r.name)})</span>` : ''}</p>
           <p>${box(!!plan)} ทำกิจกรรมเพื่อปรับเปลี่ยนพฤติกรรม (ระยะเวลา,วิธีการ) ${u(plan, 'w')}</p><p>${box(x.probation)} ทำทัณฑ์บน</p>
-          <div class="pk-2">${sign('หัวหน้าระดับชั้น/รองหัวหน้าระดับชั้น', '')}${sign('หัวหน้ากลุ่มบริหารกิจการนักเรียน', 'นายเอกชัย ศรีอุดมศักดิ์')}</div>
-          <div class="pk-2"><div class="pk-sg">ลงชื่อ ${u('', 'w')}<br>( นายชาญณรงค์ รุ่งแสง )<br>รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</div>
-            <div class="pk-sdc">การดำเนินการตัดคะแนนในระบบ SDC<br>${box(false)} ดำเนินการตัดคะแนนในระบบแล้ว<br>ลงชื่อ ${u('', 'w')} ผู้บันทึก</div></div></td></tr></table>
+          <div class="pk-2">${sign('หัวหน้าระดับชั้น/รองหัวหน้าระดับชั้น', x.by_name || '')}${sign('หัวหน้ากลุ่มบริหารกิจการนักเรียน', 'นายเอกชัย ศรีอุดมศักดิ์')}</div>
+          <div class="pk-2"><div class="pk-sg">ลงชื่อ ${u('', 'w')}<br>( นายชาญณรงค์ รุ่งแสง )<br>รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</div><div></div></div></td></tr></table>
     </div>`;
   }
   const report = (x) => ({ title: 'แบบบันทึกพฤติกรรมการกระทำความผิดของนักเรียน (ปค.04)', secret: true, studentId: x.student_id, html: pk04(x) });

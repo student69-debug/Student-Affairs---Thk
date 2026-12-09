@@ -1339,6 +1339,9 @@ const tests = {
     assert.ok(!h.includes('<script>') && !h.includes('<b>ถนน</b>') && !h.includes('<i>แดง</i>'));
     assert.match(h, /นายชาญณรงค์ รุ่งแสง/); assert.match(h, /รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน/); assert.doesNotMatch(h, /อุดมทรัพย์|ครูปฏิบัติหน้าที่/);
     assert.doesNotMatch(h, /<img/, 'no on-screen signatures'); assert.match(h, /มารดา/); assert.match(h, /รายงานตัว 3 วัน/);
+    // 9 Dec 2026: homeroom names and the filer (grade head) printed under their lines; no SDC box
+    assert.match(h, /ครูที่ปรึกษา<br>\( <span class="pk-u w">ครู ก \/ ครู ข<\/span>/); assert.doesNotMatch(h, /SDC/);
+    assert.match(K.pk04({ ...x, by_name: 'หัว<b>หน้า' }), /หัวหน้าระดับชั้น\/รองหัวหน้าระดับชั้น<br>\( <span class="pk-u w">หัว&lt;b&gt;หน้า<\/span>/);
     const t = [{ id: 'a', pk04_id: 'p1', student_id: '30001', kind: 'report', day: '2026-12-05', at: '2026-12-05T00:30:00Z', status: 'approved', review_name: '<b>หน</b>', review_at: '2026-12-05T02:00:00Z' },
       { id: 'b', pk04_id: 'p1', student_id: '30001', kind: 'report', day: '2026-12-06', at: '2026-12-06T00:30:00Z', status: 'pending' }];
     K.set([x], t);
