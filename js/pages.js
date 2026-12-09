@@ -74,7 +74,9 @@
   function stuCard(s) {
     const beh = on('behavior') ? B() : null;
     const sc = beh ? beh.score(s.id) : null, lv = sc == null ? null : scoreLevel(sc), last = beh ? beh.records(s.id)[0] : null;
-    const tel = UI.telLinks(s.guardianPhone || '');
+    // no guardian number (28 rooms, 9 Dec 2026) → the mother's / father's / student's number, labelled
+    const [telWho, telNum] = [['ผู้ปกครอง', s.guardianPhone], ['มารดา', s.motherPhone], ['บิดา', s.fatherPhone], ['นักเรียน', s.studentPhone]].find((x) => x[1]) || ['ผู้ปกครอง', ''];
+    const tel = UI.telLinks(telNum || '');
     // user, 4 Dec 2026: edit from the card: photo = homeroom / own-grade head / admin, data = own-grade head / admin (the database checks both again)
     const pic = Store.canPhoto(s), edit = Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade)));
     const ins = on('nurse') && Store.insLoaded ? Store.insurance.get(s.id) : undefined;
@@ -84,7 +86,7 @@
         ${pic || edit ? `<div class="sc-acts"><button class="icon-btn" title="แก้ไข" aria-label="แก้ไขรูปหรือข้อมูลนักเรียน" data-action="student-card-edit" data-id="${esc(s.id)}">${icon('pencil', 'i16')}</button></div>` : ''}</div>
       <div class="sc-info"><div><span>รหัสนักเรียน:</span> <b class="mono">${esc(s.id)}</b></div>
         <div><span>เลขที่:</span> ${esc(s.no || '—')} · <span>เพศ:</span> ${SEX[sexOf(s)]}</div>
-        <div class="sc-tel"><span>ผู้ปกครอง:</span> ${s.guardianPhone ? tel : '<span class="muted">—</span>'}</div>${insLine}</div>
+        <div class="sc-tel"><span>${telWho}:</span> ${telNum ? tel : '<span class="muted">—</span>'}</div>${insLine}</div>
       ${beh ? `<div class="sc-foot"><span>${icon('award', 'i16')} คะแนน ${sc}</span><span>${icon('calendar', 'i16')} ล่าสุด: ${last ? fmtDate(last.at) : 'ยังไม่มีบันทึก'}</span></div>` : ''}
     </div>`;
   }

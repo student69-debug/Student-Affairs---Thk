@@ -1034,6 +1034,13 @@ const tests = {
     const c = Pages.myRoomsHtml();
     assert.equal((c.match(/class="stu-card"/g) || []).length, 2); assert.match(c, /href="#\/student\/40002"/); assert.match(c, /href="tel:0812345678"/);
     assert.doesNotMatch(c, /<a class="sc-link"[^>]*>[^<]*<a /);
+    // 9 Dec 2026: no guardian number → mother's number, labelled; nothing at all → —
+    Store.data.students[1].motherPhone = '089-111-2222';
+    const cm = Pages.myRoomsHtml();
+    assert.match(cm, /มารดา:<\/span> [^]*?href="tel:0891112222"/); assert.match(cm, /ผู้ปกครอง:<\/span> [^]*?href="tel:0812345678"/);
+    delete Store.data.students[1].motherPhone; Store.data.students[0].guardianPhone = '';
+    assert.match(Pages.myRoomsHtml(), /ผู้ปกครอง:<\/span> <span class="muted">—/);
+    Store.data.students[0].guardianPhone = '081-234-5678';
     // homeroom teacher: photo button, no data edit (the database lets only own-grade heads / admins edit the registry); insurance line once loaded
     assert.match(c, /data-action="student-card-edit" data-id="40002"/); assert.doesNotMatch(c, /data-action="student-photo"|registry-edit/); assert.doesNotMatch(c, /ประกันอุบัติเหตุ/);
     assert.match(read('main.js'), /'student-card-edit': [^]*?pic && !edit\) return ACTIONS\['student-photo'\][^]*?edit && !pic\) return Pages\.studentDialog/);
