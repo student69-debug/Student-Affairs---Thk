@@ -943,6 +943,8 @@ const tests = {
     T.set([], [], [{ id: '30001' }], [], { mine: [{ id: 'own', role: 'finder', status: 'stored', category: 'phone' }], gallery: [g('a', today), g('own', today), g('old', '2020-01-01')] });
     const it = T.pvBellItems().filter((x) => x.key.startsWith('lg:'));
     assert.equal(JSON.stringify(it.map((x) => x.key)), '["lg:a"]'); assert.equal(it[0].go, 'gallery');
+    assert.doesNotMatch(it[0].text, /โรงอาหาร/, 'students never see where it was found (9 Dec 2026)');
+    assert.doesNotMatch(read('parent.js'), /lf-place/, 'no place on the student gallery');
     ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'lg:a': 1 }));
     assert.equal(T.pvBellItems().filter((x) => x.key.startsWith('lg:')).length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
