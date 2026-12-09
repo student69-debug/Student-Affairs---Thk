@@ -8,6 +8,7 @@
   const sb = () => Store.sb;
   const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   const KIND = { report: 'รายงานตัว', service: 'บำเพ็ญประโยชน์' };
+  const HOUSES = ['เหลือง', 'เขียว', 'ฟ้า', 'ชมพู', 'แสด']; // คณะสี (user, 9 Dec 2026)
   const role = () => (Store.user() || {}).role;
   const me = () => (Store.user() || {}).id;
   const canFile = () => ['admin', 'grade_head', 'inspector'].includes(role());
@@ -116,7 +117,7 @@
       body: `<div class="form-grid">${UI.studentField('student', sid)}
         <div class="field full" id="pk-info"></div>
         <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="day" value="${today()}" min="${min}" max="${today()}" required></div>
-        <div class="field"><label>คณะสี</label><input class="input" name="house" maxlength="60"></div>
+        <div class="field"><label>คณะสี</label><select class="select" name="house"><option value="">— เลือกคณะสี —</option>${HOUSES.map((h) => `<option>${h}</option>`).join('')}</select></div>
         <div class="field full"><label>พฤติกรรมการกระทำความผิดที่ขัดต่อกฎ ระเบียบข้อบังคับของโรงเรียน <span class="req">*</span></label><textarea class="textarea" name="offense" maxlength="3000" rows="4" required></textarea></div></div>
         <h4 class="pk-h">การดำเนินการตัดคะแนนพฤติกรรมในระบบ</h4>
         <div class="field"><label>ข้อระเบียบที่ตัดคะแนน</label><select class="select" name="rule"><option value="">ไม่ตัดคะแนน</option>${Object.entries(groups).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((r) => `<option value="${esc(r.id)}">${esc((r.code ? r.code + ' ' : '') + r.name)} (${r.points})</option>`).join('')}</optgroup>`).join('')}</select>
