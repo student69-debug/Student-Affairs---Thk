@@ -227,6 +227,10 @@ const tests = {
     assert.equal(L.plateValue({ plateCat: ' 1 กก', plateNo: '12-34', plateProv: 'ปทุมธานี' }), '1กก 1234 ปทุมธานี');
     assert.equal(L.plateValue({ plateCat: '1กก', plateNo: '', plateProv: 'ปทุมธานี' }), null);
     assert.equal(L.plateValue({ plateProv: 'ปทุมธานี' }), null);
+    // 9 Dec 2026: a 1-digit plate number is valid (the typing check used to demand exactly 4)
+    assert.equal(L.plateValue({ plateCat: 'กข', plateNo: '1', plateProv: 'ปทุมธานี' }), 'กข 1 ปทุมธานี');
+    const vm = read('ui.js').match(/plate: \{ len: 4, min: 1,/); assert.ok(vm, 'plate allows 1–4 digits');
+    assert.match(read('ui.js'), /v\.length < \(NUM\[kind\]\.min \|\| NUM\[kind\]\.len\)/);
     assert.match(L.plateField(), /กรุงเทพมหานคร/); assert.equal((L.plateField().match(/<option>/g) || []).length, 77);
     const h = L.pk22({ studentId: '30001', leaveDate: '2026-11-26', reason: 'sick', pickupPlate: '<i>1กก</i> 1 ปทุมธานี', status: 'pending', log: [] });
     assert.match(h, /ทะเบียนรถ/); assert.ok(!h.includes('<i>1กก'));

@@ -100,7 +100,7 @@
     sid: { len: 5, pattern: '[0-9]{5}', title: 'รหัสนักเรียน 5 หลัก', keep: /[^0-9]/g },
     phone: { len: 10, pattern: '0[0-9]{9}', title: 'เบอร์โทร 10 หลัก ขึ้นต้นด้วย 0 (ตัวเลขเท่านั้น)', keep: /[^0-9]/g, type: 'tel' },
     cid: { len: 13, pattern: '[0-9A-Z]{13}', title: 'เลขประจำตัวประชาชน 13 หลัก', keep: /[^0-9A-Z]/g, upper: true },
-    plate: { len: 4, pattern: '[0-9]{1,4}', title: 'เลขทะเบียนรถ 1–4 หลัก', keep: /[^0-9]/g, ph: 'เลขทะเบียน' },
+    plate: { len: 4, min: 1, pattern: '[0-9]{1,4}', title: 'เลขทะเบียนรถ 1–4 หลัก', keep: /[^0-9]/g, ph: 'เลขทะเบียน' },
     cid4: { len: 4, pattern: '[0-9A-Z]{4}', title: 'เลขบัตร 4 ตัวท้าย', keep: /[^0-9A-Z]/g, upper: true },
   };
   const numAttrs = (kind) => { const n = NUM[kind]; return `data-num="${kind}" type="${n.type || 'text'}" inputmode="numeric" autocomplete="off" maxlength="${n.len}" pattern="${n.pattern}" title="${n.title}" placeholder="${n.ph || n.len + ' หลัก'}"`; };
@@ -110,7 +110,7 @@
     if (!kind || !NUM[kind]) return;
     const v = numValue(kind, t.value);
     if (v !== t.value) t.value = v;
-    t.setCustomValidity(v && v.length !== NUM[kind].len ? NUM[kind].title : '');
+    t.setCustomValidity(v && (v.length > NUM[kind].len || v.length < (NUM[kind].min || NUM[kind].len)) ? NUM[kind].title : ''); // plate: 1–4 digits (user, 9 Dec 2026)
   });
   const parseStudent = (v) => { const id = String(v || '').split(' ')[0].trim(); return Store.student(id) ? id : null; };
   // for apps that hold personal data: only students the user may see in full
