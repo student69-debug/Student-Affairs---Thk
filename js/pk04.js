@@ -60,7 +60,7 @@
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>นักเรียน</th><th>พฤติกรรมการกระทำความผิด</th><th>การดำเนินการ</th><th></th></tr></thead><tbody>
       ${rows.map((x) => { const r = rule(x.rule_id); return `<tr><td class="small" style="white-space:nowrap">${fmtDate(x.day)}</td><td>${Apps.sLink(x.student_id)}</td>
         <td>${esc(x.offense.length > 120 ? x.offense.slice(0, 120) + '…' : x.offense)}<div class="muted small">ผู้บันทึก ${esc(x.by_name || '')}</div></td>
-        <td class="small">${x.points ? `<span class="pts-neg">${x.points}</span> ${esc(r ? (r.code ? r.code + ' ' : '') + r.name : '')}<br>` : ''}${x.warn ? 'ว่ากล่าวตักเตือน<br>' : ''}${x.probation ? 'ทำทัณฑ์บน<br>' : ''}${progress(x)}</td>
+        <td class="small">${x.points ? `<span class="pts-neg">${x.points}</span> ${esc(r ? (r.code ? r.code + ' ' : '') + r.name : '')}<br>` : ''}${x.warn ? 'ว่ากล่าวตักเตือน<br>' : ''}${progress(x)}${x.probation ? '<br>ทำทัณฑ์บน' : ''}</td>
         <td style="white-space:nowrap;text-align:right"><button class="icon-btn" title="ดู / พิมพ์ ปค.04" data-pk="view" data-id="${esc(x.id)}">${icon('printer', 'i16')}</button>${Store.isAdmin() || x.by_user === me() ? `<button class="icon-btn" title="ลบ" data-pk="delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>` : empty(q ? 'ไม่พบนักเรียนที่ค้นหา' : 'ยังไม่มีแบบบันทึก ปค.04', 'file-text')}</div>`;
   }
@@ -121,9 +121,8 @@
         <h4 class="pk-h">การดำเนินการตัดคะแนนพฤติกรรมในระบบ</h4>
         <div class="field"><label>ข้อระเบียบที่ตัดคะแนน</label><select class="select" name="rule"><option value="">ไม่ตัดคะแนน</option>${Object.entries(groups).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((r) => `<option value="${esc(r.id)}">${esc((r.code ? r.code + ' ' : '') + r.name)} (${r.points})</option>`).join('')}</optgroup>`).join('')}</select>
           <span class="help" id="pk-pts">คะแนนตามระเบียบ ล็อกไว้ แก้ไม่ได้ · ตัดทันทีเมื่อกดถัดไป</span></div>
-        <div class="chips"><label class="chip-check"><input type="checkbox" name="warn"> ว่ากล่าวตักเตือน</label><label class="chip-check"><input type="checkbox" name="probation"> ทำทัณฑ์บน</label></div>
         <h4 class="pk-h">การดำเนินงานเพื่อปรับพฤติกรรม</h4>
-        <div class="pk-acts">${days('report')}${days('service')}</div>
+        <div class="pk-acts"><label class="chip-check"><input type="checkbox" name="warn"> ว่ากล่าวตักเตือน</label>${days('report')}${days('service')}<label class="chip-check"><input type="checkbox" name="probation"> ทำทัณฑ์บน</label></div>
         <div class="field"><label>รายละเอียดกิจกรรม (ระยะเวลา, วิธีการ)</label><input class="input" name="activity" maxlength="500" placeholder="เช่น รายงานตัวที่ห้องปกครองก่อน 07:45 น. · ทำความสะอาดโรงอาหาร"></div>
         <div class="notice">${icon('info', 'i16')}<span>นักเรียนที่ต้องรายงานตัว / บำเพ็ญประโยชน์ ส่งรูปได้วันละครั้งจากหน้านักเรียน หัวหน้าระดับอนุมัติแล้วนับเป็น 1 วัน</span></div>`,
       onSubmit: async (v) => {

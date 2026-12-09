@@ -1339,6 +1339,8 @@ const tests = {
     assert.ok(!h.includes('<script>') && !h.includes('<b>ถนน</b>') && !h.includes('<i>แดง</i>'));
     assert.match(h, /นายชาญณรงค์ รุ่งแสง/); assert.match(h, /รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน/); assert.doesNotMatch(h, /อุดมทรัพย์|ครูปฏิบัติหน้าที่/);
     assert.doesNotMatch(h, /<img/, 'no on-screen signatures'); assert.match(h, /มารดา/); assert.match(h, /รายงานตัว 3 วัน/);
+    // 9 Dec 2026: form order ว่ากล่าวตักเตือน, รายงานตัว, บำเพ็ญประโยชน์, ทำทัณฑ์บน
+    { const f = read('pk04.js'), i = ['name="warn"', "days('report')", "days('service')", 'name="probation"'].map((k) => f.indexOf(k)); assert.ok(i.every((v, j) => v > 0 && (j === 0 || v > i[j - 1])), 'order ' + i); }
     // 9 Dec 2026: homeroom names and the filer (grade head) printed under their lines; no SDC box
     assert.match(h, /ครูที่ปรึกษา<br>\( <span class="pk-u w">ครู ก \/ ครู ข<\/span>/); assert.doesNotMatch(h, /SDC/);
     assert.match(K.pk04({ ...x, by_name: 'หัว<b>หน้า' }), /หัวหน้าระดับชั้น\/รองหัวหน้าระดับชั้น<br>\( <span class="pk-u w">หัว&lt;b&gt;หน้า<\/span>/);
