@@ -50,8 +50,9 @@
   // still in progress; left school for home, returned, rejected, cancelled = finished (own tab, user 27 Nov 2026)
   const active = (x) => OPEN.includes(x.status) && !(x.status === 'out' && x.returns === false);
   // the hand signatures of both steps under the status (user, 27 Nov 2026); "แทน" when a grade head stood in
+  const standInDone = (x) => (x.log || []).some((l) => l.action === 'approve1' && /^แทนครูที่ปรึกษา/.test(l.note || ''));
   function signsHtml(x) {
-    const sub = (x.log || []).some((l) => l.action === 'approve1' && /^แทนครูที่ปรึกษา/.test(l.note || ''));
+    const sub = standInDone(x);
     const one = (path, name, who) => (path ? `<div class="lv-sign" title="${esc(who + ' · ' + (name || ''))}"><img data-lv-sign="${esc(path)}" alt="ลายมือชื่อ ${esc(name || '')}"><span>${esc(who)}</span></div>` : '');
     const ins = (x.log || []).some((l) => l.action === 'approve2' && l.role === 'inspector');
     const h = one(x.parentSign, x.pickupName, 'ผู้ปกครอง') + one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : 'หัวหน้าระดับ');
@@ -211,7 +212,7 @@
         <p><b>ความเห็นของครูที่ปรึกษา</b></p>
         <p class="ck">${box(ok1)} เห็นควรอนุญาต</p>
         <p class="ck">${box(no1)} ไม่ควรอนุญาต เนื่องจาก ${u(no1 ? no1.note : '', 'w')}</p>
-        <div class="sg">ลงชื่อ ${sig(ok1 && x.advisorSign, ok1 || no1 ? x.advisorName : '')} ครูที่ปรึกษา<br>( ${u(x.advisorName, 'w')} )${sys(x.advisorName, x.advisorAt)}</div>
+        <div class="sg">ลงชื่อ ${sig(ok1 && x.advisorSign, ok1 || no1 ? x.advisorName : '')} ${ok1 && standInDone(x) ? '(แทนครูที่ปรึกษา)' : 'ครูที่ปรึกษา'}<br>( ${u(x.advisorName, 'w')} )${sys(x.advisorName, x.advisorAt)}</div>
         <p><b>ความเห็นของหัวหน้าระดับ/รองหัวหน้าระดับ/หัวหน้ากลุ่มบริหารกิจการนักเรียน</b></p>
         <p class="ck">${box(ok2)} อนุญาต</p>
         <p class="ck">${box(no2)} ไม่อนุญาต เนื่องจาก ${u(no2 ? no2.note : '', 'w')}</p>
@@ -275,7 +276,7 @@
           ${sub ? `<div class="field full"><label>เหตุผลที่อนุญาตแทน ${many ? '<span class="req">*</span>' : ''}</label><input class="input" name="why" maxlength="200" ${many ? 'required' : ''} placeholder="เช่น ครูที่ปรึกษาลาป่วย / ไปราชการ"></div>` : ''}${signField(sub ? 'ผู้อนุญาตแทนครูที่ปรึกษา' : 'ครูที่ปรึกษา')}`,
         onSubmit: async (v) => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
-          await Store.leaveAction(x.id, 'approve1', sub && v.why ? 'แทนครูที่ปรึกษา: ' + v.why.trim() : '', null, await upSign(x, pad, 1));
+          await Store.leaveAction(x.id, 'approve1', sub ? 'แทนครูที่ปรึกษา' + (v.why && v.why.trim() ? ': ' + v.why.trim() : '') : '', null, await upSign(x, pad, 1));
           toast('เห็นควรอนุญาตแล้ว · ส่งต่อหัวหน้าระดับ'); App.render();
         } });
       pad = signPad(d.form); UI.hydratePhotos(d.form); this.bindRetake(d, x); // the parent's signature

@@ -333,7 +333,7 @@ const tests = {
   'leave: both signatures show under the status, a stand-in is marked': () => {
     Store.data.leave = [{ id: 'r', studentId: '30001', status: 'approved', at: '1', advisorSign: 'r/sign1-a.jpg', advisorName: '<b>x</b>', approveSign: 'r/sign2-b.jpg', approveName: 'y', log: [{ action: 'approve1', note: 'แทนครูที่ปรึกษา: ลาป่วย' }] }];
     const h = ctx.LeaveApp.table(Store.data.leave);
-    assert.match(h, /data-lv-sign="r\/sign1-a.jpg"/); assert.match(h, /data-lv-sign="r\/sign2-b.jpg"/); assert.match(h, />แทนครูที่ปรึกษา</); assert.doesNotMatch(h, /<b>x<\/b>/);
+    assert.match(ctx.LeaveApp.pk22({ ...Store.data.leave[0], leaveDate: '2026-12-09', advisorAt: '2026-12-09T07:00:00Z' }), /\(แทนครูที่ปรึกษา\)<br>/); assert.match(h, /data-lv-sign="r\/sign1-a.jpg"/); assert.match(h, /data-lv-sign="r\/sign2-b.jpg"/); assert.match(h, />แทนครูที่ปรึกษา</); assert.doesNotMatch(h, /<b>x<\/b>/);
   },
   'leave bulk delete: tick boxes only when asked (admin list), ticked rows stay ticked, ids escaped; one call deletes many and drops them from the list': async () => {
     Store.data.leave = [{ id: 'a"1', studentId: '30001', status: 'pending', at: '2' }, { id: 'b2', studentId: '30001', status: 'pending', at: '1' }];
