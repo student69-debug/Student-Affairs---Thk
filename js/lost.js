@@ -9,7 +9,7 @@
     glasses: 'แว่นตา', shoes: 'รองเท้า', schoolbag: 'กระเป๋านักเรียน', fan: 'พัดลมมือถือ', powerbank: 'แบตเตอรี่สำรอง', shirt: 'เสื้อ', watch: 'นาฬิกา', folder: 'แฟ้มเอกสาร', belt: 'เข็มขัด', other: 'อื่น ๆ' };
   const STATUS = { submitted: ['รอครูรับของ', 'b-warning'], stored: ['อยู่ที่ห้องปกครอง · รอเจ้าของ', 'b-info'], claimed: ['มีผู้ขอรับคืน', 'b-danger'],
     handed: ['ส่งคืนแล้ว · รอนักเรียนยืนยัน', 'b-navy'], returned: ['คืนเจ้าของแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'] };
-  let list = [], loaded = false, loading = null, waiting = null; // waiting = [{id, status}] from the light check
+  let list = [], gallery = [], loaded = false, loading = null, waiting = null; // waiting = [{id, status}] from the light check
   // buttons only; the database decides (private.lost_staff)
   const staff = () => Store.isAdmin() || (Store.profile && (['inspector', 'grade_head'].includes(Store.profile.role) || (Store.profile.apps && Store.profile.apps.lost_staff === true)));
   const hm = (t) => (t ? String(t).slice(0, 5) + ' น.' : '');
@@ -19,7 +19,12 @@
   async function load() {
     if (loading) return loading;
     loading = (async () => {
-      try { list = check(await Store.sb.from('lost_items').select('*').order('at', { ascending: false }).limit(500)) || []; loaded = true; waiting = null; }
+      try {
+        // other teachers: own filed rows (RLS) + the gallery the way students see it (no finder, no place, cash without photo; 10 Dec 2026)
+        const [l, g] = await Promise.all([Store.sb.from('lost_items').select('*').order('at', { ascending: false }).limit(500),
+          staff() ? Promise.resolve({ data: [] }) : Store.sb.rpc('lost_gallery')]);
+        list = check(l) || []; gallery = check(g) || []; loaded = true; waiting = null;
+      }
       finally { loading = null; }
       return list;
     })();
@@ -62,6 +67,22 @@
     bar.addEventListener('input', draw); bar.addEventListener('change', draw);
   }
   function bindTiles(root) { root.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => openItem(b.dataset.lf))); }
+  // the gallery for teachers outside ห้องปกครอง = the student view (no place, cash hidden)
+  const gLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : CATS[x.category] || '');
+  const gGrid = (l) => (l.length ? `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-lg="${esc(x.id)}">${x.category === 'cash'
+    ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+    <span class="lf-cap"><b>${esc(gLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span></span></button>`).join('')}</div>`
+    : empty('ยังไม่มีของที่รอเจ้าของ', 'package-search'));
+  function bindGallery(root) {
+    root.querySelectorAll('[data-lg]').forEach((b) => b.addEventListener('click', () => {
+      const x = gallery.find((y) => y.id === b.dataset.lg);
+      if (!x) return;
+      const d = dialog({ title: gLabel(x), size: 'sm', cancelLabel: 'ปิด',
+        body: `${x.category === 'cash' ? '' : UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของ"')}<p><b>${esc(gLabel(x))}</b> · ${fmtDate(x.found_date)}${x.found_time ? ' ' + esc(hm(x.found_time)) : ''}${x.detail ? `<br><span class="muted">${esc(x.detail)}</span>` : ''}</p>
+          <div class="notice">${icon('info', 'i16')}<span>ถ้าเป็นของนักเรียนในที่ปรึกษา ให้นักเรียนไปรับที่<b>ห้องปกครอง</b> หรือหัวหน้าระดับ (นำบัตรนักเรียนไปด้วย)</span></div>` });
+      UI.hydratePhotos(d.form);
+    }));
+  }
 
   /* ---------- details + the teacher's steps ---------- */
   const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
@@ -211,8 +232,9 @@
         const mine = list; // RLS: only rows this teacher filed
         return { title: this.name, actions,
           html: `<div class="notice">${icon('info', 'i16')}<span>ครูเก็บของได้ กด <b>เก็บของได้</b> ถ่ายรูป แล้วนำของไปส่ง<b>ห้องปกครอง</b> · เมื่อห้องปกครองรับของ ของจะขึ้นหน้ารวมรูปให้นักเรียนเห็น และแจ้งคุณกลับ</span></div>
+            <h2 class="h3" style="margin:16px 0 8px">ของที่มีคนเก็บได้ รอเจ้าของมารับ (${gallery.length})</h2><div id="lf-gallery">${gGrid(gallery)}</div>
             <h2 class="h3" style="margin:16px 0 8px">ของที่ฉันแจ้งเก็บได้</h2><div id="lf-list">${grid(mine, 'ยังไม่มีรายการ')}</div>`,
-          after: () => { const root = document.getElementById('content'); UI.hydratePhotos(root); bindTiles(root); bindNew(); } };
+          after: () => { const root = document.getElementById('content'); UI.hydratePhotos(root); bindTiles(root); bindGallery(root); bindNew(); } };
       }
       const base = '#/apps/lost';
       const sub = by('submitted'), gal = list.filter((x) => x.status === 'stored' || x.status === 'claimed');
@@ -243,6 +265,6 @@
         } };
     },
   };
-  window.LostApp = { CATS, STATUS, load, loadWaiting, forMe, staff, loaded: () => loaded, _test: { tile, details, match, set: (l) => { list = l; loaded = true; waiting = null; }, setWaiting: (w) => { waiting = w; } } };
+  window.LostApp = { CATS, STATUS, load, loadWaiting, forMe, staff, loaded: () => loaded, _test: { tile, details, match, set: (l, g) => { list = l; gallery = g || []; loaded = true; waiting = null; }, setWaiting: (w) => { waiting = w; } } };
   Apps.all.push(app);
 })();

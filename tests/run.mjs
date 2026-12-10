@@ -1285,8 +1285,11 @@ const tests = {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู', apps: {} };
     const mine = { id: 'm1', category: 'phone', found_date: '2026-12-08', place: '<i>ห้อง 101</i>', status: 'submitted', photo: 'm1/found-1.jpg', by_user: 't',
       finder_id: null, finder_name: 'ครูสมมติ', finder_class: 'ครู / บุคลากร', log: [{ at: '2026-12-08T03:00:00Z', action: 'found_staff', by: 'ครูสมมติ' }] };
-    T.set([mine]);
+    T.set([mine], [{ id: 'g1', category: 'phone', found_date: '2026-12-09', photo: 'g1/found-1.jpg', detail: '<b>ดำ</b>' }, { id: 'g2', category: 'cash', found_date: '2026-12-09', photo: null }]);
     const pg = a.page({});
+    // 10 Dec 2026: other teachers see the gallery the way students do (no place, cash without a picture)
+    assert.match(pg.html, /รอเจ้าของมารับ \(2\)/); assert.match(pg.html, /data-lg="g1"/); assert.match(pg.html, /data-lg="g2"[\s\S]*มีผู้เก็บเงินได้/);
+    assert.ok(read('lost.js').includes("Store.sb.rpc('lost_gallery')"));
     assert.match(pg.actions, /id="lf-new"/); assert.match(pg.html, /ของที่ฉันแจ้งเก็บได้/); assert.match(pg.html, /data-lf="m1"/);
     assert.ok(!pg.html.includes('<i>ห้อง 101</i>')); assert.ok(!pg.html.includes('tabs'));
     const d = T.details(mine);
