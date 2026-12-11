@@ -453,11 +453,12 @@
     return out;
   }
   // the map's own buttons sit in the page-head row with the record buttons (11 Dec 2026, user)
+  // 6 buttons in the row on every tab (user, 11 Dec 2026): file import + school location stay on the map card;
+  // pick = the visit tab's room, null elsewhere = the dialog asks for the room when the person has several
+  const planRooms = () => Apps.get('care').summaryRooms().filter((r) => canPlan(r.grade, r.room));
   function topActions(pick) {
-    if (!pick) return '';
-    const ok = canPlan(pick.grade, pick.room), d = `data-grade="${pick.grade}" data-room="${pick.room}"`;
-    // 6 buttons in the row (user, 11 Dec 2026): file import + school location stay on the map card
-    return ok ? `<button class="btn primary" data-action="visit-plan" ${d}>${icon('list-plus')}สร้างแผนเยี่ยม</button>` : '';
+    const d = pick ? (canPlan(pick.grade, pick.room) ? `data-grade="${pick.grade}" data-room="${pick.room}"` : null) : (planRooms().length ? '' : null);
+    return d === null ? '' : `<button class="btn primary" data-action="visit-plan" ${d}>${icon('list-plus')}สร้างแผนเยี่ยม</button>`;
   }
   function plansHtml(pick, st) {
     const t = bkkDay(Date.now()), byId = new Map(st.map((s) => [s.id, s])), hm = homes();
@@ -491,6 +492,14 @@
   }
   function planDialog(el) {
     const old = el.dataset.plan ? (D().care.visitPlans || []).find((x) => x.id === el.dataset.plan) : null;
+    if (!old && !el.dataset.grade) {
+      const rooms = planRooms();
+      if (!rooms.length) { toast('ไม่มีห้องที่วางแผนเยี่ยมบ้านได้'); return; }
+      if (rooms.length === 1) return planDialog({ dataset: { grade: rooms[0].grade, room: rooms[0].room } });
+      dialog({ title: 'สร้างแผนเยี่ยมบ้าน · เลือกห้อง', submitLabel: 'ถัดไป', body: `<div class="field"><label>ห้อง</label><select class="select" name="room">${rooms.map((x) => `<option value="${x.grade}/${x.room}">ม.${x.grade}/${x.room}</option>`).join('')}</select></div>`,
+        onSubmit: (v) => { const [gg, rr] = String(v.room).split('/'); setTimeout(() => planDialog({ dataset: { grade: gg, room: rr } }), 0); } });
+      return;
+    }
     const g = old ? old.grade : Number(el.dataset.grade), r = old ? old.room : Number(el.dataset.room);
     if (!canPlan(g, r)) { toast('ไม่มีสิทธิ์วางแผนเยี่ยมบ้านห้องนี้'); return; }
     const hm = homes(), st = roomStudents(g, r), on = new Set(old ? old.stops : el.dataset.student ? [el.dataset.student] : []);

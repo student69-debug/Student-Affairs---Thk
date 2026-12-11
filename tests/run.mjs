@@ -828,9 +828,10 @@ const tests = {
       assert.doesNotMatch(top, /school-pin|home-import/); assert.ok((top.match(/<button/g) || []).length <= 1);
       const card = ctx.HomeMap.html(pick, {});
       assert.match(card, /data-action="school-pin"/); assert.ok(!card.includes('data-action="visit-plan" data-grade'), 'plan button only in the page head');
-      assert.equal(ctx.HomeMap.topActions(null), '');
+      const any = ctx.HomeMap.topActions(null);
+      if (any) assert.doesNotMatch(any, /data-grade/, 'other tabs: the dialog asks for the room');
     } finally { ctx.Store.isAdmin = saved; }
-    assert.match(fs.readFileSync(new URL('../js/apps.js', import.meta.url), 'utf8'), /tab === 'visit' && !filtered && window\.HomeMap \? HomeMap\.topActions/);
+    assert.match(fs.readFileSync(new URL('../js/apps.js', import.meta.url), 'utf8'), /HomeMap\.topActions\(tab === 'visit' && !filtered \? this\.visitPick\(q\) : null\)/, 'plan button on every tab');
   },
   'ทะเบียนครู bulk delete (11 Dec 2026): bar has ลบที่เลือก, store calls admin_delete_users once, missing function reported (source check)': () => {
     const pg = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
