@@ -815,6 +815,11 @@ const tests = {
     assert.ok(!Pages.usersTable([{ id: 't1', role: 'teacher', name: 'x' }], false).includes('user-temp-pw'), 'not for non-admin view');
     Store.profile = keep;
   },
+  'ทะเบียนครู bulk delete (11 Dec 2026): bar has ลบที่เลือก, store calls admin_delete_users once, missing function reported (source check)': () => {
+    const pg = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
+    assert.match(pg, /data-action="users-bulk-delete"/); assert.match(pg, /u\.role !== 'admin'/, 'admins skipped in the page too');
+    assert.match(st, /rpc\('admin_delete_users', \{ p_ids: ids, p_password: password \}\)/); assert.match(st, /PGRST202[^\n]*return 'missing'/);
+  },
   'ทะเบียนครู bulk apps: keep / on / off per app, admins keep every app, teacher-only duties skip other roles': () => {
     const id = ctx.Apps.all[0].id;
     const t = { role: 'teacher', apps: { [id]: false, counsel_staff: true, counsel_grades: [3] } };

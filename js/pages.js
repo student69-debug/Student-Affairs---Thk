@@ -473,6 +473,7 @@
         <button type="button" class="btn secondary sm" data-action="users-bulk-role">${icon('user-cog', 'i16')}เปลี่ยนบทบาท</button>
         <button type="button" class="btn secondary sm" data-action="users-bulk-apps">${icon('layout-grid', 'i16')}แอปที่ใช้ได้ / หน้าที่</button>
         <button type="button" class="btn secondary sm" data-action="users-bulk-push">${icon('bell-ring', 'i16')}ส่งการแจ้งเตือน</button>
+        <button type="button" class="btn accent sm" data-action="users-bulk-delete">${icon('user-x', 'i16')}ลบที่เลือก</button>
         <button type="button" class="btn ghost sm" id="tf-clear">ล้างที่เลือก</button></div>
       <div id="tf-out"></div>
       <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">${icon('user-plus', 'i16')} เพิ่มครู: ให้ครูกด "สมัครใช้งาน" ที่หน้าเข้าสู่ระบบ แล้วเลือกบทบาทให้ในตารางนี้ · ทุกการเปลี่ยนแปลงถูกบันทึกในแท็บประวัติ</div></div>`,
@@ -1274,6 +1275,26 @@
         picked.clear(); UI.toast(`เปลี่ยนบทบาทแล้ว ${n} คน`); App.render();
       } });
   }
+  // delete every ticked account at once (11 Dec 2026: many students signed up as staff). One password; admins and self are skipped
+  // in the database too (admin_delete_users); an admin account is removed one by one (last-admin rule).
+  function bulkDeleteDialog() {
+    const l = pickedUsers().filter((u) => u.role !== 'admin');
+    const adm = pickedUsers().length - l.length;
+    if (!l.length) return UI.toast('บัญชีผู้ดูแลระบบลบทีละคนเท่านั้น');
+    const pend = l.filter((u) => u.role === 'pending').length;
+    UI.deleteDialog({ title: `ลบผู้ใช้ ${l.length} บัญชี`, label: `ลบ ${l.length} บัญชี`,
+      text: `<p style="margin:0 0 8px">ลบบัญชีเหล่านี้ออกจากระบบ?</p>
+        <div class="muted small" style="margin-bottom:8px">${l.slice(0, 12).map((u) => esc(u.name || u.email)).join(', ')}${l.length > 12 ? ` และอีก ${l.length - 12} คน` : ''}</div>
+        ${pend < l.length ? `<div class="notice danger" style="margin-bottom:8px">${icon('triangle-alert', 'i16')}<span>มีบัญชีที่อนุมัติแล้ว ${l.length - pend} บัญชี (ไม่ใช่ "รออนุมัติ") ตรวจให้แน่ใจก่อนลบ</span></div>` : ''}
+        ${adm ? `<div class="muted small" style="margin-bottom:8px">ข้ามบัญชีผู้ดูแลระบบ ${adm} บัญชี (ลบทีละคนเท่านั้น)</div>` : ''}
+        <div class="notice warn">${icon('info', 'i16')}<span>บัญชีเหล่านี้จะเข้าระบบไม่ได้อีก · ห้อง/ระดับชั้นที่กำหนดไว้ถูกลบด้วย · ข้อมูลที่เคยบันทึกยังอยู่ · ถ้าสมัครใหม่ต้องอนุมัติใหม่</span></div>`,
+      run: (pw) => Store.deleteUsers(l.map((u) => u.id), pw),
+      onDone: (r) => {
+        picked.clear();
+        UI.toast(r && r.result === 'ok' ? `ลบแล้ว ${r.deleted} บัญชี${r.skipped ? ` · ข้าม ${r.skipped}` : ''}` : r === 'missing' ? 'ยังลบหลายบัญชีไม่ได้: ฐานข้อมูลยังไม่ได้ติดตั้งคำสั่งนี้' : 'ลบไม่สำเร็จ: ' + ((r && r.result) || r), r && r.result === 'ok' ? undefined : 'error');
+        App.render();
+      } });
+  }
   // one notification to every ticked account (admin_push_many skips pending / parent and checks the admin role)
   function bulkPushDialog() {
     const l = D().users.filter((u) => picked.has(u.id) && !['pending', 'parent'].includes(u.role));
@@ -1507,5 +1528,5 @@
     });
   }
 
-  window.Pages = { mHomeHtml, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { mHomeHtml, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

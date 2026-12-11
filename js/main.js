@@ -688,6 +688,7 @@
     'users-bulk-role': () => Pages.bulkRoleDialog(),
     'users-bulk-apps': () => Pages.bulkAppsDialog(),
     'users-bulk-push': () => Pages.bulkPushDialog(),
+    'users-bulk-delete': () => Pages.bulkDeleteDialog(),
     'apps-edit': (el) => Pages.appsDialog(el.dataset.id),
     'api-issue': () => ApiKeys.issueDialog(),
     'api-revoke': (el) => ApiKeys.revoke(el.dataset.id, el.dataset.name),

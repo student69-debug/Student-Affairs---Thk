@@ -599,6 +599,14 @@
       if (r === 'ok') await this.refresh('users', 'teacherRooms', 'teacherGrades', 'history');
       return r;
     },
+    // many accounts at once (admin; one password). returns {result: ok, deleted, skipped} | bad_password | locked | 'missing' (function not installed)
+    async deleteUsers(ids, password) {
+      const { data, error } = await sb.rpc('admin_delete_users', { p_ids: ids, p_password: password });
+      if (error && (error.code === 'PGRST202' || /admin_delete_users/.test(error.message || ''))) return 'missing';
+      const r = check({ data, error }) || {};
+      if (r.result === 'ok') await this.refresh('users', 'teacherRooms', 'teacherGrades', 'history');
+      return ['bad_password', 'locked'].includes(r.result) ? r.result : r;
+    },
     // many leave requests at once (admin; one password; each goes to the 30-day bin). returns ok | bad_password | locked
     async deleteLeaves(ids, password) {
       const r = check(await sb.rpc('leave_delete_many', { p_ids: ids, p_password: password })) || {};
