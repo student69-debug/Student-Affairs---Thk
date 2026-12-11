@@ -137,12 +137,17 @@
     if (low) try { localStorage.setItem(seenKey(), JSON.stringify(seen)); } catch (e) { /* storage blocked */ }
     return n;
   }
+  // ล้างการแจ้งเตือน (user, 11 Dec 2026): received notices up to this time are hidden on this device;
+  // shortcut: per device (localStorage), a server-side delete would clear every device
+  const clearKey = () => 'bell-cleared:' + ((Store.profile || {}).id || '');
+  const clearedAt = () => { try { return localStorage.getItem(clearKey()) || ''; } catch (e) { return ''; } };
+  const shown = () => { const c = clearedAt(); return c ? notices.filter((x) => String(x.at) > c) : notices; };
   const Bell = window.Bell = {
     load: (first) => checkNotices(first),
     update() {
       const b = document.querySelector('.topbar .bell-btn');
       if (!b) return;
-      const n = taskCount(bellItems()) + notices.filter((x) => !x.read_at && !x.seen).length;
+      const n = taskCount(bellItems()) + shown().filter((x) => !x.read_at && !x.seen).length;
       b.hidden = !Store.data;
       b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
       if (window.Push && Store.data) Push.badge(n); // same number on the home-screen icon
@@ -150,18 +155,26 @@
       // phones: the same number on the bottom bar, and the waiting-task total on the home hero card
       document.querySelectorAll('.tb-bell .bell-n').forEach((x) => { x.textContent = b.querySelector('.bell-n').textContent; });
       document.querySelectorAll('.tb-bell').forEach((x) => x.setAttribute('aria-label', b.getAttribute('aria-label')));
+      // the hero card shows the same new count as the bell (user, 11 Dec 2026: "เข้าไปอ่านแล้วควรจะหาย"); work still open is named under it
       const wait = bellItems().reduce((a, x) => a + (Number(x[3]) || 0), 0);
-      document.querySelectorAll('[data-m-tasks]').forEach((x) => { x.textContent = wait.toLocaleString(); });
-      document.querySelectorAll('[data-m-tasks-t]').forEach((x) => { x.textContent = wait ? 'กดเพื่อดูรายการที่รอคุณ' : 'ไม่มีงานค้าง · ดูการแจ้งเตือนล่าสุด'; });
+      document.querySelectorAll('[data-m-tasks]').forEach((x) => { x.textContent = n.toLocaleString(); });
+      document.querySelectorAll('[data-m-tasks-t]').forEach((x) => { x.textContent = n ? 'กดเพื่อดูรายการใหม่' : wait ? `อ่านแล้วทั้งหมด · งานที่ยังค้างอยู่ ${wait.toLocaleString()} รายการ` : 'ไม่มีรายการใหม่'; });
       const box = document.getElementById('bell-box');
       if (box && !box.hidden) Bell.fill();
     },
     fill() {
-      const box = document.getElementById('bell-box'), items = bellItems();
+      const box = document.getElementById('bell-box'), items = bellItems(), notices = shown();
       const href = (u) => (/^#\//.test(u || '') ? u : '#/'); // only routes of this site
-      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div><div class="bell-list">${items.length ? `<div class="bell-sub">รอคุณดำเนินการ</div>${items.map(([ic, t, h]) => `<a class="bell-item" href="${esc(h)}">${icon(ic, 'i16')}<span>${esc(t)}</span></a>`).join('')}` : ''}
+      box.innerHTML = `<div class="bell-head"><span>การแจ้งเตือน</span>${notices.length ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : ''}</div><div class="bell-list">${items.length ? `<div class="bell-sub">รอคุณดำเนินการ</div>${items.map(([ic, t, h]) => `<a class="bell-item" href="${esc(h)}">${icon(ic, 'i16')}<span>${esc(t)}</span></a>`).join('')}` : ''}
         ${notices.length ? `<div class="bell-sub">ที่ได้รับล่าสุด (30 วัน)</div>${notices.map((x) => `<a class="bell-item${x.read_at ? '' : ' unread'}" href="${esc(href(x.url))}">${icon('bell', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? `<br><span class="muted small">${esc(x.body)}</span>` : ''}<br><span class="muted small">${esc(ago(x.at))}</span></span></a>`).join('')}` : ''}
         ${!items.length && !notices.length ? '<div class="bell-empty muted small">ยังไม่มีการแจ้งเตือน</div>' : ''}</div>`;
+      const cb = box.querySelector('[data-bell-clear]');
+      if (cb) cb.onclick = (e) => {
+        e.stopPropagation();
+        try { localStorage.setItem(clearKey(), String(notices[0].at)); } catch (err) { /* storage blocked */ }
+        Bell.fill(); Bell.update();
+        UI.toast('ล้างการแจ้งเตือนแล้ว (งานที่ยังรอคุณยังอยู่จนกว่าจะทำเสร็จ)', 'success');
+      };
       UI.refreshIcons();
     },
     toggle(force) {

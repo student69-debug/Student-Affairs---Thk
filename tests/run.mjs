@@ -1176,6 +1176,11 @@ const tests = {
     const ix = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), bar = ix.slice(ix.indexOf('<nav class="tabbar"'), ix.indexOf('</nav>', ix.indexOf('<nav class="tabbar"')));
     assert.equal((bar.match(/<(a|button) /g) || []).length, 5); assert.match(bar, /data-action="toggle-nav"/); assert.match(bar, /class="tb-bell" data-action="bell"/);
   },
+  'bell (11 Dec 2026): the home card shows the same new count as the bell, a clear button hides received notices (main.js source)': () => {
+    const m = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+    assert.match(m, /\[data-m-tasks\]'\)\.forEach\(\(x\) => \{ x\.textContent = n\.toLocaleString/, 'hero = the bell number, not every waiting task');
+    assert.match(m, /data-bell-clear/); assert.match(m, /const n = taskCount\(bellItems\(\)\) \+ shown\(\)/, 'cleared notices no longer count');
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

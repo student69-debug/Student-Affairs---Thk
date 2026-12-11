@@ -98,7 +98,7 @@
     const apps = (Apps.enabled ? Apps.enabled() : []);
     return `<section class="m-home" aria-label="ทางลัด">
         <div class="m-greet"><span class="muted small">${hi}</span><h2>${esc(u.name || '')}</h2><span class="muted small">${fmtDate(new Date().toISOString())} · ภาคเรียนที่ ${esc(Store.s.term)}/${esc(Store.s.year)}</span></div>
-        <button type="button" class="m-hero" data-action="bell" data-m-bell><span class="m-hero-l"><span class="m-hero-k">งานที่รอคุณ</span><span class="m-hero-n"><b data-m-tasks>0</b> รายการ</span><span class="m-hero-t" data-m-tasks-t>กดเพื่อดูรายการที่รอคุณ</span></span><span class="m-hero-ic" aria-hidden="true">${icon('bell-ring', 'i28')}</span></button>
+        <button type="button" class="m-hero" data-action="bell" data-m-bell><span class="m-hero-l"><span class="m-hero-k">แจ้งเตือนใหม่</span><span class="m-hero-n"><b data-m-tasks>0</b> รายการ</span><span class="m-hero-t" data-m-tasks-t>กดเพื่อดูรายการใหม่</span></span><span class="m-hero-ic" aria-hidden="true">${icon('bell-ring', 'i28')}</span></button>
         ${apps.length ? `<div class="m-sec"><h3>แอปของฉัน</h3></div><div class="m-quick">${apps.map((a) => `<a href="#/apps/${esc(a.id)}"><span class="m-q-ic">${icon(a.icon)}</span><span>${esc(a.name)}</span></a>`).join('')}</div>` : ''}
       </section>`;
   }
