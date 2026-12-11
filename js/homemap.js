@@ -316,10 +316,23 @@
     const dy = m / 2 / 111320, dx = m / 2 / (111320 * Math.cos(lat * Math.PI / 180));
     return [[[lng - dx, lat - dy], [lng + dx, lat - dy], [lng + dx, lat + dy], [lng - dx, lat + dy], [lng - dx, lat - dy]]];
   }
+  // a rectangle x1..x2 metres east, y1..y2 metres north of a point, as a GeoJSON ring
+  function rect(lat, lng, x1, y1, x2, y2) {
+    const ky = 1 / 111320, kx = 1 / (111320 * Math.cos(lat * Math.PI / 180)), p = (x, y) => [lng + x * kx, lat + y * ky];
+    return [[p(x1, y1), p(x2, y1), p(x2, y2), p(x1, y2), p(x1, y1)]];
+  }
+  // school in 3D (11 Dec 2026): cream walls, stepped orange roof with a red top, flag pole in front with the Thai flag (1:1:2:1:1);
+  // parts are fill-extrusions with a base (b) and top (h) in metres; only the walls get a dot when zoomed out
+  const SCHOOL_3D = [
+    ['#f3e6c8', -30, -18, 30, 18, 0, 12, true], ['#f28c28', -31, -19, 31, 19, 12, 14], ['#ea7d1f', -24, -13, 24, 13, 14, 16.5],
+    ['#e06f17', -17, -8, 17, 8, 16.5, 19], ['#d9661a', -10, -3.5, 10, 3.5, 19, 21], ['#c70e14', -3, -2.5, 3, 2.5, 21, 22.5],
+    ['#5b6472', -0.5, -26.5, 0.5, -25.5, 0, 36],
+    ['#c70e14', 0.5, -26.3, 10, -25.7, 34, 35], ['#ffffff', 0.5, -26.3, 10, -25.7, 33, 34], ['#1e2a78', 0.5, -26.3, 10, -25.7, 31, 33],
+    ['#ffffff', 0.5, -26.3, 10, -25.7, 30, 31], ['#c70e14', 0.5, -26.3, 10, -25.7, 29, 30]];
   function blocks(g, r) {
     const hm = homes(), f = [], school = Store.s.schoolLoc;
-    if (school) f.push({ type: 'Feature', properties: { sid: '', color: '#111770', h: 24 }, geometry: { type: 'Polygon', coordinates: box(school.lat, school.lng, 60) } });
-    roomStudents(g, r).forEach((s) => { const h = hm.get(s.id); if (h) f.push({ type: 'Feature', properties: { sid: s.id, color: COLOR[ST[status(s.id).key][0]], h: 14 }, geometry: { type: 'Polygon', coordinates: box(h.lat, h.lng, 24) } }); });
+    if (school) SCHOOL_3D.forEach(([color, x1, y1, x2, y2, b, h, dot]) => f.push({ type: 'Feature', properties: { sid: '', color, b, h, dot: !!dot }, geometry: { type: 'Polygon', coordinates: rect(school.lat, school.lng, x1, y1, x2, y2) } }));
+    roomStudents(g, r).forEach((s) => { const h = hm.get(s.id); if (h) f.push({ type: 'Feature', properties: { sid: s.id, color: COLOR[ST[status(s.id).key][0]], b: 0, h: 14, dot: true }, geometry: { type: 'Polygon', coordinates: box(h.lat, h.lng, 24) } }); });
     return { type: 'FeatureCollection', features: f };
   }
   function set3d(root, on) {
@@ -346,9 +359,9 @@
     map.on('error', (e) => { if (e && e.error && /webgl/i.test(String(e.error.message))) el.innerHTML = '<div class="notice danger" style="margin:12px">เครื่องนี้แสดงแผนที่ 3 มิติไม่ได้ · ใช้แผนที่ 2 มิติแทน</div>'; });
     map.on('load', () => {
       map.addSource('hm-blocks', { type: 'geojson', data });
-      map.addLayer({ id: 'hm-blocks', type: 'fill-extrusion', source: 'hm-blocks', paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.95 } });
+      map.addLayer({ id: 'hm-blocks', type: 'fill-extrusion', source: 'hm-blocks', paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['coalesce', ['get', 'b'], 0], 'fill-extrusion-opacity': 0.95 } });
       // zoomed out a 24 m block is a speck: a dot in the same colour (white ring) shows every home until the blocks are big enough
-      map.addSource('hm-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: data.features.map((x) => ({ type: 'Feature', properties: x.properties, geometry: { type: 'Point', coordinates: x.geometry.coordinates[0][0] } })) } });
+      map.addSource('hm-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: data.features.filter((x) => x.properties.dot).map((x) => ({ type: 'Feature', properties: x.properties, geometry: { type: 'Point', coordinates: x.geometry.coordinates[0][0] } })) } });
       map.addLayer({ id: 'hm-dots', type: 'circle', source: 'hm-dots', maxzoom: 16.5, paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['case', ['==', ['get', 'sid'], ''], 11, 8], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'viewport' } });
       const pts = data.features.map((x) => x.geometry.coordinates[0][0]);
       if (pts.length > 1) { const b = pts.reduce((bb, p) => bb.extend(p), new M.LngLatBounds(pts[0], pts[0])); map.fitBounds(b, { padding: 50, maxZoom: 17, pitch: 60, bearing: -20, duration: 0 }); }

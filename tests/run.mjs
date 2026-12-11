@@ -365,7 +365,11 @@ const tests = {
     Store.data.students = [{ id: '80001', first: 'ก', last: 'ข', grade: 1, room: 9, status: 'studying' }, { id: '80002', first: 'ค', last: 'ง', grade: 1, room: 9, status: 'studying' }];
     Store.data.care.homes = [{ studentId: '80001', lat: 14.08, lng: 100.62 }]; Store.data.care.visits = []; Store.data.care.visitFollow = []; Store.data.care.visitPlans = [];
     const f = H.blocks(1, 9).features;
-    assert.equal(f.length, 2); assert.equal(f[0].properties.color, '#111770'); assert.equal(f[1].properties.sid, '80001'); assert.equal(f[1].properties.color, '#d97706');
+    const sch = f.filter((x) => !x.properties.sid), home = f.filter((x) => x.properties.sid);
+    assert.equal(home.length, 1); assert.equal(home[0].properties.sid, '80001'); assert.equal(home[0].properties.color, '#d97706'); assert.ok(home[0].properties.dot);
+    assert.equal(sch.filter((x) => x.properties.dot).length, 1); // one dot for the school when zoomed out
+    assert.ok(sch.some((x) => x.properties.color === '#1e2a78' && x.properties.b >= 30), 'Thai flag blue stripe up the pole');
+    assert.ok(sch.every((x) => x.properties.h > x.properties.b));
     assert.match(H.html({ grade: 1, room: 9 }), /data-hm-3d aria-pressed="false"/);
     Store.data.settings.schoolLoc = null; Store.data.care.homes = [];
   },
