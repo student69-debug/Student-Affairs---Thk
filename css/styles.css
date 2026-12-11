@@ -1420,3 +1420,44 @@ a.stat.link:hover{border-color:var(--navy-300);box-shadow:var(--shadow-2);transf
   .pv-mhome .m-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media print{.tabbar,.m-home{display:none!important}}
+
+/* ---- กิจกรรมหน้าเสาธง (flag.js, 11 Dec 2026): status colours green มา / red ไม่มา / amber ลา / blue ไปราชการ / grey ยังไม่บันทึก ---- */
+.fg-present{--fg:#15803d;--fg-bg:#dcfce7}.fg-absent{--fg:#b91c1c;--fg-bg:#fee2e2}.fg-leave{--fg:#a16207;--fg-bg:#fef3c7}.fg-official{--fg:#1d4ed8;--fg-bg:#dbeafe}
+.badge.fg-present,.badge.fg-absent,.badge.fg-leave,.badge.fg-official{background:var(--fg-bg);color:var(--fg)}
+.fg-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fg-bar .field-inline{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.fg-views,.fg-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fg-title{font-weight:600;min-width:0}
+.fg-sum{position:sticky;top:var(--topbar-h);z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:#fff}
+.fg-chip{display:inline-flex;gap:4px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--fg-bg,#eef1f6);color:var(--fg,var(--ink-700,#374151));font-size:14px}
+.fg-chip.fg-pct{background:var(--navy,#111770);color:#fff}
+.fg-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 10px}
+.fg-list{display:flex;flex-direction:column;gap:8px}
+.fg-row{display:grid;grid-template-columns:minmax(160px,1.2fr) auto minmax(140px,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ink-200,#e3e7ef);border-radius:10px}
+.fg-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
+.fg-seg{display:flex;gap:4px;flex-wrap:wrap}
+.fg-b{min-height:40px;min-width:64px;padding:0 10px;border:1px solid var(--ink-200,#e3e7ef);background:#fff;border-radius:8px;font:inherit;cursor:pointer;color:var(--ink-700,#374151)}
+.fg-b.on{background:var(--fg);border-color:var(--fg);color:#fff;font-weight:600}
+.fg-add{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.fg-add .input{flex:1;min-width:0}
+.fg-legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;font-size:14px}
+.fg-legend span{display:inline-flex;align-items:center;gap:6px}
+.fg-sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--fg-bg);border:2px solid var(--fg)}
+.fg-sw.fg-none,.fg-day.fg-none{--fg:#9ca3af;--fg-bg:#e5e7eb}.fg-sw.fg-rec,.fg-day.fg-rec{--fg:#64748b;--fg-bg:#f8fafc}
+.fg-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.fg-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.fg-dow{text-align:center;font-size:13px;color:var(--ink-500,#6b7280);padding-bottom:2px}
+.fg-day{width:100%;min-height:56px;border-radius:10px;border:2px solid var(--fg,transparent);background:var(--fg-bg,#fff);color:var(--fg,var(--ink-500,#6b7280));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;cursor:pointer;padding:4px 2px}
+.fg-day.fg-wk{background:transparent;border-color:transparent;color:var(--ink-400,#9ca3af)}
+.fg-day:disabled{cursor:default;opacity:.45}
+.fg-day.fg-today{box-shadow:0 0 0 2px var(--navy,#111770)}
+.fg-dn{font-weight:600;font-size:16px}.fg-dl{font-size:12px;line-height:1.2;text-align:center}
+.fg-week .fg-day{min-height:88px}
+tr.fg-me td{background:#eef2ff;font-weight:600}
+.fg-set summary{cursor:pointer;list-style:none}
+.fg-time{display:inline-block;width:auto;min-width:110px}
+@media (max-width:640px){
+  .fg-row{grid-template-columns:1fr;gap:6px}
+  .fg-b{min-height:44px;flex:1 1 calc(25% - 4px);min-width:0;padding:0 2px;font-size:14px;white-space:nowrap}
+  .fg-cal{gap:4px}.fg-day{min-height:48px}.fg-cal .fg-dl{display:none}
+  .fg-week{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

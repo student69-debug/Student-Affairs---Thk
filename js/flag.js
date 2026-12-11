@@ -1,0 +1,248 @@
+/* แอป "กิจกรรมหน้าเสาธง" (user, 11 Dec 2026) — เช็คชื่อครูเข้าร่วมกิจกรรมหน้าเสาธง
+   หัวหน้าระดับ / รองหัวหน้าระดับ (และผู้ดูแล): เลือกวัน + ระดับ → มา / ไม่มา / ไปราชการ / ลา + หมายเหตุ, "ทุกคนมา", บันทึกทั้งรายการครั้งเดียว
+   ครูที่ปรึกษา: ปฏิทินสีสถานะของตัวเอง รายวัน / สัปดาห์ / เดือน, กดวัน = รายชื่อทั้งระดับ (user เลือก ก)
+   ทุกสิทธิ์ตรวจในฐานข้อมูล: flag_save / flag_roster (เฉพาะหัวหน้าระดับของระดับนั้น), RLS อ่านได้เฉพาะครูของระดับ
+   แจ้งเตือนทั้งระดับวันละครั้ง (private.flag_notify): หลังบันทึก หรือตามเวลาที่ผู้ดูแลตั้ง (app_settings.flag_notify) */
+(function () {
+  const { esc, icon, empty, toast, dialog } = UI;
+  const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  const base = '#/apps/flag';
+  const ST = { present: ['มา', 'green'], absent: ['ไม่มา', 'red'], leave: ['ลา', 'amber'], official: ['ไปราชการ', 'blue'] };
+  const ORDER = ['present', 'absent', 'official', 'leave'];
+  const RANK = { absent: 0, leave: 1, official: 2, present: 3 }; // day list: people not present first
+  const DOW = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+  const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); // Bangkok
+  const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const dow = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday
+  const thDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const thMonth = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const me = () => (Store.user() || {}).id;
+
+  let checks = [];            // rows the person may read (RLS), of the loaded months
+  const loadedMonths = new Set();
+  const rosters = new Map();  // grade → [{u, n, head}]
+  let busy = null;
+
+  const writer = () => Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().length > 0);
+  const writeGrades = () => (Store.isAdmin() ? [1, 2, 3, 4, 5, 6] : Store.myGrades().map(Number));
+  const viewGrades = () => (Store.readsAll() ? [1, 2, 3, 4, 5, 6] : [...new Set([...Store.myGrades().map(Number), ...Store.myRooms().map((t) => Number(t.grade))])].sort());
+  const show = () => Store.isAdmin() || viewGrades().length > 0;
+
+  // one month of checks (the calendar and the check form read from here); a save reloads its month
+  async function loadMonth(m, force) {
+    if (!force && loadedMonths.has(m)) return;
+    const from = m + '-01', to = addDays(addDays(from, 32).slice(0, 7) + '-01', -1);
+    const rows = check(await Store.sb.from('flag_checks').select('id,day,grade,entries,by_name,updated_at,notified_at').gte('day', from).lte('day', to)) || [];
+    checks = checks.filter((c) => c.day.slice(0, 7) !== m).concat(rows);
+    loadedMonths.add(m);
+  }
+  const need = (months) => {
+    const todo = [...new Set(months)].filter((m) => !loadedMonths.has(m));
+    if (!todo.length) return null;
+    busy = busy || Promise.all(todo.map((m) => loadMonth(m))).finally(() => { busy = null; });
+    return busy;
+  };
+  const find = (day, grade) => checks.find((c) => c.day === day && Number(c.grade) === Number(grade));
+  const counts = (entries) => { const n = { present: 0, absent: 0, leave: 0, official: 0, none: 0 }; (entries || []).forEach((e) => { n[e.s in n ? e.s : 'none']++; }); return n; };
+  const pct = (n) => { const t = n.present + n.absent + n.leave + n.official; return t ? Math.round((n.present * 100) / t) : 0; };
+  const badge = (s) => (ST[s] ? `<span class="badge fg-${s}">${ST[s][0]}</span>` : '<span class="badge b-neutral">ยังไม่เลือก</span>');
+  const sumBar = (n, id) => `<div class="fg-sum" ${id ? `id="${id}"` : ''}>${ORDER.map((k) => `<span class="fg-chip fg-${k}">${ST[k][0]} <b>${n[k]}</b></span>`).join('')}
+    ${n.none ? `<span class="fg-chip">ยังไม่เลือก <b>${n.none}</b></span>` : ''}<span class="fg-chip fg-pct">มา <b>${pct(n)}%</b></span></div>`;
+
+  // ---- grade head: check one grade on one day ----
+  let form = null; // { day, grade, rows: [{u, n, s, note, head}], seen }
+  async function openForm(day, grade) {
+    if (!rosters.has(grade)) rosters.set(grade, check(await Store.sb.rpc('flag_roster', { p_grade: grade })) || []);
+    await loadMonth(day.slice(0, 7));
+    const old = find(day, grade), roster = rosters.get(grade);
+    let rows;
+    if (old) {
+      rows = old.entries.map((e) => ({ u: e.u || null, n: e.n, s: e.s, note: e.note || '' }));
+      roster.forEach((p) => { if (!rows.some((r) => r.u === p.u)) rows.push({ u: p.u, n: p.n, s: '', note: '' }); }); // joined the grade since
+    } else {
+      // names typed by the head carry on from the grade's latest check
+      const last = check(await Store.sb.from('flag_checks').select('entries').eq('grade', grade).lt('day', day).order('day', { ascending: false }).limit(1)) || [];
+      rows = roster.map((p) => ({ u: p.u, n: p.n, s: '', note: '' }))
+        .concat(((last[0] || {}).entries || []).filter((e) => !e.u).map((e) => ({ u: null, n: e.n, s: '', note: '' })));
+    }
+    rows.forEach((r) => { r.head = !!(roster.find((p) => p.u && p.u === r.u) || {}).head; });
+    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '' };
+  }
+  function formHtml() {
+    const f = form, ro = Store.readOnly();
+    const n = counts(f.rows.map((r) => ({ s: r.s || 'none' })));
+    return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ม.${f.grade} · ${esc(thDate(f.day))}</h3>
+      <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
+      <div class="card-body">${sumBar(n, 'fg-live')}
+      ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button>
+        <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ</span></div>`}
+      ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
+        <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}</div>
+        <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((k) => `<button type="button" class="fg-b fg-${k}${r.s === k ? ' on' : ''}" data-s="${k}" aria-pressed="${r.s === k}" ${ro ? 'disabled' : ''}>${ST[k][0]}</button>`).join('')}</div>
+        <input class="input fg-note" maxlength="200" placeholder="หมายเหตุ" value="${esc(r.note)}" aria-label="หมายเหตุของ ${esc(r.n)}" ${ro ? 'disabled' : ''}>
+        ${!r.u && !ro ? `<button type="button" class="btn ghost sm fg-del" title="เอาชื่อนี้ออก" aria-label="เอาชื่อ ${esc(r.n)} ออก">${icon('x', 'i16')}</button>` : ''}</div>`).join('')}</div>`
+        : empty('ยังไม่มีรายชื่อครูของระดับนี้ (ครูที่ปรึกษาที่สมัครแล้ว + หัวหน้าระดับ) · เพิ่มชื่อเองได้ด้านล่าง', 'users')}
+      ${ro ? '' : `<div class="fg-add"><input class="input" id="fg-new" maxlength="120" placeholder="เพิ่มชื่อครูที่ยังไม่มีในระบบ"><button type="button" class="btn blue" data-fg-add>${icon('user-plus', 'i16')}เพิ่มชื่อ</button></div>
+        <div class="form-actions"><button type="button" class="btn primary" data-fg-save>${icon('save', 'i16')}บันทึก</button></div>`}</div></div>`;
+  }
+  function bindForm(root) {
+    const card = root.querySelector('.fg-form'); if (!card) return;
+    const live = () => { const n = counts(form.rows.map((r) => ({ s: r.s || 'none' }))); card.querySelector('#fg-live').outerHTML = sumBar(n, 'fg-live'); };
+    card.addEventListener('click', (e) => {
+      const b = e.target.closest('.fg-b');
+      if (b) {
+        const row = b.closest('.fg-row'), r = form.rows[Number(row.dataset.i)];
+        r.s = b.dataset.s;
+        row.querySelectorAll('.fg-b').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        live(); return;
+      }
+      if (e.target.closest('.fg-del')) { form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
+      if (e.target.closest('[data-fg-all]')) { form.rows.forEach((r) => { r.s = 'present'; }); App.render(); return; }
+      if (e.target.closest('[data-fg-add]')) {
+        const inp = card.querySelector('#fg-new'), v = inp.value.trim();
+        if (!v) { inp.focus(); return; }
+        if (form.rows.some((r) => r.n === v)) { toast('มีชื่อนี้ในรายการแล้ว', 'error'); return; }
+        form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '' }); App.render(); return;
+      }
+      if (e.target.closest('[data-fg-save]')) save(e.target.closest('[data-fg-save]'));
+    });
+    card.addEventListener('input', (e) => { if (e.target.classList.contains('fg-note')) form.rows[Number(e.target.closest('.fg-row').dataset.i)].note = e.target.value; });
+  }
+  async function save(btn) {
+    const left = form.rows.filter((r) => !r.s);
+    if (!form.rows.length) { toast('ยังไม่มีรายชื่อ', 'error'); return; }
+    if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return; }
+    const n = counts(form.rows);
+    const ok = await UI.confirm(`บันทึกเช็คชื่อ ม.${form.grade} วันที่ ${thDate(form.day)}?`, {
+      title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">ครูในระดับจะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง</p>` });
+    if (!ok) return;
+    btn.disabled = true;
+    try {
+      check(await Store.sb.rpc('flag_save', { p: { day: form.day, grade: form.grade, seen: form.seen,
+        entries: form.rows.map((r) => ({ u: r.u, n: r.n, s: r.s, note: r.note.trim() })) } }));
+      await loadMonth(form.day.slice(0, 7), true);
+      await openForm(form.day, form.grade);
+      toast(`บันทึกเช็คชื่อ ม.${form.grade} แล้ว`, 'success');
+      App.render();
+    } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
+  }
+  function settingsHtml() {
+    if (!Store.isAdmin()) return '';
+    const c = Store.s.flagNotify || { mode: 'save', time: '08:30' };
+    return `<details class="card fg-set"><summary class="card-head"><h3>${icon('bell', 'i16')} การแจ้งเตือนรายวัน (ผู้ดูแล)</h3></summary><div class="card-body">
+      <label class="pl-choice"><input type="radio" name="fg-mode" value="save" ${c.mode !== 'time' ? 'checked' : ''}> <span>ส่งทันทีหลังหัวหน้าระดับบันทึกครั้งแรกของวัน</span></label>
+      <label class="pl-choice"><input type="radio" name="fg-mode" value="time" ${c.mode === 'time' ? 'checked' : ''}> <span>ส่งตามเวลา (วันจันทร์–ศุกร์) เวลา <input class="input fg-time" type="time" id="fg-time" value="${esc(c.time || '08:30')}"> น. (บันทึกหลังเวลานี้ ส่งทันที)</span></label>
+      <div class="form-actions"><button type="button" class="btn blue" data-fg-set>${icon('save', 'i16')}บันทึกการตั้งค่า</button></div>
+      <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · แก้ไขภายหลังไม่ส่งซ้ำ</p></div></details>`;
+  }
+  function bindSettings(root) {
+    const b = root.querySelector('[data-fg-set]'); if (!b) return;
+    b.addEventListener('click', async () => {
+      const mode = (root.querySelector('[name=fg-mode]:checked') || {}).value || 'save', time = root.querySelector('#fg-time').value || '08:30';
+      b.disabled = true;
+      try { await Store.saveSettings({ flagNotify: { mode, time } }); toast('บันทึกการตั้งค่าการแจ้งเตือนแล้ว', 'success'); } catch (e) { toast(e.message, 'error'); }
+      b.disabled = false;
+    });
+  }
+
+  // ---- summary: own status per day (user's choice ก), tap a day = whole grade ----
+  function myStatus(c) { if (!c) return 'none'; const e = c.entries.find((x) => x.u && x.u === me()); return e ? e.s : 'notme'; }
+  function dayDialog(day, grade) {
+    const c = find(day, grade);
+    const body = !c ? empty('วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(c.entries))}
+      <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
+      ${c.entries.slice().sort((a, b) => RANK[a.s] - RANK[b.s])
+        .map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">บันทึกโดย ${esc(c.by_name || '')} · ${esc(new Date(c.updated_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</p>`;
+    dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+  }
+  const cell = (d, g, big) => {
+    const c = find(d, g), s = myStatus(c), wk = dow(d) > 4, fut = d > today();
+    const cls = s === 'none' ? (wk ? 'fg-wk' : 'fg-none') : s === 'notme' ? 'fg-rec' : 'fg-' + s;
+    const lbl = s === 'none' ? (fut ? '' : wk ? '' : 'ยังไม่บันทึก') : s === 'notme' ? 'บันทึกแล้ว' : ST[s][0];
+    return `<button type="button" class="fg-day ${cls}${d === today() ? ' fg-today' : ''}" data-fg-day="${d}" ${fut ? 'disabled' : ''} aria-label="${esc(thDate(d))} ${lbl}">
+      <span class="fg-dn">${Number(d.slice(8))}</span>${big || lbl ? `<span class="fg-dl">${lbl}</span>` : ''}</button>`;
+  };
+  function summaryHtml(q, g) {
+    const view = ['d', 'w', 'm'].includes(q.v) ? q.v : q.d && !q.v ? 'd' : 'm';
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
+    let from, to, step, title;
+    if (view === 'm') {
+      from = at.slice(0, 7) + '-01'; to = addDays(addDays(from, 32).slice(0, 7) + '-01', -1); title = thMonth(from);
+      step = (n) => { const t = new Date(from + 'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + n); return t.toISOString().slice(0, 10); };
+    }
+    else if (view === 'w') { from = addDays(at, -dow(at)); to = addDays(from, 6); step = (n) => addDays(from, 7 * n); title = `${thDate(from)} – ${thDate(to)}`; }
+    else { from = to = at; step = (n) => addDays(at, n); title = thDate(at); }
+    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+    const href = (o) => Apps.hashOf(base, { tab: 'summary', g, v: view, d: at, ...o });
+    // totals of the range: own status counts + weekdays with no check
+    const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
+    days.forEach((d) => { const s = myStatus(find(d, g)); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today()) none++; });
+    const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-none"></i>ยังไม่บันทึก</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
+    const stats = `<div class="grid g5">${ORDER.map((k) => Apps.stat(k === 'present' ? 'check' : k === 'absent' ? 'x' : k === 'leave' ? 'calendar-off' : 'briefcase', ST[k][0], tot[k], 'วัน', ST[k][1] === 'blue' ? '' : ST[k][1], 'ของคุณในช่วงนี้')).join('')}
+      ${Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับนี้ในช่วงนี้')}</div>`;
+    let body;
+    if (view === 'd') {
+      const c = find(at, g);
+      body = !c ? `<div class="card">${empty('วันนี้ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
+        : `<div class="card"><div class="card-body">${sumBar(counts(c.entries))}<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
+          ${c.entries.map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
+          <p class="muted small">บันทึกโดย ${esc(c.by_name || '')}</p></div></div>`;
+    } else if (view === 'w') {
+      body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[dow(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;
+    } else {
+      const pad = dow(from);
+      body = `<div class="card"><div class="card-body"><div class="fg-cal">${DOW.map((x) => `<div class="fg-dow">${x}</div>`).join('')}${'<div></div>'.repeat(pad)}${days.map((d) => cell(d, g)).join('')}</div></div></div>`;
+    }
+    return `<div class="toolbar fg-bar no-print">
+        ${viewGrades().length > 1 ? `<select class="input" id="fg-g" aria-label="ระดับชั้น">${viewGrades().map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select>` : `<b>ม.${g}</b>`}
+        <div class="fg-views">${[['d', 'รายวัน'], ['w', 'รายสัปดาห์'], ['m', 'รายเดือน']].map(([k, l]) => `<a class="btn ${k === view ? 'primary' : 'ghost'} sm" href="${href({ v: k })}">${l}</a>`).join('')}</div>
+        <div class="fg-nav"><a class="btn ghost sm" href="${href({ d: step(-1) })}" aria-label="ก่อนหน้า">${icon('chevron-left', 'i16')}</a><span class="fg-title">${esc(title)}</span><a class="btn ghost sm" href="${href({ d: step(1) })}" aria-label="ถัดไป">${icon('chevron-right', 'i16')}</a>
+        <a class="btn ghost sm" href="${href({ d: today() })}">วันนี้</a></div></div>
+      ${stats}${legend}${body}`;
+  }
+  const monthsOf = (q) => {
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
+    const w0 = addDays(at, -dow(at));
+    return [at.slice(0, 7), w0.slice(0, 7), addDays(w0, 6).slice(0, 7)];
+  };
+
+  const tabsBar = (tabs, cur) => `<div class="tabs no-print">${tabs.map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const app = {
+    id: 'flag', name: 'กิจกรรมหน้าเสาธง', short: 'หน้าเสาธง', icon: 'flag', rule: '', staffOnly: true, show,
+    list: () => [], events: () => [], studentTab: () => '', summary: () => ({ big: '', label: '', badge: '', rows: [] }),
+    report: () => null,
+    page(q) {
+      if (!show()) return { title: this.name, html: `<div class="card">${empty('เมนูนี้สำหรับหัวหน้าระดับ / รองหัวหน้าระดับ และครูที่ปรึกษา', 'lock')}</div>` };
+      const tabs = [...(writer() ? [['check', 'เช็คชื่อครู']] : []), ['summary', 'สรุปผลกิจกรรมหน้าเสาธง']];
+      const tab = tabs.some(([k]) => k === q.tab) ? q.tab : writer() && !q.d ? 'check' : 'summary';
+      const loading = (p) => ({ title: this.name, html: tabsBar(tabs, tab) + `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`, after: () => p.then(() => App.render()).catch((e) => toast(e.message, 'error')) });
+      if (tab === 'check') {
+        const gs = writeGrades(), g = gs.includes(Number(q.g)) ? Number(q.g) : gs[0];
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') && q.d <= today() && q.d >= addDays(today(), -60) ? q.d : today();
+        if (!form || form.day !== d || form.grade !== g) return loading(openForm(d, g));
+        const head = `<div class="toolbar fg-bar no-print"><label class="field-inline">วันที่ <input class="input" type="date" id="fg-d" value="${d}" max="${today()}" min="${addDays(today(), -60)}"></label>
+          ${gs.length > 1 ? `<label class="field-inline">ระดับชั้น <select class="input" id="fg-cg">${gs.map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select></label>` : `<b>ม.${g}</b>`}</div>`;
+        return { title: this.name, html: tabsBar(tabs, tab) + head + settingsHtml() + formHtml(),
+          after: () => {
+            const root = document.getElementById('content');
+            bindForm(root); bindSettings(root);
+            const go = () => { location.hash = Apps.hashOf(base, { tab: 'check', d: root.querySelector('#fg-d').value, g: (root.querySelector('#fg-cg') || {}).value || g }); };
+            root.querySelector('#fg-d').addEventListener('change', go);
+            const cg = root.querySelector('#fg-cg'); if (cg) cg.addEventListener('change', go);
+          } };
+      }
+      const gs = viewGrades(), g = gs.includes(Number(q.g)) ? Number(q.g) : gs[0] || 1;
+      const p = need(monthsOf(q)); if (p) return loading(p);
+      return { title: this.name, html: tabsBar(tabs, tab) + summaryHtml(q, g),
+        after: () => {
+          const root = document.getElementById('content');
+          const sel = root.querySelector('#fg-g'); if (sel) sel.addEventListener('change', () => { location.hash = Apps.hashOf(base, { ...q, tab: 'summary', g: sel.value }); });
+          root.querySelectorAll('[data-fg-day]').forEach((b) => b.addEventListener('click', () => dayDialog(b.dataset.fgDay, g)));
+        } };
+    },
+  };
+  window.FlagApp = { show, _test: { counts, pct, myStatus, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  Apps.all.push(app);
+})();

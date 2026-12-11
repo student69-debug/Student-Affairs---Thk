@@ -507,7 +507,7 @@
 
     async load() {
       const s = check(await sb.from('app_settings').select('*').eq('id', 1).single());
-      this.data = { settings: { year: s.year, term: s.term, baseScore: s.base_score, warnBelow: s.warn_below, alertBelow: s.alert_below, apps: s.apps || {}, parentView: s.parent_view || {}, restoreRoles: s.restore_roles || {}, drugPoints: s.drug_points || {}, terms: s.terms || {}, disciplineItems: s.discipline_items || [], schoolLoc: s.school_loc || null },
+      this.data = { settings: { year: s.year, term: s.term, baseScore: s.base_score, warnBelow: s.warn_below, alertBelow: s.alert_below, apps: s.apps || {}, parentView: s.parent_view || {}, restoreRoles: s.restore_roles || {}, drugPoints: s.drug_points || {}, terms: s.terms || {}, disciplineItems: s.discipline_items || [], schoolLoc: s.school_loc || null, flagNotify: s.flag_notify || { mode: 'save', time: '08:30' } },
         behavior: {}, care: {}, history: [] };
       this.loaded = new Set();
       // sign-in loads the shared lists + the non-lazy data of apps that are on for this person; the rest comes with ensurePage()
@@ -932,7 +932,7 @@
       await this.refresh('teacherGrades', 'history', 'students', 'records', 'progress', 'screenings', 'visits', 'needs', 'referrals', 'health');
     },
     async saveSettings(patch) {
-      const COL = { year: 'year', term: 'term', baseScore: 'base_score', warnBelow: 'warn_below', alertBelow: 'alert_below', apps: 'apps', parentView: 'parent_view', restoreRoles: 'restore_roles', drugPoints: 'drug_points', terms: 'terms', schoolLoc: 'school_loc' };
+      const COL = { year: 'year', term: 'term', baseScore: 'base_score', warnBelow: 'warn_below', alertBelow: 'alert_below', apps: 'apps', parentView: 'parent_view', restoreRoles: 'restore_roles', drugPoints: 'drug_points', terms: 'terms', schoolLoc: 'school_loc', flagNotify: 'flag_notify' };
       check(await sb.from('app_settings').update(Object.fromEntries(Object.entries(patch).map(([k, v]) => [COL[k], v]))).eq('id', 1));
       Object.assign(this.s, patch);
     },
@@ -944,7 +944,7 @@
     async backup() {
       const tables = { students: 'id', profiles: 'id', app_settings: 'id', teacher_rooms: 'user_id,grade,room', teacher_grades: 'user_id,grade', grade_staff: 'grade,name', teacher_subjects: 'id', parent_links: 'user_id,student_id',
         registry_history: 'id', behavior_rules: 'id', behavior_incidents: 'id', behavior_records: 'id', care_screenings: 'id', care_visits: 'id', care_visit_rooms: 'id', care_needs: 'id', care_referrals: 'id', health_logs: 'id',
-        counsel_cases: 'id', counsel_case_sessions: 'case_id,session_no', counsel_appt_log: 'id', drug_cases: 'id', discipline_checks: 'id', leave_requests: 'id', survey_rounds: 'id', survey_responses: 'id', nurse_visits: 'id', nurse_health: 'student_id', student_insurance: 'student_id,year', student_homes: 'student_id', care_visit_plans: 'id', care_visit_follow: 'id', feedback: 'id' };
+        counsel_cases: 'id', counsel_case_sessions: 'case_id,session_no', counsel_appt_log: 'id', drug_cases: 'id', discipline_checks: 'id', leave_requests: 'id', survey_rounds: 'id', survey_responses: 'id', nurse_visits: 'id', nurse_health: 'student_id', student_insurance: 'student_id,year', student_homes: 'student_id', care_visit_plans: 'id', care_visit_follow: 'id', flag_checks: 'id', feedback: 'id' };
       const out = { at: new Date().toISOString(), tables: {} };
       for (const [t, key] of Object.entries(tables)) out.tables[t] = await paged((a, b) => key.split(',').reduce((q, k) => q.order(k), sb.from(t).select('*')).range(a, b));
       return out;

@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
@@ -1016,6 +1016,23 @@ const tests = {
     ctx.localStorage.setItem('sa-pv-seen', JSON.stringify({ 'nv:v': 1 }));
     assert.equal(T.pvBellItems().length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
+  },
+  'กิจกรรมหน้าเสาธง (11 Dec 2026): counts / %, own status per day, calendar colours, names escaped, menu only for grade teachers': () => {
+    const F = ctx.FlagApp._test;
+    const ent = [{ u: 't', n: 'ครู <b>', s: 'absent', note: 'x' }, { u: 'o', n: 'ข', s: 'present' }, { n: 'ค', s: 'leave' }, { n: 'ง', s: 'official' }];
+    const n = F.counts(ent);
+    assert.deepEqual([n.present, n.absent, n.leave, n.official], [1, 1, 1, 1]); assert.equal(F.pct(n), 25);
+    Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }]; Store.data.teacherGrades = [];
+    assert.equal(F.myStatus({ entries: ent }), 'absent'); assert.equal(F.myStatus(null), 'none'); assert.equal(F.myStatus({ entries: [ent[1]] }), 'notme');
+    assert.ok(ctx.FlagApp.show(), 'homeroom teacher sees the menu');
+    F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
+    const h = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
+    assert.match(h, /fg-day fg-absent[^"]*" data-fg-day="2026-12-07"/, 'own status colours the day');
+    assert.match(h, /data-fg-day="2026-12-08"/); assert.match(h, /class="fg-legend"/);
+    const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
+    assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/);
+    assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
+    Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
   },
   'เมนูสำรวจ: counts per choice and grade, rooms not answered, bell = own unanswered rooms, menu only while open (8 Dec 2026)': () => {
     const P = ctx.PollApp, a = ctx.Apps.get('poll');
