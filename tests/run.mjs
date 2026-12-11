@@ -820,14 +820,14 @@ const tests = {
     for (const k of ['care-screen', 'care-visit', 'care-health', 'care-need', 'care-referral']) assert.match(a, new RegExp(`const ADD = \\[.*'${k}'`));
     assert.match(a, /actions: Store\.readOnly\(\) \? '' : ADD\.map/); assert.doesNotMatch(a, /\['trash', 'overview', 'survey'\]\.includes\(tab\) \? 'health'/);
   },
-  'care visit tab (11 Dec 2026): plan / import / school buttons sit in the page-head row, not inside the map card': () => {
+  'care visit tab (11 Dec 2026): 6 page-head buttons = 5 record + สร้างแผนเยี่ยม; import / school stay on the map card': () => {
     const pick = { grade: 1, room: 1 }, saved = ctx.Store.isAdmin;
     ctx.Store.isAdmin = () => true;
     try {
       const top = ctx.HomeMap.topActions(pick);
-      assert.match(top, /data-action="school-pin"/); assert.doesNotMatch(top, /\bsm\b/, 'full-size page-head buttons');
+      assert.doesNotMatch(top, /school-pin|home-import/); assert.ok((top.match(/<button/g) || []).length <= 1);
       const card = ctx.HomeMap.html(pick, {});
-      for (const k of ['home-import', 'school-pin', 'data-action="visit-plan" data-grade']) assert.ok(!card.includes(k), k + ' left in the map card');
+      assert.match(card, /data-action="school-pin"/); assert.ok(!card.includes('data-action="visit-plan" data-grade'), 'plan button only in the page head');
       assert.equal(ctx.HomeMap.topActions(null), '');
     } finally { ctx.Store.isAdmin = saved; }
     assert.match(fs.readFileSync(new URL('../js/apps.js', import.meta.url), 'utf8'), /tab === 'visit' && !filtered && window\.HomeMap \? HomeMap\.topActions/);

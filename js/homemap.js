@@ -155,7 +155,8 @@
     const f = CARD_FILTER[q.hm] || (SEL.some(([v]) => v && v === q.hm) ? q.hm : '');
     const school = Store.s.schoolLoc;
     return `<div class="card" id="hm-card" data-room="${pick.grade}/${pick.room}"><div class="card-head"><h3>${icon('map-pin', 'i16')} แผนที่บ้านนักเรียน ม.${pick.grade}/${pick.room}</h3>
-</div>
+        <div class="actions">${canPlan(pick.grade, pick.room) ? `<button class="btn green sm" data-action="home-import" data-grade="${pick.grade}" data-room="${pick.room}">${icon('file-up', 'i16')}นำเข้าพิกัดจากไฟล์</button>` : ''}
+        ${Store.isAdmin() ? `<button class="btn blue sm" data-action="school-pin">${icon('school', 'i16')}${school ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button>` : ''}</div></div>
       <div class="card-body">
         ${cardsHtml(pick, c)}
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
@@ -455,8 +456,8 @@
   function topActions(pick) {
     if (!pick) return '';
     const ok = canPlan(pick.grade, pick.room), d = `data-grade="${pick.grade}" data-room="${pick.room}"`;
-    return (ok ? `<button class="btn primary" data-action="visit-plan" ${d}>${icon('list-plus')}สร้างแผนเยี่ยม</button><button class="btn green" data-action="home-import" ${d}>${icon('file-up')}นำเข้าพิกัดจากไฟล์</button>` : '')
-      + (Store.isAdmin() ? `<button class="btn blue" data-action="school-pin">${icon('school')}${Store.s.schoolLoc ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button>` : '');
+    // 6 buttons in the row (user, 11 Dec 2026): file import + school location stay on the map card
+    return ok ? `<button class="btn primary" data-action="visit-plan" ${d}>${icon('list-plus')}สร้างแผนเยี่ยม</button>` : '';
   }
   function plansHtml(pick, st) {
     const t = bkkDay(Date.now()), byId = new Map(st.map((s) => [s.id, s])), hm = homes();
