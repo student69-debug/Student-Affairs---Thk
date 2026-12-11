@@ -1157,6 +1157,15 @@ const tests = {
     await Store.loadOnline(); assert.equal(Store.studentsOnline.total, 3);
     const src = read('pages.js'); assert.match(src, /นักเรียนออนไลน์ตอนนี้/); assert.match(src, /'ม\.' \+ k/);
   },
+  'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
+    Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];
+    const h = Pages.mHomeHtml();
+    assert.match(h, /class="m-home"/); assert.match(h, /data-m-tasks/); assert.match(h, /data-action="bell" data-m-bell/);
+    assert.doesNotMatch(h, /ครู <b>x/); assert.match(h, /ครู &lt;b&gt;x/);
+    for (const a of ctx.Apps.enabled()) assert.ok(h.includes(`href="#/apps/${a.id}"`), a.id);
+    const ix = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), bar = ix.slice(ix.indexOf('<nav class="tabbar"'), ix.indexOf('</nav>', ix.indexOf('<nav class="tabbar"')));
+    assert.equal((bar.match(/<(a|button) /g) || []).length, 5); assert.match(bar, /data-action="toggle-nav"/); assert.match(bar, /class="tb-bell" data-action="bell"/);
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

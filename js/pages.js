@@ -91,6 +91,17 @@
     </div>`;
   }
   // homeroom teachers' request (28 Nov 2026): the home page starts with my own room(s): advisors, counts, every student with photo
+  // phones only (CSS .m-home): app-style greeting, a hero card with the waiting tasks (filled by Bell.update) and app shortcuts (11 Dec 2026)
+  function mHomeHtml() {
+    const u = Store.user(), h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hour12: false }));
+    const hi = h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+    const apps = (Apps.enabled ? Apps.enabled() : []);
+    return `<section class="m-home" aria-label="ทางลัด">
+        <div class="m-greet"><span class="muted small">${hi}</span><h2>${esc(u.name || '')}</h2><span class="muted small">${fmtDate(new Date().toISOString())} · ภาคเรียนที่ ${esc(Store.s.term)}/${esc(Store.s.year)}</span></div>
+        <button type="button" class="m-hero" data-action="bell" data-m-bell><span class="m-hero-l"><span class="m-hero-k">งานที่รอคุณ</span><span class="m-hero-n"><b data-m-tasks>0</b> รายการ</span><span class="m-hero-t" data-m-tasks-t>กดเพื่อดูรายการที่รอคุณ</span></span><span class="m-hero-ic" aria-hidden="true">${icon('bell-ring', 'i28')}</span></button>
+        ${apps.length ? `<div class="m-sec"><h3>แอปของฉัน</h3></div><div class="m-quick">${apps.map((a) => `<a href="#/apps/${esc(a.id)}"><span class="m-q-ic">${icon(a.icon)}</span><span>${esc(a.name)}</span></a>`).join('')}</div>` : ''}
+      </section>`;
+  }
   function myRoomsHtml() {
     return Store.myRooms().map((t) => {
       const list = D().students.filter((s) => s.status === 'studying' && Number(s.grade) === Number(t.grade) && Number(s.room) === Number(t.room))
@@ -128,6 +139,7 @@
       ${on('leave') && window.LeaveApp ? LeaveApp.homeNotice() : ''}
       ${on('behavior') && window.Inquiry && Inquiry.forMe().length ? `<a class="notice warn lv-remind" href="#/apps/behavior?tab=inquiry">${icon('file-search', 'i16')}<span><b>บันทึกการสอบสวน (ปค.03) รอคุณ ${Inquiry.forMe().length} รายการ</b> — กดเพื่อดู</span></a>` : ''}
       ${window.Push ? Push.slot() : ''}
+      ${mHomeHtml()}
       <div class="page-head"><div><h2>ภาพรวมวันนี้</h2><p>${fmtDate(new Date().toISOString())} · ภาคเรียนที่ ${Store.s.term}/${Store.s.year}${Store.seesAll() ? ' · นักเรียนทั้งโรงเรียน' : Store.myScopeText() ? ' · ' + Store.myScopeText() + ' (' + act.length.toLocaleString() + ' คน)' : ''}</p></div></div>
       ${myRoomsHtml()}
       ${!Store.seesAll() && !Store.myScopeText() && Store.user().role !== 'inspector' ? `<div class="notice warn">${icon('info', 'i16')}<span>บัญชีของคุณยังไม่ได้กำหนด${Store.user().role === 'grade_head' ? 'ระดับชั้นที่ดูแล' : 'ห้องที่ปรึกษา'} — ค้นหาและบันทึกพฤติกรรมได้ แต่จะยังไม่เห็นรายละเอียดนักเรียน กรุณาแจ้งผู้ดูแลระบบ</span></div>` : ''}
@@ -1492,5 +1504,5 @@
     });
   }
 
-  window.Pages = { usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { mHomeHtml, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

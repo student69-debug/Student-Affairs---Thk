@@ -147,6 +147,12 @@
       b.querySelector('.bell-n').textContent = n > 99 ? '99+' : n ? String(n) : '';
       if (window.Push && Store.data) Push.badge(n); // same number on the home-screen icon
       b.setAttribute('aria-label', n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน');
+      // phones: the same number on the bottom bar, and the waiting-task total on the home hero card
+      document.querySelectorAll('.tb-bell .bell-n').forEach((x) => { x.textContent = b.querySelector('.bell-n').textContent; });
+      document.querySelectorAll('.tb-bell').forEach((x) => x.setAttribute('aria-label', b.getAttribute('aria-label')));
+      const wait = bellItems().reduce((a, x) => a + (Number(x[3]) || 0), 0);
+      document.querySelectorAll('[data-m-tasks]').forEach((x) => { x.textContent = wait.toLocaleString(); });
+      document.querySelectorAll('[data-m-tasks-t]').forEach((x) => { x.textContent = wait ? 'กดเพื่อดูรายการที่รอคุณ' : 'ไม่มีงานค้าง · ดูการแจ้งเตือนล่าสุด'; });
       const box = document.getElementById('bell-box');
       if (box && !box.hidden) Bell.fill();
     },
@@ -169,7 +175,7 @@
       }
     },
   };
-  document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
+  document.addEventListener('click', (e) => { const box = document.getElementById('bell-box'); if (box && !box.hidden && !e.target.closest('.bell-wrap, .tb-bell, [data-m-bell]')) box.hidden = true; if (e.target.closest && e.target.closest('.bell-item')) Bell.toggle(false); });
   async function checkLost(first) {
     if (!lostOn() || document.hidden) return;
     const onPage = /^#\/apps\/lost/.test(curHash());
@@ -399,6 +405,7 @@
     lastPath = path;
     const page = route(path, q);
     document.getElementById('nav').innerHTML = navHTML(path);
+    document.querySelectorAll('.tabbar a[data-tb]').forEach((a) => { const t = a.dataset.tb, on = t === '' ? path === '' : path === t || path.startsWith('student/'); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     leaveBadge();
     Bell.update();
     document.getElementById('page-title').textContent = page.title;
@@ -409,6 +416,7 @@
     const contentEl = document.getElementById('content');
     contentEl.classList.toggle('anim', !samePage);  // charts animate when another page/app opens, not on refresh of the same page
     contentEl.innerHTML = head + page.html;
+    if (contentEl.querySelector('[data-m-tasks]')) Bell.update();
     const u = Store.user();
     document.getElementById('user-name').innerHTML = `<b>${esc(u.name)}</b><span>${esc(Pages.ROLES[u.role] || '')}</span>`;
     const av = document.getElementById('user-avatar');
