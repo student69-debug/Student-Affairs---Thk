@@ -416,6 +416,8 @@
     },
     async notices() { return check(await sb.from('notices').select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(30)); },
     async noticesSeen() { return check(await sb.rpc('notices_seen')); },
+    // own notices up to `before` deleted on the server (every device); null = the function is not installed yet
+    async noticesClear(before) { const r = await sb.rpc('notices_clear', { p_before: before }); if (r.error && /notices_clear|PGRST202/.test((r.error.code || '') + r.error.message)) return null; return check(r); },
     async adminTempPassword(user, password) { return check(await sb.rpc('admin_temp_password', { p_user: user, p_password: password })); },
     async adminPushMany(users, title, body) { return check(await sb.rpc('admin_push_many', { p_users: users, p_title: title, p_body: body })); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },

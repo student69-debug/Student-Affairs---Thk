@@ -137,11 +137,12 @@
     if (low) try { localStorage.setItem(seenKey(), JSON.stringify(seen)); } catch (e) { /* storage blocked */ }
     return n;
   }
-  // ล้างการแจ้งเตือน (user, 11 Dec 2026): received notices up to this time are hidden on this device;
-  // shortcut: per device (localStorage), a server-side delete would clear every device
+  // ล้างการแจ้งเตือน (user, 11 Dec 2026): notices_clear deletes the person's own notices on the server = every device;
+  // until that function is installed the button falls back to hiding them on this device (localStorage)
   const clearKey = () => 'bell-cleared:' + ((Store.profile || {}).id || '');
   const clearedAt = () => { try { return localStorage.getItem(clearKey()) || ''; } catch (e) { return ''; } };
   const shown = () => { const c = clearedAt(); return c ? notices.filter((x) => String(x.at) > c) : notices; };
+  const dropNotices = (before) => { notices = notices.filter((x) => String(x.at) > before); };
   const Bell = window.Bell = {
     load: (first) => checkNotices(first),
     update() {
@@ -169,9 +170,14 @@
         ${notices.length ? `<div class="bell-sub">ที่ได้รับล่าสุด (30 วัน)</div>${notices.map((x) => `<a class="bell-item${x.read_at ? '' : ' unread'}" href="${esc(href(x.url))}">${icon('bell', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? `<br><span class="muted small">${esc(x.body)}</span>` : ''}<br><span class="muted small">${esc(ago(x.at))}</span></span></a>`).join('')}` : ''}
         ${!items.length && !notices.length ? '<div class="bell-empty muted small">ยังไม่มีการแจ้งเตือน</div>' : ''}</div>`;
       const cb = box.querySelector('[data-bell-clear]');
-      if (cb) cb.onclick = (e) => {
+      if (cb) cb.onclick = async (e) => {
         e.stopPropagation();
-        try { localStorage.setItem(clearKey(), String(notices[0].at)); } catch (err) { /* storage blocked */ }
+        const before = String(notices[0].at);
+        cb.disabled = true;
+        let r;
+        try { r = await Store.noticesClear(before); } catch (err) { cb.disabled = false; UI.toast('ล้างการแจ้งเตือนไม่สำเร็จ: ' + err.message, 'error'); return; }
+        if (r === null) { try { localStorage.setItem(clearKey(), before); } catch (err) { /* storage blocked */ } }
+        else dropNotices(before);
         Bell.fill(); Bell.update();
         UI.toast('ล้างการแจ้งเตือนแล้ว (งานที่ยังรอคุณยังอยู่จนกว่าจะทำเสร็จ)', 'success');
       };
