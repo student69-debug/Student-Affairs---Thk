@@ -1254,9 +1254,9 @@ const tests = {
     for (const f of ['parent.js', 'lost.js']) assert.doesNotMatch(read(f), /capture="environment"/, f);
     const ui = read('ui.js'); assert.match(ui, /createImageBitmap\(file\)/); assert.match(ui, /file\.size <= 5 \* 1024 \* 1024\) resolve\(file\)/);
   },
-  'subject teacher (11 Dec 2026): the picker card of a taught student shows the guardian phone the database sent, name escaped': () => {
-    const c = UI.studentCard({ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, mine: false, guardian: 'แม่<b>', guardianPhone: '081-234-5678', studentPhone: '', fatherPhone: '', motherPhone: '' });
-    assert.match(c, /href="tel:0812345678"/); assert.match(c, /ผู้ปกครอง แม่&lt;b&gt; · 081-234-5678/); assert.match(c, /เห็นได้เฉพาะครูที่ปรึกษา/);
+  'subject teacher (11 Dec 2026): the picker card of a taught student shows only the guardian phone the database sent (no name)': () => {
+    const c = UI.studentCard({ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, mine: false, guardian: '', guardianPhone: '081-234-5678', studentPhone: '', fatherPhone: '', motherPhone: '' });
+    assert.match(c, /href="tel:0812345678"/); assert.match(c, /ผู้ปกครอง · 081-234-5678/); assert.match(c, /เห็นได้เฉพาะครูที่ปรึกษา/);
     const n = UI.studentCard({ id: '30002', prefix: 'ด.ช.', first: 'ค', last: 'ง', grade: 1, room: 1, no: 2, mine: false, studentPhone: '' });
     assert.doesNotMatch(n, /href="tel:/); assert.match(n, /เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแล/);
   },
