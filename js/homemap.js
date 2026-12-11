@@ -30,8 +30,20 @@
   }
   const houseIcon = (L, tone) => L.divIcon({ className: 'hm-pin', iconSize: [30, 30], iconAnchor: [15, 28], popupAnchor: [0, -26],
     html: `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 11 12 3l9 8v10H3z" fill="${COLOR[tone]}" stroke="#fff" stroke-width="1.6"/><rect x="10" y="14" width="4" height="7" fill="#fff"/></svg>` });
-  const schoolIcon = (L) => L.divIcon({ className: 'hm-pin', iconSize: [36, 36], iconAnchor: [18, 34], popupAnchor: [0, -30],
-    html: `<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M2 10 12 4l10 6v11H2z" fill="#111770" stroke="#fff" stroke-width="1.4"/><path d="M12 4V1h4v2h-4" fill="#C70E14"/><rect x="6" y="13" width="3" height="3" fill="#fff"/><rect x="15" y="13" width="3" height="3" fill="#fff"/><rect x="10.5" y="15" width="3" height="6" fill="#fff"/></svg>` });
+  // school = small isometric building with an orange roof and the Thai flag (drawn here, 11 Dec 2026)
+  const SCHOOL_SVG = `<svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+    <ellipse cx="32" cy="56" rx="23" ry="5" fill="rgba(8,33,51,.22)"/>
+    <path d="M10 35 32 45v11L10 46z" fill="#eadcc0"/><path d="M32 45 54 35v11L32 56z" fill="#fff7e6"/>
+    <path d="M14 39.5l4 1.8v3.4l-4-1.8zM21 42.6l4 1.8v3.4l-4-1.8z" fill="#7aa7d6"/>
+    <path d="M38 47.6l5-2.3v7l-5 2.3z" fill="#9a5b2a"/><path d="M46 44l4-1.8v3.4L46 47.4z" fill="#7aa7d6"/>
+    <path d="M7 34.5 32 46V19z" fill="#f28c28"/><path d="M32 46 57 34.5 32 19z" fill="#d9661a"/>
+    <path d="M32 31l3.5 3.5L32 38l-3.5-3.5z" fill="#c70e14"/>
+    <path d="M32 19V2" stroke="#5b6472" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="32.7" y="2.5" width="13" height="1.4" fill="#c70e14"/><rect x="32.7" y="3.9" width="13" height="1.4" fill="#fff"/>
+    <rect x="32.7" y="5.3" width="13" height="2.8" fill="#1e2a78"/><rect x="32.7" y="8.1" width="13" height="1.4" fill="#fff"/>
+    <rect x="32.7" y="9.5" width="13" height="1.4" fill="#c70e14"/><rect x="32.7" y="2.5" width="13" height="8.4" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".4"/>
+  </svg>`;
+  const schoolIcon = (L) => L.divIcon({ className: 'hm-pin hm-school', iconSize: [60, 60], iconAnchor: [30, 52], popupAnchor: [0, -44], html: SCHOOL_SVG });
 
   // this academic year's latest visit decides the colour (any ticked risk / problem item = ต้องติดตาม)
   function status(sid) {
@@ -195,7 +207,7 @@
     const school = Store.s.schoolLoc;
     if (school) {
       L.marker([school.lat, school.lng], { icon: schoolIcon(L), title: 'โรงเรียน', zIndexOffset: 500 }).addTo(map).bindPopup('<b>โรงเรียน</b>')
-        .bindTooltip(`${icon('graduation-cap', 'i16')} โรงเรียน`, { permanent: true, direction: 'bottom', offset: [0, 4], className: 'hm-school-lbl' });
+        .bindTooltip(`${icon('graduation-cap', 'i16')} โรงเรียน`, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'hm-school-lbl' });
       pts.push([school.lat, school.lng]);
     }
     roomStudents(g, r).forEach((s) => {
