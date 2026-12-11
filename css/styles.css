@@ -1502,3 +1502,10 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
   #hm-school .hm-bar{display:none}
 }
 .input.lf-file{height:auto;min-height:44px;padding:8px 10px;font-size:16px}
+
+/* page-head buttons on phones (11 Dec 2026, user: "ทำปุ่มบนมือถือให้กะทัดรัดขึ้น"): 2 per row, smaller text, still 44 px tall */
+@media (max-width:640px){
+  .page-head.acts-only .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+  .page-head.acts-only .actions .btn{height:auto;min-height:44px;padding:4px 8px;gap:6px;font-size:13px;line-height:1.2;white-space:normal;text-align:left;justify-content:flex-start;min-width:0}
+  .page-head.acts-only .actions .btn svg{width:16px;height:16px;flex:none}
+}
