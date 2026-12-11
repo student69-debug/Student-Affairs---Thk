@@ -206,6 +206,7 @@
     else { from = to = at; step = (n) => addDays(at, n); title = thDate(at); }
     const days = []; for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
     const href = (o) => Apps.hashOf(base, { tab: 'summary', g, v: view, d: at, ...o });
+    lastRange = { from, to, g };
     // totals of the range: own status counts + weekdays with no check
     const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
     days.forEach((d) => { const s = myStatus(find(d, g)); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d)) none++; });
@@ -230,8 +231,56 @@
         ${viewGrades().length > 1 ? `<select class="input" id="fg-g" aria-label="ระดับชั้น">${viewGrades().map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select>` : `<b>ม.${g}</b>`}
         <div class="fg-views">${[['d', 'รายวัน'], ['w', 'รายสัปดาห์'], ['m', 'รายเดือน']].map(([k, l]) => `<a class="btn ${k === view ? 'primary' : 'ghost'} sm" href="${href({ v: k })}">${l}</a>`).join('')}</div>
         <div class="fg-nav"><a class="btn ghost sm" href="${href({ d: step(-1) })}" aria-label="ก่อนหน้า">${icon('chevron-left', 'i16')}</a><span class="fg-title">${esc(title)}</span><a class="btn ghost sm" href="${href({ d: step(1) })}" aria-label="ถัดไป">${icon('chevron-right', 'i16')}</a>
-        <a class="btn ghost sm" href="${href({ d: today() })}">วันนี้</a></div></div>
+        <a class="btn ghost sm" href="${href({ d: today() })}">วันนี้</a></div>
+        ${canReport() ? `<div class="fg-rep"><button type="button" class="btn primary sm" data-fg-print>${icon('printer', 'i16')}พิมพ์รายงาน</button><button type="button" class="btn green sm" data-fg-xlsx>${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div>` : ''}</div>
       ${stats}${legend}${body}`;
+  }
+  // ---- report (user, 11 Dec 2026: "ทำส่งออก / พิมพ์รายงานเช็คชื่อหน้าเสาธง"): the summary's range + grade, heads / admins / summary roles
+  const canReport = () => writer() || Store.readsAll();
+  let lastRange = null;
+  function reportData(from, to, g) {
+    const days = []; for (let d = from; d <= to && d <= today(); d = addDays(d, 1)) if (dow(d) < 5) days.push(d);
+    const rows = days.map((d) => ({ d, c: find(d, g) }));
+    const people = new Map(); // u (or typed name) → totals, in first-seen order
+    rows.forEach(({ c }) => (c ? c.entries : []).forEach((e) => {
+      const k = e.u || 'n:' + e.n;
+      if (!people.has(k)) people.set(k, { n: e.n, r: e.r || '', present: 0, absent: 0, leave: 0, official: 0 });
+      const p = people.get(k); p.n = e.n; if (e.r) p.r = e.r; if (e.s in ST) p[e.s]++;
+    }));
+    const done = rows.filter((x) => x.c), hol = rows.filter((x) => !x.c && holiday(x.d)), miss = rows.filter((x) => !x.c && !holiday(x.d) && closed(x.d));
+    const all = counts(done.flatMap((x) => x.c.entries));
+    return { days, rows, people: [...people.values()].sort((a, b) => a.n.localeCompare(b.n, 'th')), done, hol, miss, all };
+  }
+  const pctOf = (p) => pct({ present: p.present, absent: p.absent, leave: p.leave, official: p.official });
+  function reportHtml(from, to, g) {
+    const R = reportData(from, to, g), td = (v) => `<td class="num">${v}</td>`;
+    const who = (c, k) => c.entries.filter((e) => e.s === k).map((e) => esc(e.n)).join(', ');
+    return `<div class="rp ir">
+      <div class="rp-head"><img src="img/logo.png" alt=""><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><div>กลุ่มบริหารกิจการนักเรียน</div></div></div>
+      <h2>รายงานการเข้าร่วมกิจกรรมหน้าเสาธงของครู</h2>
+      <p class="ir-sub">ระดับชั้น ม.${g} · ระหว่างวันที่ ${esc(thDate(from))} ถึง ${esc(thDate(to))}</p>
+      <section class="rp-sec"><h3>1. สรุปภาพรวม</h3>
+        <p>วันจันทร์–ศุกร์ในช่วงนี้ ${R.days.length} วัน · เช็คชื่อแล้ว ${R.done.length} วัน · วันหยุด ${R.hol.length} วัน${R.miss.length ? ` · ไม่ได้บันทึก ${R.miss.length} วัน` : ''} ·
+        รวมการมา ${R.all.present} ครั้ง ไม่มา ${R.all.absent} ลา ${R.all.leave} ไปราชการ ${R.all.official} (มา ${pct(R.all)}%)</p></section>
+      <section class="rp-sec"><h3>2. สรุปรายบุคคล</h3>
+        ${R.people.length ? `<table class="rp-tbl"><thead><tr><th>ที่</th><th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+        ${R.people.map((p, i) => `<tr><td class="num">${i + 1}</td><td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>` : '<p class="muted">ยังไม่มีการบันทึกในช่วงนี้</p>'}</section>
+      <section class="rp-sec"><h3>3. รายวัน</h3>
+        <table class="rp-tbl"><thead><tr><th>วันที่</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th>ไม่มา / ลา / ไปราชการ</th></tr></thead><tbody>
+        ${R.rows.map(({ d, c }) => { if (!c) return `<tr><td>${esc(thDate(d))}</td><td colspan="5">${holiday(d) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก'}</td></tr>`;
+          const n = counts(c.entries), parts = [['absent', 'ไม่มา'], ['leave', 'ลา'], ['official', 'ไปราชการ']].map(([k, l]) => (n[k] ? `${l}: ${who(c, k)}` : '')).filter(Boolean);
+          return `<tr><td>${esc(thDate(d))}</td>${td(n.present)}${td(n.absent)}${td(n.leave)}${td(n.official)}<td>${parts.join(' · ') || '-'}</td></tr>`; }).join('')}</tbody></table></section>
+      <div class="rp-sign">${[[Store.user().name, 'ผู้รายงาน'], ['', 'หัวหน้ากลุ่มบริหารกิจการนักเรียน'], ['', 'ผู้อำนวยการโรงเรียน']].map(([nm, r]) => `<div>ลงชื่อ ..........................................<br>( ${nm ? esc(nm) : '..........................................'} )<br>${esc(r)}</div>`).join('')}</div>
+      <p class="rp-foot">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))} โดย ${esc(Store.user().name)} · ข้อมูลจากระบบ Student Life</p></div>`;
+  }
+  async function exportXlsx(from, to, g) {
+    const R = reportData(from, to, g), X = await UI.loadXlsx(), wb = X.utils.book_new(), add = (rows, name) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name);
+    add([['ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.people.map((p) => [p.n, p.r, p.present, p.absent, p.leave, p.official, pctOf(p)])), 'สรุปรายคน');
+    const day = [['วันที่', 'ระดับชั้น', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'สถานะ', 'หมายเหตุ', 'ผู้บันทึก']];
+    R.rows.forEach(({ d, c }) => { if (!c) day.push([d, 'ม.' + g, '', '', holiday(d) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก', '', '']);
+      else c.entries.forEach((e) => day.push([d, 'ม.' + g, e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', c.by_name || ''])); });
+    add(day, 'รายวัน');
+    X.writeFile(wb, `หน้าเสาธง-ม${g}-${from}-${to}.xlsx`);
   }
   const monthsOf = (q) => {
     const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
@@ -271,9 +320,12 @@
           const root = document.getElementById('content');
           const sel = root.querySelector('#fg-g'); if (sel) sel.addEventListener('change', () => { location.hash = Apps.hashOf(base, { ...q, tab: 'summary', g: sel.value }); });
           root.querySelectorAll('[data-fg-day]').forEach((b) => b.addEventListener('click', () => dayDialog(b.dataset.fgDay, g)));
+          const r = lastRange, pr = root.querySelector('[data-fg-print]'), xl = root.querySelector('[data-fg-xlsx]');
+          if (pr) pr.addEventListener('click', () => Apps.showReport({ title: `หน้าเสาธง ม.${r.g}`, html: reportHtml(r.from, r.to, r.g) }));
+          if (xl) xl.addEventListener('click', async () => { xl.disabled = true; try { await exportXlsx(r.from, r.to, r.g); } catch (e) { toast(e.message, 'error'); } xl.disabled = false; });
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, holiday, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, holiday, reportData, reportHtml, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
   Apps.all.push(app);
 })();

@@ -1050,6 +1050,11 @@ const tests = {
     const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
     assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/); assert.match(d, /ที่ปรึกษา ม\.2\/&lt;i&gt;3/, 'homeroom shown, escaped');
     assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
+    // report (11 Dec 2026): per-person totals, holidays, names escaped
+    const R = F.reportData('2026-12-07', '2026-12-11', 2);
+    assert.equal(R.done.length, 1); assert.equal(R.people.length, 4); assert.equal(R.people.find((p) => p.n === 'ครู <b>').absent, 1);
+    const rh = F.reportHtml('2026-12-07', '2026-12-08', 2);
+    assert.doesNotMatch(rh, /ครู <b>/); assert.match(rh, /ไม่มา: ครู &lt;b&gt;/); assert.match(rh, /ม\.2\/&lt;i&gt;3/);
     // a past weekday no grade checked = school holiday; one another grade checked = not recorded (11 Dec 2026)
     F.openDays.add('2026-12-09');
     assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
