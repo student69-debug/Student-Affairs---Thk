@@ -815,6 +815,11 @@ const tests = {
     assert.ok(!Pages.usersTable([{ id: 't1', role: 'teacher', name: 'x' }], false).includes('user-temp-pw'), 'not for non-admin view');
     Store.profile = keep;
   },
+  'care app (11 Dec 2026): all 5 record buttons on every tab, none for executives (source check)': () => {
+    const a = fs.readFileSync(new URL('../js/apps.js', import.meta.url), 'utf8');
+    for (const k of ['care-screen', 'care-visit', 'care-health', 'care-need', 'care-referral']) assert.match(a, new RegExp(`const ADD = \\[.*'${k}'`));
+    assert.match(a, /actions: Store\.readOnly\(\) \? '' : ADD\.map/); assert.doesNotMatch(a, /\['trash', 'overview', 'survey'\]\.includes\(tab\) \? 'health'/);
+  },
   'ทะเบียนครู bulk delete (11 Dec 2026): bar has ลบที่เลือก, store calls admin_delete_users once, missing function reported (source check)': () => {
     const pg = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
     assert.match(pg, /data-action="users-bulk-delete"/); assert.match(pg, /u\.role !== 'admin'/, 'admins skipped in the page too');
