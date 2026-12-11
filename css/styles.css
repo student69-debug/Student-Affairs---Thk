@@ -1463,3 +1463,23 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
   .fg-cal{gap:4px}.fg-day{min-height:48px}.fg-cal .fg-dl{display:none}
   .fg-week{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* ภาพรวมการเยี่ยมบ้านทั้งโรงเรียน (homemap.js schoolHtml, 11 Dec 2026) */
+.hm-school>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.hm-school>summary::-webkit-details-marker{display:none}
+.hm-school h4{margin:16px 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.hm-sch td,.hm-sch th{white-space:nowrap}
+.hm-sch tr.on td{background:#eef2ff}
+.hm-sch tr.hm-sum th{background:var(--ink-50,#f5f6fa)}
+.hm-sch td.hm-adv{white-space:normal;min-width:140px;max-width:260px}
+.hm-pct{display:flex;align-items:center;gap:8px;min-width:150px}
+.hm-bar{flex:1;height:8px;border-radius:999px;background:var(--ink-100,#eef1f6);overflow:hidden;min-width:70px}
+.hm-bar i{display:block;height:100%;border-radius:999px;background:#16a34a}
+.hm-bar i.mid{background:#d97706}.hm-bar i.low{background:#dc2626}
+.t-red{color:#b91c1c}
+@media (max-width:640px){
+  #hm-school .tbl-wrap>.tbl.hm-sch>tbody>tr>td,#hm-school .tbl-wrap>.tbl.hm-sch>tbody>tr>th,#hm-school .tbl-wrap>.tbl.hm-sch>thead>tr>th{min-width:0;padding:8px 6px}
+  #hm-school .hm-sch .hm-x{display:none}
+  #hm-school .hm-pct{min-width:0}
+  #hm-school .hm-bar{display:none}
+}

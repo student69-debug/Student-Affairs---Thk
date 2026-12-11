@@ -651,7 +651,7 @@
       const ans = (D().care.visitRooms || []).find((x) => x.year === year && x.grade === pick.grade && x.room === pick.room) || {};
       const row = (no, label, v, extra = '') => `<tr><td class="mono">${no}</td><td>${label}${extra}</td><td style="text-align:right"><b>${v}</b></td></tr>`;
       const roomOpts = rooms.map((r) => `<option value="${r.grade}/${r.room}" ${r === pick ? 'selected' : ''}>ม.${r.grade}/${r.room}</option>`).join('');
-      return (window.HomeMap ? HomeMap.html(pick, q) : '') + `<div class="card" id="vr-card"><div class="card-head"><h3>สรุปการเยี่ยมบ้านนักเรียน ปีการศึกษา ${year}</h3>
+      return (window.HomeMap ? HomeMap.schoolHtml(q) + HomeMap.html(pick, q) : '') + `<div class="card" id="vr-card"><div class="card-head"><h3>สรุปการเยี่ยมบ้านนักเรียน ปีการศึกษา ${year}</h3>
           <div class="actions"><select class="select" id="vr-room" aria-label="เลือกห้อง" style="width:auto">${roomOpts}</select>
           <button class="btn ghost sm" data-action="care-room-print" data-room="${pick.grade}/${pick.room}" data-year="${year}">${icon('printer', 'i16')}พิมพ์</button>
           ${Store.readsAll() ? `<button class="btn ghost sm" data-action="care-room-csv" data-year="${year}">${icon('download', 'i16')}ทุกห้อง (CSV)</button>` : ''}</div></div>

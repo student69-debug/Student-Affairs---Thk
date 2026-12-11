@@ -1017,6 +1017,24 @@ const tests = {
     assert.equal(T.pvBellItems().length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
   },
+  'home visits, whole school (11 Dec 2026): counts per grade / room in one pass, summary roles only, advisor escaped': () => {
+    const H = ctx.HomeMap, y = ctx.Apps.get('care').visitYear(), [from] = ctx.Apps.get('care').yearRange(y), at = from + 'T03:00:00Z';
+    Store.data.students = [
+      { id: '10001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, status: 'studying', advisor: 'ครู <b>' },
+      { id: '10002', prefix: 'ด.ญ.', first: 'ค', last: 'ง', grade: 1, room: 1, no: 2, status: 'studying', advisor: 'ครู <b>' },
+      { id: '10003', prefix: 'ด.ช.', first: 'จ', last: 'ฉ', grade: 1, room: 2, no: 1, status: 'studying' },
+      { id: '20001', prefix: 'ด.ช.', first: 'ช', last: 'ซ', grade: 2, room: 1, no: 1, status: 'studying' }];
+    Store.data.care = { ...(Store.data.care || {}), homes: [{ studentId: '10001', lat: 14, lng: 100 }],
+      visits: [{ studentId: '10001', at, flags: [] }, { studentId: '10002', at, flags: ['drug'] }, { studentId: '20001', at: '2000-01-01T00:00:00Z', flags: [] }],
+      visitFollow: [{ studentId: '10002', at: from + 'T05:00:00Z', closed: true }] };
+    const S = H.schoolStats();
+    assert.deepEqual([S.all.total, S.all.pinned, S.all.done, S.all.closed, S.all.wait, S.all.visited], [4, 1, 1, 1, 2, 2], 'a visit from another year does not count');
+    assert.equal(S.grades.find((x) => x.grade === 1).pct, 67);
+    Store.profile = { id: 'a', role: 'admin', name: 'a' };
+    const h = H.schoolHtml({ vg: '1' });
+    assert.match(h, /ม\.1\/1/); assert.match(h, /ม\.1\/2/); assert.doesNotMatch(h, /ครู <b>/); assert.match(h, /ครู &lt;b&gt;/);
+    Store.profile = { id: 't', role: 'teacher', name: 't' }; assert.equal(H.schoolHtml({}), '', 'homeroom teachers do not get the school overview');
+  },
   'กิจกรรมหน้าเสาธง (11 Dec 2026): counts / %, own status per day, calendar colours, names escaped, menu only for grade teachers': () => {
     const F = ctx.FlagApp._test;
     const ent = [{ u: 't', n: 'ครู <b>', s: 'absent', note: 'x', r: 'ม.2/<i>3' }, { u: 'o', n: 'ข', s: 'present' }, { n: 'ค', s: 'leave' }, { n: 'ง', s: 'official' }];

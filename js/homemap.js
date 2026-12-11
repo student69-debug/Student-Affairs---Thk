@@ -101,6 +101,54 @@
         <div id="hm-map3d" class="hm-map" hidden role="region" aria-label="แผนที่บ้านนักเรียน 3 มิติ (แตะบ้านเพื่อดูชื่อ)"></div></div>
       </div>`;
   }
+  // ---- whole school (user, 11 Dec 2026: "ภาพรวมทั้งโรงเรียน"): per grade, then per room of a chosen grade; summary roles only ----
+  // one pass over visits / follow-ups (status() per student would scan every visit 5,000 times)
+  function schoolStats() {
+    const care = Apps.get('care'), [from, to] = care.yearRange(care.visitYear()), hm = homes();
+    const last = new Map();
+    (D().care.visits || []).forEach((v) => { const d = String(v.at).slice(0, 10); if (d < from || d > to) return; const o = last.get(v.studentId); if (!o || String(v.at) > String(o.at)) last.set(v.studentId, v); });
+    const lastF = new Map();
+    (D().care.visitFollow || []).forEach((f) => { const o = lastF.get(f.studentId); if (!o || String(f.at) > String(o.at)) lastF.set(f.studentId, f); });
+    const keyOf = (sid) => { const v = last.get(sid); if (!v) return 'wait'; if (!(v.flags || []).length) return 'done'; const f = lastF.get(sid); return f && f.closed && bkkDay(f.at) >= bkkDay(v.at) ? 'closed' : 'follow'; };
+    const rooms = new Map(), grades = new Map(), all = { total: 0, pinned: 0, done: 0, follow: 0, closed: 0, wait: 0 };
+    const add = (o, s, k) => { o.total++; if (hm.has(s.id)) o.pinned++; o[k]++; };
+    Store.activeStudents().forEach((s) => {
+      const g = Number(s.grade), rk = g * 100 + Number(s.room), k = keyOf(s.id);
+      if (!rooms.has(rk)) rooms.set(rk, { grade: g, room: Number(s.room), advisor: s.advisor || '', total: 0, pinned: 0, done: 0, follow: 0, closed: 0, wait: 0 });
+      if (!grades.has(g)) grades.set(g, { grade: g, total: 0, pinned: 0, done: 0, follow: 0, closed: 0, wait: 0 });
+      add(rooms.get(rk), s, k); add(grades.get(g), s, k); add(all, s, k);
+    });
+    const fin = (o) => { o.visited = o.done + o.follow + o.closed; o.pct = o.total ? Math.round(o.visited * 100 / o.total) : 0; o.pinPct = o.total ? Math.round(o.pinned * 100 / o.total) : 0; return o; };
+    return { all: fin(all), grades: [...grades.values()].map(fin).sort((a, b) => a.grade - b.grade), rooms: [...rooms.values()].map(fin).sort((a, b) => a.grade - b.grade || a.room - b.room) };
+  }
+  const bar = (p) => `<span class="hm-bar" role="img" aria-label="${p}%"><i style="width:${Math.max(0, Math.min(100, p))}%" class="${p < 50 ? 'low' : p < 80 ? 'mid' : 'ok'}"></i></span><b>${p}%</b>`;
+  function schoolHtml(q = {}) {
+    if (!Store.readsAll()) return '';
+    const S = schoolStats(), a = S.all, g = Number(q.vg) || 0;
+    const href = (o) => Apps.hashOf('#/apps/care', { tab: 'visit', ...(q.vroom ? { vroom: q.vroom } : {}), ...o });
+    const stat = (ic, l, v, unit, tone, go = 'hm-sch-grades') => Apps.stat(ic, l, v, unit, tone, 'ทั้งโรงเรียน', href({ vg: g || undefined, go }));
+    const cards = `<div class="grid g6 hm-stats">${stat('users', 'นักเรียนทั้งหมด', a.total.toLocaleString(), 'คน', 'blue')}
+      ${stat('map-pin', 'ปักหมุดบ้านแล้ว', a.pinned.toLocaleString(), `คน (${a.pinPct}%)`, 'green')}
+      ${stat('house', 'เยี่ยมบ้านแล้ว', a.visited.toLocaleString(), 'คน', 'green')}
+      ${stat('hourglass', 'รอเยี่ยมบ้าน', a.wait.toLocaleString(), 'คน', 'amber')}
+      ${stat('life-buoy', 'ต้องติดตามช่วยเหลือ', a.follow.toLocaleString(), 'คน', 'red')}
+      ${stat('trending-up', 'ความสำเร็จการเยี่ยมบ้าน', a.pct + '%', '', 'blue')}</div>`;
+    // hm-x = columns hidden on phones (the table stays one screen wide there)
+    const th = '<th>นักเรียน</th><th class="hm-x">ปักหมุด</th><th>เยี่ยมแล้ว</th><th class="hm-x">รอเยี่ยม</th><th>ต้องติดตาม</th><th class="hm-x">ติดตามจบ</th><th>ความสำเร็จ</th>';
+    const td = (o) => `<td>${o.total}</td><td class="hm-x">${o.pinned}</td><td>${o.visited}</td><td class="hm-x">${o.wait}</td><td>${o.follow ? `<b class="t-red">${o.follow}</b>` : 0}</td><td class="hm-x">${o.closed}</td><td class="hm-pct">${bar(o.pct)}</td>`;
+    const gRows = S.grades.map((o) => `<tr${o.grade === g ? ' class="on"' : ''}><td><a href="${href({ vg: o.grade, go: 'hm-sch-rooms' })}">ม.${o.grade}</a></td>${td(o)}</tr>`).join('')
+      + `<tr class="hm-sum"><th>รวม</th>${td(a)}</tr>`;
+    const rs = g ? S.rooms.filter((o) => o.grade === g) : [];
+    const rRows = rs.map((o) => `<tr><td><a href="${href({ vroom: `${o.grade}/${o.room}`, vg: g, go: 'hm-stage' })}" title="เปิดแผนที่และรายชื่อของห้องนี้">ม.${o.grade}/${o.room}</a></td><td class="hm-adv hm-x">${esc(o.advisor)}</td>${td(o)}</tr>`).join('');
+    return `<details class="card hm-school" id="hm-school" ${q.vg || q.go === 'hm-sch-grades' || q.go === 'hm-sch-rooms' ? 'open' : ''}>
+      <summary class="card-head"><h3>${icon('school', 'i16')} ภาพรวมการเยี่ยมบ้านทั้งโรงเรียน ปีการศึกษา ${Apps.get('care').visitYear()}</h3><span class="muted small">เยี่ยมแล้ว ${a.pct}% · แตะเพื่อดู</span></summary>
+      <div class="card-body">${cards}
+        <h4 id="hm-sch-grades">ตามระดับชั้น <span class="muted small">แตะระดับเพื่อดูรายห้อง</span></h4>
+        <div class="tbl-wrap"><table class="tbl hm-sch" data-no-page><thead><tr><th>ระดับ</th>${th}</tr></thead><tbody>${gRows}</tbody></table></div>
+        ${g ? `<h4 id="hm-sch-rooms">ม.${g} รายห้อง <span class="muted small">แตะห้องเพื่อเปิดแผนที่และรายชื่อของห้องนั้น · ช่องสีแดง = เยี่ยมแล้วไม่ถึงครึ่ง</span></h4>
+        <div class="tbl-wrap"><table class="tbl hm-sch" data-no-page><thead><tr><th>ห้อง</th><th class="hm-x">ครูที่ปรึกษา</th>${th}</tr></thead><tbody>${rRows}</tbody></table></div>` : ''}
+      </div></details>`;
+  }
   function html(pick, q = {}) {
     if (!pick) return '';
     const st = roomStudents(pick.grade, pick.room), hm = homes(), noPin = st.filter((s) => !hm.has(s.id)), c = counts(pick, st);
@@ -613,5 +661,5 @@
     });
   }
 
-  window.HomeMap = { get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();
