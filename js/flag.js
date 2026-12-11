@@ -87,8 +87,8 @@
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ม.${f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
       <div class="card-body">${sumBar(n, 'fg-live')}
-      ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button>
-        <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ</span></div>`}
+      ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>
+        <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
       ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
         <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
         <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((k) => `<button type="button" class="fg-b fg-${k}${r.s === k ? ' on' : ''}" data-s="${k}" aria-pressed="${r.s === k}" ${ro ? 'disabled' : ''}>${ST[k][0]}</button>`).join('')}</div>
@@ -105,12 +105,13 @@
       const b = e.target.closest('.fg-b');
       if (b) {
         const row = b.closest('.fg-row'), r = form.rows[Number(row.dataset.i)];
-        r.s = b.dataset.s;
-        row.querySelectorAll('.fg-b').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        r.s = r.s === b.dataset.s ? '' : b.dataset.s; // tap the chosen one again = cancel (user, 11 Dec 2026: "จะกดยกเลิกได้ยังไง")
+        row.querySelectorAll('.fg-b').forEach((x) => { const on = x.dataset.s === r.s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
         live(); return;
       }
       if (e.target.closest('.fg-del')) { form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
       if (e.target.closest('[data-fg-all]')) { form.rows.forEach((r) => { r.s = 'present'; }); App.render(); return; }
+      if (e.target.closest('[data-fg-clear]')) { form.rows.forEach((r) => { r.s = ''; }); App.render(); return; } // notes kept
       if (e.target.closest('[data-fg-add]')) {
         const inp = card.querySelector('#fg-new'), v = inp.value.trim();
         if (!v) { inp.focus(); return; }
