@@ -34,7 +34,7 @@
     const plus = c.behavior.filter((r) => r.points > 0), minus = c.behavior.filter((r) => r.points < 0);
     const sum = (l) => l.reduce((a, r) => a + r.points, 0);
     const lv = level(c.score, base);
-    return `<div class="card pv-scorecard">
+    return `<div class="card pv-scorecard" id="pv-score-${esc(c.id)}">
       <div class="pv-score-top">
         ${ring(c.score, base, lv)}
         <div class="pv-score-txt">
@@ -493,6 +493,8 @@
     const draw = () => {
       const items = pvBellItems();
       btn.querySelector('.bell-n').textContent = items.length > 99 ? '99+' : items.length ? String(items.length) : '';
+      document.querySelectorAll('.pv-tabbar .bell-n').forEach((x) => { x.textContent = btn.querySelector('.bell-n').textContent; });
+      document.querySelectorAll('[data-pv-n]').forEach((x) => { x.textContent = String(items.length); });
       if (window.Push) Push.badge(items.length); // same number on the home-screen icon
       btn.setAttribute('aria-label', items.length ? `การแจ้งเตือน ${items.length} รายการ` : 'การแจ้งเตือน');
       box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
@@ -507,13 +509,47 @@
     };
     pvBell.redraw = draw;
     btn.addEventListener('click', (e) => { e.stopPropagation(); box.hidden = !box.hidden; });
-    if (!pvBell.doc) { pvBell.doc = true; document.addEventListener('click', (e) => { if (!e.target.closest('.pv-top .bell-wrap')) document.querySelectorAll('.pv-top .bell-box').forEach((b) => { b.hidden = true; }); }); }
+    if (!pvBell.doc) { pvBell.doc = true; document.addEventListener('click', (e) => { if (!e.target.closest('.pv-top .bell-wrap, [data-pv-bell]')) document.querySelectorAll('.pv-top .bell-box').forEach((b) => { b.hidden = true; }); }); }
     draw();
   }
 
   // the answer may arrive while the page is open: reload when the parent comes back to the tab, and every 2 minutes while visible
   let lastGate = null, timer = null;
   const refreshIfIdle = () => { if (lastGate && !document.hidden && !document.getElementById('dialog-root').innerHTML) render(lastGate, true); };
+  // phones only (CSS): app-style greeting, hero card (the first child's score, else the notifications) and shortcuts; bottom tab bar (11 Dec 2026)
+  function mHome(v) {
+    const kids = v.students || [], c = kids[0], h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hour12: false }));
+    const hi = h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+    const who = kids.length === 1 ? `${c.prefix || ''}${c.first} ${c.last}` : 'ผู้ปกครอง';
+    const scored = c && 'score' in c, lv = scored && level(c.score, c.baseScore || 100);
+    const hero = scored
+      ? `<a class="m-hero" href="#pv-score-${esc(c.id)}" data-pv-go="pv-score-${esc(c.id)}"><span class="m-hero-l"><span class="m-hero-k">คะแนนความประพฤติ${kids.length > 1 ? ' · ' + esc(c.first) : ''}</span><span class="m-hero-n"><b>${Number(c.score)}</b> / ${Number(c.baseScore || 100)}</span><span class="m-hero-t">${esc(lv.label)} · กดเพื่อดูรายละเอียด</span></span><span class="m-hero-ic" aria-hidden="true">${icon(lv.ic, 'i28')}</span></a>`
+      : `<button type="button" class="m-hero" data-pv-bell><span class="m-hero-l"><span class="m-hero-k">การแจ้งเตือน</span><span class="m-hero-n"><b data-pv-n>0</b> รายการ</span><span class="m-hero-t">กดเพื่อดูการแจ้งเตือน</span></span><span class="m-hero-ic" aria-hidden="true">${icon('bell-ring', 'i28')}</span></button>`;
+    const q = [];
+    if (c && L()) q.push(`<button type="button" data-pv-leave="${esc(c.id)}"><span class="m-q-ic">${icon('door-open')}</span><span>ขอออกนอกโรงเรียน</span></button>`);
+    if (lost) q.push(`<button type="button" data-pv-lf="found"><span class="m-q-ic">${icon('hand-helping')}</span><span>เก็บของได้</span></button>`, `<button type="button" data-pv-lf="gallery"><span class="m-q-ic">${icon('package-search')}</span><span>ของหายได้คืน</span></button>`);
+    if (scored) q.push(`<a href="#pv-score-${esc(c.id)}" data-pv-go="pv-score-${esc(c.id)}"><span class="m-q-ic">${icon('award')}</span><span>คะแนน / พฤติกรรม</span></a>`);
+    return `<section class="m-home pv-mhome" aria-label="ทางลัด"><div class="m-greet"><span class="muted small">${hi}</span><h2>${esc(who)}</h2>${c ? `<span class="muted small">ม.${esc(c.grade)}/${esc(c.room)} เลขที่ ${esc(c.no)}</span>` : ''}</div>
+      ${c ? hero : ''}${q.length ? `<div class="m-sec"><h3>ทำรายการ</h3></div><div class="m-quick">${q.join('')}</div>` : ''}</section>`;
+  }
+  function tabBar(v) {
+    const c = (v.students || [])[0];
+    const it = (attr, ic, label, cls = '') => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ''}>${icon(ic)}<span>${label}</span></button>`;
+    return `<nav class="tabbar pv-tabbar" aria-label="เมนูลัด">
+      ${it('data-pv-go="top"', 'house', 'หน้าแรก')}
+      ${c && 'score' in c ? it(`data-pv-go="pv-score-${esc(c.id)}"`, 'award', 'คะแนน') : it('data-pv-go="top"', 'user-round', 'นักเรียน')}
+      ${c && L() ? it(`data-pv-leave="${esc(c.id)}" aria-label="ยื่นขออนุญาตออกนอกโรงเรียน"`, 'door-open', 'ขอออก', 'tb-main') : it('data-pv-go="top"', 'layout-grid', 'ทั้งหมด', 'tb-main')}
+      ${lost ? it('data-pv-lf="gallery"', 'package-search', 'ของหาย') : it('data-pv-go="top"', 'info', 'ข้อมูล')}
+      <button type="button" class="tb-bell" data-pv-bell aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n"></b></button></nav>`;
+  }
+  function bindTabs(root) {
+    root.querySelectorAll('[data-pv-go]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const id = b.dataset.pvGo, el = id === 'top' ? null : document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    root.querySelectorAll('[data-pv-bell]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const t = root.querySelector('.pv-top .bell-btn'); if (t) { window.scrollTo({ top: 0 }); t.click(); } }));
+  }
   async function render(gate, quiet) {
     lastGate = gate;
     const t0 = quiet ? 0 : render.t0 || performance.now(); // kept across the busy-server retries below // usage report: time to the student page on a full load (counts only)
@@ -551,9 +587,9 @@
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
     else if (!v.enabled) body = `<div class="card">${empty('ระบบสำหรับผู้ปกครองปิดใช้งานชั่วคราว', 'lock')}</div>`;
     else if (!v.students.length) body = `<div class="card">${empty('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน กรุณาติดต่อครูที่ปรึกษา', 'user-x')}</div>`;
-    else body = pollCard() + lostCard() + v.students.map(childCard).join('');
+    else body = mHome(v) + pollCard() + lostCard() + v.students.map(childCard).join('');
     gate(`<div class="pv">${head}<main class="pv-main">${window.Push && v && v.enabled ? Push.slot() : ''}${body}
-      <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main></div>`, true);
+      <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main>${v && v.enabled && v.students.length ? tabBar(v) : ''}</div>`, true);
     document.getElementById('pv-out').addEventListener('click', () => Store.signOut());
     UI.hydratePhotos(document.getElementById('gate'));
     bindFilters(document.getElementById('gate'));
@@ -562,10 +598,11 @@
     bindPk(document.getElementById('gate'), gate);
     bindPoll(document.getElementById('gate'));
     pvBell(document.getElementById('gate'));
+    bindTabs(document.getElementById('gate'));
     if (window.Push) Push.fillAll(document.getElementById('gate'));
     Store.presencePing(); // admin's "นักเรียนออนไลน์ตอนนี้" card counts this page (no name is shown)
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
 })();

@@ -1157,6 +1157,16 @@ const tests = {
     await Store.loadOnline(); assert.equal(Store.studentsOnline.total, 3);
     const src = read('pages.js'); assert.match(src, /นักเรียนออนไลน์ตอนนี้/); assert.match(src, /'ม\.' \+ k/);
   },
+  'student / parent app look (11 Dec 2026): greeting with the child, score hero, shortcuts, 5-item bottom bar with the leave button in the middle; names escaped': () => {
+    const P = ctx.Parent._test;
+    ctx.LeaveApp = ctx.LeaveApp || {};
+    P.set([], [], [], [], { me: '69101', mine: [], gallery: [] }, [], []);
+    const v = { enabled: true, students: [{ id: '69101', prefix: 'ด.ช.', first: 'ก<b>', last: 'ข', grade: 1, room: 1, no: 1, score: 92, baseScore: 100, behavior: [] }] };
+    const h = P.mHome(v), bar = P.tabBar(v);
+    assert.doesNotMatch(h, /ก<b>/); assert.match(h, /ก&lt;b&gt;/); assert.match(h, /<b>92<\/b> \/ 100/);
+    assert.match(h, /data-pv-leave="69101"/); assert.match(h, /data-pv-lf="found"/); assert.match(h, /data-pv-go="pv-score-69101"/);
+    assert.equal((bar.match(/<button /g) || []).length, 5); assert.match(bar, /class="tb-main"/); assert.match(bar, /data-pv-leave="69101"/); assert.match(bar, /data-pv-bell/);
+  },
   'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];
     const h = Pages.mHomeHtml();
