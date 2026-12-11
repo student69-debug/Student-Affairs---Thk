@@ -1256,7 +1256,8 @@ const tests = {
   },
   'subject teacher (11 Dec 2026): the picker card of a taught student shows only the guardian phone the database sent (no name)': () => {
     const c = UI.studentCard({ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, mine: false, guardian: '', guardianPhone: '081-234-5678', studentPhone: '', fatherPhone: '', motherPhone: '' });
-    assert.match(c, /href="tel:0812345678"/); assert.match(c, /ผู้ปกครอง · 081-234-5678/); assert.match(c, /เห็นได้เฉพาะครูที่ปรึกษา/);
+    assert.match(c, /href="tel:0812345678"/); assert.match(c, /ผู้ปกครอง · 081-234-5678/); assert.match(c, /เบอร์อื่นเห็นได้เฉพาะครูที่ปรึกษา/);
+    assert.match(UI.studentCard({ id: '30003', prefix: 'ด.ช.', first: 'จ', last: 'ฉ', grade: 1, room: 1, no: 3, mine: false, photoPath: '30003.jpg' }), /data-photo="30003\.jpg"/, 'taught student photo shown');
     const n = UI.studentCard({ id: '30002', prefix: 'ด.ช.', first: 'ค', last: 'ง', grade: 1, room: 1, no: 2, mine: false, studentPhone: '' });
     assert.doesNotMatch(n, /href="tel:/); assert.match(n, /เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแล/);
   },
