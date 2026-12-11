@@ -91,11 +91,13 @@
     form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '' };
   }
   function formHtml() {
-    const f = form, open = f.day === today() && winOpen(), ro = Store.readOnly() || !open;
+    // new check: only today 08:00–08:55; an existing one: heads / admins edit it back to 60 days (user, 11 Dec 2026)
+    const f = form, open = (f.day === today() && winOpen()) || (f.old && f.day >= addDays(today(), -60)), ro = Store.readOnly() || !open;
     const n = counts(f.rows.map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ม.${f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${open ? '' : `<div class="notice ${!f.old && holiday(f.day) ? 'info' : 'warn'}">${icon('clock', 'i16')} ${!f.old && holiday(f.day) ? 'วันนี้ไม่มีระดับใดเช็คชื่อในเวลา 08:00–08:55 น. จึงนับเป็น<b>วันหยุดราชการ / วันหยุดโรงเรียน</b> · ' : ''}เช็คชื่อได้เฉพาะวันนี้ เวลา 08:00–08:55 น. (จันทร์–ศุกร์)${f.old ? ' · ดูอย่างเดียว' : ''}</div>`}
+      <div class="card-body">${open ? '' : `<div class="notice ${!f.old && holiday(f.day) ? 'info' : 'warn'}">${icon('clock', 'i16')} ${!f.old && holiday(f.day) ? 'วันนี้ไม่มีระดับใดเช็คชื่อในเวลา 08:00–08:55 น. จึงนับเป็น<b>วันหยุดราชการ / วันหยุดโรงเรียน</b> · ' : ''}เช็คชื่อใหม่ได้เฉพาะวันนี้ เวลา 08:00–08:55 น. (จันทร์–ศุกร์) · วันที่บันทึกแล้วแก้ย้อนหลังได้</div>`}
+      ${open && f.old && !(f.day === today() && winOpen()) ? `<div class="notice info">${icon('pencil', 'i16')} แก้ไขย้อนหลัง · ครูในระดับไม่ได้รับแจ้งเตือนซ้ำ</div>` : ''}
       ${sumBar(n, 'fg-live')}
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
