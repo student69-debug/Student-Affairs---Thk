@@ -718,18 +718,20 @@
       const titles = { screen: 'ผลคัดกรองทั้งหมด', visit: 'บันทึกเยี่ยมบ้าน', health: 'บันทึกสุขภาพ', needs: 'ความต้องการพิเศษ / สุขภาพ', referral: 'การส่งต่อ' };
       return { title: this.name, actions: Store.readOnly() ? '' : ADD.map(([a, l, c, ic]) => `<button class="btn ${c}" data-action="${a}">${icon(ic)}${l}</button>`).join('') + (window.HomeMap ? HomeMap.topActions(tab === 'visit' && !filtered ? this.visitPick(q) : null) : ''),
         html: `<div class="grid g3">${[['smile', 'normal', 'green'], ['triangle-alert', 'risk', 'amber'], ['siren', 'problem', 'red']].map(([ic, r, tone]) => stat(ic, RES[r], cnt(r), 'คน', tone, 'ผลคัดกรองล่าสุด', '#/apps/care?tab=screen&result=' + r)).join('')}</div>` + this.dashHtml() + searchCard({ id: 'care', title: 'ค้นหาบันทึกดูแลช่วยเหลือ', hint: 'ความต้องการพิเศษไม่มีวันที่ — กรองได้เฉพาะระดับชั้น', typeLabel: 'ประเภทบันทึก', typeHtml: optList(KINDS, tab), q: flt }) +
-          tabsBar([['overview', 'ภาพรวม'], ['screen', 'คัดกรอง'], ['visit', 'เยี่ยมบ้าน'], ['health', 'บันทึกสุขภาพ'], ['needs', 'ความต้องการพิเศษ / สุขภาพ'], ['referral', 'การส่งต่อ'], ['survey', 'แบบประเมินออนไลน์']], tab, '#/apps/care') +
-          (tab === 'survey' ? this.surveyHtml(q) : tab === 'visit' && !filtered ? this.roomSummaryHtml(q) + `<div class="card"><div class="card-head"><h3>${titles.visit}</h3></div>${t.visit}</div>` : tab === 'trash' ? trashView('care', 'บันทึกสุขภาพ') : (tab === 'overview' ? '' : `<div class="card"><div class="card-head"><h3>${flt.result ? 'ผลคัดกรองล่าสุด: ' + RES[flt.result] : titles[tab]}</h3>${filtered ? `<span class="muted small"><b>${(n[tab] || 0).toLocaleString()}</b> ${flt.result ? 'คน' : 'รายการ'}${[flt.grade && 'ม.' + esc(flt.grade) + (flt.room ? '/' + esc(flt.room) : ''), (flt.from || flt.to) && `${flt.from ? fmtDate(flt.from) : '…'} – ${flt.to ? fmtDate(flt.to) : '…'}`].filter(Boolean).map((x) => ' · ' + x).join('')} · <a href="#/apps/care?tab=${tab}">ล้างการค้นหา</a></span>` : ''}</div>${t[tab]}</div>`)),
+          tabsBar([['overview', 'ภาพรวม'], ['screen', 'คัดกรอง'], ['visit', 'เยี่ยมบ้าน'], ['health', 'บันทึกสุขภาพ'], ['needs', 'ความต้องการพิเศษ / สุขภาพ'], ['referral', 'การส่งต่อ'], ['vreport', 'รายงานเยี่ยมบ้าน'], ['survey', 'แบบประเมินออนไลน์']], tab, '#/apps/care') +
+          (tab === 'vreport' && window.VisitReport ? VisitReport.html(q) : tab === 'survey' ? this.surveyHtml(q) : tab === 'visit' && !filtered ? this.roomSummaryHtml(q) + `<div class="card"><div class="card-head"><h3>${titles.visit}</h3></div>${t.visit}</div>` : tab === 'trash' ? trashView('care', 'บันทึกสุขภาพ') : (tab === 'overview' ? '' : `<div class="card"><div class="card-head"><h3>${flt.result ? 'ผลคัดกรองล่าสุด: ' + RES[flt.result] : titles[tab]}</h3>${filtered ? `<span class="muted small"><b>${(n[tab] || 0).toLocaleString()}</b> ${flt.result ? 'คน' : 'รายการ'}${[flt.grade && 'ม.' + esc(flt.grade) + (flt.room ? '/' + esc(flt.room) : ''), (flt.from || flt.to) && `${flt.from ? fmtDate(flt.from) : '…'} – ${flt.to ? fmtDate(flt.to) : '…'}`].filter(Boolean).map((x) => ' · ' + x).join('')} · <a href="#/apps/care?tab=${tab}">ล้างการค้นหา</a></span>` : ''}</div>${t[tab]}</div>`)),
         after: () => {
           bindSearch('care', (v) => hashOf('#/apps/care', { tab: v.type, grade: v.grade, from: v.from, to: v.to }));
           const sel = document.getElementById('vr-room');
           if (sel) sel.addEventListener('change', () => { location.hash = hashOf('#/apps/care', { tab: 'visit', vroom: sel.value }); });
           if (window.HomeMap) HomeMap.mount(document);
+          if (tab === 'vreport' && window.VisitReport) VisitReport.bind(document, q);
         } };
     },
     /* ---- สรุปการเยี่ยมบ้านประจำห้อง (แบบฟอร์มของโรงเรียน): items 1–18 counted from the registry and each student's latest visit this year ---- */
     visitYear() { return Number(Store.s.year); },
     flagLabel(k) { return VFLAG[k] || (k === 'urgent' ? 'ต้องช่วยเหลือเร่งด่วน' : k); },
+    VD: VISIT_DETAIL, detailRows: (x) => visitDetailRows(x), familyLabel: (k) => FAMILY[k] || '',
     yearRange(year) {
       const t = Store.s.terms || {}, a = t['1/' + year], b = t['2/' + year];
       return [(a && a.start) || `${year - 544}-05-01`, (b && b.end) || `${year - 543}-04-30`];

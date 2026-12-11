@@ -1538,3 +1538,20 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
 .hm-gal figure{margin:0}
 .hm-gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--ink-50)}
 @media (max-width:640px){.hm-dtabs button{padding:10px 8px;font-size:14px}.hm-navbtns{grid-template-columns:1fr}.hm-gal{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-kv th{width:42%}}
+
+/* รายงานเยี่ยมบ้าน 11 แบบ (11 Dec 2026) */
+.vr-wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+.vr-types .card-body{display:flex;flex-direction:column;gap:6px}
+.vr-type{display:flex;gap:10px;align-items:flex-start;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--white);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.vr-type span{display:flex;flex-direction:column;min-width:0}
+.vr-type small{color:var(--ink-500);font-size:12px}
+.vr-type.on{border-color:var(--navy-700);background:var(--navy-50)}
+.vr-type.on b{color:var(--navy-700)}
+.vr-acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.vr-acts .btn{min-height:44px}
+.vr-prev{margin-top:12px}
+.vr-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vr-pics img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.vr-chart{max-width:520px}
+@media (max-width:900px){.vr-wrap{grid-template-columns:1fr}.vr-types .card-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.vr-types .card-body{grid-template-columns:1fr}}

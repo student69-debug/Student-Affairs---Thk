@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
@@ -214,6 +214,22 @@ const tests = {
     assert.match(m, /'home-detail': \(el\) => HomeMap\.detailDialog/); assert.match(m, /'home-nav': \(el\) => HomeMap\.navDialog/);
     assert.match(h, /maps\/dir\/\?api=1&origin=\$\{Number\(sc\.lat\)\.toFixed\(6\)\}/, 'from-school link built from numbers only');
     assert.equal(typeof ctx.HomeMap.detailDialog, 'function'); assert.equal(typeof ctx.HomeMap.navDialog, 'function');
+  },
+  'visit reports (11 Dec 2026): all 11 types build an A4 sheet + rows, names escaped, only reachable students': () => {
+    const VR = ctx.VisitReport, care = ctx.Apps.get('care'), cc = care.c(); cc.visits = cc.visits || [];
+    const s0 = ctx.VisitReport.build(ctx.VisitReport.filters({})).st[0], saved = s0.first; s0.first = '<img src=x>';
+    cc.visits.push({ id: 'vr1', studentId: s0.id, at: care.yearRange(care.visitYear())[0] + 'T05:00:00Z', by: 'ครู<b>', note: '<i>n', photo: '', family: 'broken', flags: ['study'], detail: { income: 'ต่ำกว่า 5,000', livesWith: 'มารดา', needs: ['อาหาร'], houseType: 'บ้านเช่า / ห้องเช่า' } });
+    try {
+      assert.equal(VR.TYPES.length, 11);
+      for (const [k] of VR.TYPES) {
+        const f = VR.filters({ rt: k, rsid: s0.id }), h = VR.sheet(f), [, rows] = VR.content(f, VR.build(f));
+        assert.ok(!h.includes('<img src=x>') && !h.includes('ครู<b>') && !h.includes('<i>n'), k + ' escaped');
+        assert.match(h, /rp-sign/, k); assert.ok(Array.isArray(rows) && rows.length >= 1, k + ' rows');
+      }
+      const R = VR.build(VR.filters({ rt: 'room' })), ok = new Set(care.summaryRooms().map((r) => r.grade * 100 + r.room));
+      assert.ok(R.st.every((s) => ok.has(s.grade * 100 + s.room)), 'only rooms of the visit summary');
+      const fam = VR.content(VR.filters({ rt: 'family' }), R)[1]; assert.ok(fam.some((r) => r.includes('ต่ำกว่า 5,000')));
+    } finally { s0.first = saved; cc.visits.splice(cc.visits.findIndex((x) => x.id === 'vr1'), 1); }
   },
   'student picker card: numbers only for own students, every value escaped': () => {
     const c = ctx.UI.studentCard;
