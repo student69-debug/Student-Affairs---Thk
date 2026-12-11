@@ -143,10 +143,11 @@
   }
   function settingsHtml() {
     if (!Store.isAdmin()) return '';
-    const c = Store.s.flagNotify || { mode: 'save', time: '08:30' };
+    const c = Store.s.flagNotify || { mode: 'save', time: '08:30' }, rm = c.remind === undefined ? '08:30' : c.remind;
     return `<details class="card fg-set"><summary class="card-head"><h3>${icon('bell', 'i16')} การแจ้งเตือนรายวัน (ผู้ดูแล)</h3></summary><div class="card-body">
       <label class="pl-choice"><input type="radio" name="fg-mode" value="save" ${c.mode !== 'time' ? 'checked' : ''}> <span>ส่งทันทีหลังหัวหน้าระดับบันทึกครั้งแรกของวัน</span></label>
       <label class="pl-choice"><input type="radio" name="fg-mode" value="time" ${c.mode === 'time' ? 'checked' : ''}> <span>ส่งตามเวลา (วันจันทร์–ศุกร์) เวลา <input class="input fg-time" type="time" id="fg-time" value="${esc(c.time || '08:30')}"> น. (บันทึกหลังเวลานี้ ส่งทันที)</span></label>
+      <hr><label class="pl-choice"><input type="checkbox" id="fg-rm-on" ${rm ? 'checked' : ''}> <span>เตือนหัวหน้าระดับ / รองตอนเช้า (เด้งบนมือถือ) ถ้าระดับยังไม่ได้เช็คชื่อ เวลา <input class="input fg-time" type="time" id="fg-rm" value="${esc(rm || '08:30')}"> น. (จันทร์–ศุกร์ วันละครั้ง)</span></label>
       <div class="form-actions"><button type="button" class="btn blue" data-fg-set>${icon('save', 'i16')}บันทึกการตั้งค่า</button></div>
       <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · แก้ไขภายหลังไม่ส่งซ้ำ</p></div></details>`;
   }
@@ -154,8 +155,9 @@
     const b = root.querySelector('[data-fg-set]'); if (!b) return;
     b.addEventListener('click', async () => {
       const mode = (root.querySelector('[name=fg-mode]:checked') || {}).value || 'save', time = root.querySelector('#fg-time').value || '08:30';
+      const remind = root.querySelector('#fg-rm-on').checked ? root.querySelector('#fg-rm').value || '08:30' : '';
       b.disabled = true;
-      try { await Store.saveSettings({ flagNotify: { mode, time } }); toast('บันทึกการตั้งค่าการแจ้งเตือนแล้ว', 'success'); } catch (e) { toast(e.message, 'error'); }
+      try { await Store.saveSettings({ flagNotify: { mode, time, remind } }); toast('บันทึกการตั้งค่าการแจ้งเตือนแล้ว', 'success'); } catch (e) { toast(e.message, 'error'); }
       b.disabled = false;
     });
   }
