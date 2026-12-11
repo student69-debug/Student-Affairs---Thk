@@ -820,6 +820,18 @@ const tests = {
     for (const k of ['care-screen', 'care-visit', 'care-health', 'care-need', 'care-referral']) assert.match(a, new RegExp(`const ADD = \\[.*'${k}'`));
     assert.match(a, /actions: Store\.readOnly\(\) \? '' : ADD\.map/); assert.doesNotMatch(a, /\['trash', 'overview', 'survey'\]\.includes\(tab\) \? 'health'/);
   },
+  'care visit tab (11 Dec 2026): plan / import / school buttons sit in the page-head row, not inside the map card': () => {
+    const pick = { grade: 1, room: 1 }, saved = ctx.Store.isAdmin;
+    ctx.Store.isAdmin = () => true;
+    try {
+      const top = ctx.HomeMap.topActions(pick);
+      assert.match(top, /data-action="school-pin"/); assert.doesNotMatch(top, /\bsm\b/, 'full-size page-head buttons');
+      const card = ctx.HomeMap.html(pick, {});
+      for (const k of ['home-import', 'school-pin', 'data-action="visit-plan" data-grade']) assert.ok(!card.includes(k), k + ' left in the map card');
+      assert.equal(ctx.HomeMap.topActions(null), '');
+    } finally { ctx.Store.isAdmin = saved; }
+    assert.match(fs.readFileSync(new URL('../js/apps.js', import.meta.url), 'utf8'), /tab === 'visit' && !filtered && window\.HomeMap \? HomeMap\.topActions/);
+  },
   'ทะเบียนครู bulk delete (11 Dec 2026): bar has ลบที่เลือก, store calls admin_delete_users once, missing function reported (source check)': () => {
     const pg = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
     assert.match(pg, /data-action="users-bulk-delete"/); assert.match(pg, /u\.role !== 'admin'/, 'admins skipped in the page too');

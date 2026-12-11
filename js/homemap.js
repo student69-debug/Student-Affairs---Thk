@@ -155,8 +155,7 @@
     const f = CARD_FILTER[q.hm] || (SEL.some(([v]) => v && v === q.hm) ? q.hm : '');
     const school = Store.s.schoolLoc;
     return `<div class="card" id="hm-card" data-room="${pick.grade}/${pick.room}"><div class="card-head"><h3>${icon('map-pin', 'i16')} แผนที่บ้านนักเรียน ม.${pick.grade}/${pick.room}</h3>
-        <div class="actions">${canPlan(pick.grade, pick.room) ? `<button class="btn green sm" data-action="home-import" data-grade="${pick.grade}" data-room="${pick.room}">${icon('file-up', 'i16')}นำเข้าพิกัดจากไฟล์</button>` : ''}
-        ${Store.isAdmin() ? `<button class="btn blue sm" data-action="school-pin">${icon('school', 'i16')}${school ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button>` : ''}</div></div>
+</div>
       <div class="card-body">
         ${cardsHtml(pick, c)}
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
@@ -452,6 +451,13 @@
     }
     return out;
   }
+  // the map's own buttons sit in the page-head row with the record buttons (11 Dec 2026, user)
+  function topActions(pick) {
+    if (!pick) return '';
+    const ok = canPlan(pick.grade, pick.room), d = `data-grade="${pick.grade}" data-room="${pick.room}"`;
+    return (ok ? `<button class="btn primary" data-action="visit-plan" ${d}>${icon('list-plus')}สร้างแผนเยี่ยม</button><button class="btn green" data-action="home-import" ${d}>${icon('file-up')}นำเข้าพิกัดจากไฟล์</button>` : '')
+      + (Store.isAdmin() ? `<button class="btn blue" data-action="school-pin">${icon('school')}${Store.s.schoolLoc ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button>` : '');
+  }
   function plansHtml(pick, st) {
     const t = bkkDay(Date.now()), byId = new Map(st.map((s) => [s.id, s])), hm = homes();
     const list = (D().care.visitPlans || []).filter((p) => p.grade === Number(pick.grade) && p.room === Number(pick.room));
@@ -468,8 +474,8 @@
         <div class="muted small">วางแผนโดย ${esc(p.by || '')}</div></div>`;
     };
     return `<div class="hm-plans" id="hm-plans"><div class="actions" style="justify-content:space-between"><h4 style="margin:0;font-size:15px">แผนเยี่ยมบ้าน</h4>
-        ${canPlan(pick.grade, pick.room) ? `<button class="btn primary sm" data-action="visit-plan" data-grade="${pick.grade}" data-room="${pick.room}">${icon('list-plus', 'i16')}สร้างแผนเยี่ยม</button>` : ''}</div>
-      ${up.length ? up.map(row).join('') : '<p class="muted small">ยังไม่มีแผนที่จะถึง · กด "สร้างแผนเยี่ยม" เลือกบ้านที่จะไปในวันเดียวกัน ระบบเรียงลำดับตามระยะทางจากโรงเรียนให้</p>'}
+</div>
+      ${up.length ? up.map(row).join('') : '<p class="muted small">ยังไม่มีแผนที่จะถึง · กด "สร้างแผนเยี่ยม" ด้านบนของหน้า เลือกบ้านที่จะไปในวันเดียวกัน ระบบเรียงลำดับตามระยะทางจากโรงเรียนให้</p>'}
       ${past.length ? `<details><summary class="muted small">แผนที่ผ่านมา (${past.length})</summary>${past.map(row).join('')}</details>` : ''}</div>`;
   }
   function drawPlan(id) {
@@ -663,5 +669,5 @@
     });
   }
 
-  window.HomeMap = { pickerDialog, schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { topActions, pickerDialog, schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();

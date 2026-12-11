@@ -608,7 +608,7 @@
       const latest = Store.myStudents().map((s) => this.latestScreen(s.id)).filter(Boolean);
       const cnt = (r) => latest.filter((x) => x.result === r).length;
       const titles = { screen: 'ผลคัดกรองทั้งหมด', visit: 'บันทึกเยี่ยมบ้าน', health: 'บันทึกสุขภาพ', needs: 'ความต้องการพิเศษ / สุขภาพ', referral: 'การส่งต่อ' };
-      return { title: this.name, actions: Store.readOnly() ? '' : ADD.map(([a, l, c, ic]) => `<button class="btn ${c}" data-action="${a}">${icon(ic)}${l}</button>`).join(''),
+      return { title: this.name, actions: Store.readOnly() ? '' : ADD.map(([a, l, c, ic]) => `<button class="btn ${c}" data-action="${a}">${icon(ic)}${l}</button>`).join('') + (tab === 'visit' && !filtered && window.HomeMap ? HomeMap.topActions(this.visitPick(q)) : ''),
         html: `<div class="grid g3">${[['smile', 'normal', 'green'], ['triangle-alert', 'risk', 'amber'], ['siren', 'problem', 'red']].map(([ic, r, tone]) => stat(ic, RES[r], cnt(r), 'คน', tone, 'ผลคัดกรองล่าสุด', '#/apps/care?tab=screen&result=' + r)).join('')}</div>` + this.dashHtml() + searchCard({ id: 'care', title: 'ค้นหาบันทึกดูแลช่วยเหลือ', hint: 'ความต้องการพิเศษไม่มีวันที่ — กรองได้เฉพาะระดับชั้น', typeLabel: 'ประเภทบันทึก', typeHtml: optList(KINDS, tab), q: flt }) +
           tabsBar([['overview', 'ภาพรวม'], ['screen', 'คัดกรอง'], ['visit', 'เยี่ยมบ้าน'], ['health', 'บันทึกสุขภาพ'], ['needs', 'ความต้องการพิเศษ / สุขภาพ'], ['referral', 'การส่งต่อ'], ['survey', 'แบบประเมินออนไลน์']], tab, '#/apps/care') +
           (tab === 'survey' ? this.surveyHtml(q) : tab === 'visit' && !filtered ? this.roomSummaryHtml(q) + `<div class="card"><div class="card-head"><h3>${titles.visit}</h3></div>${t.visit}</div>` : tab === 'trash' ? trashView('care', 'บันทึกสุขภาพ') : (tab === 'overview' ? '' : `<div class="card"><div class="card-head"><h3>${flt.result ? 'ผลคัดกรองล่าสุด: ' + RES[flt.result] : titles[tab]}</h3>${filtered ? `<span class="muted small"><b>${(n[tab] || 0).toLocaleString()}</b> ${flt.result ? 'คน' : 'รายการ'}${[flt.grade && 'ม.' + esc(flt.grade) + (flt.room ? '/' + esc(flt.room) : ''), (flt.from || flt.to) && `${flt.from ? fmtDate(flt.from) : '…'} – ${flt.to ? fmtDate(flt.to) : '…'}`].filter(Boolean).map((x) => ' · ' + x).join('')} · <a href="#/apps/care?tab=${tab}">ล้างการค้นหา</a></span>` : ''}</div>${t[tab]}</div>`)),
@@ -643,10 +643,11 @@
       rows.forEach(({ s, v }) => { if (!v) return; if (v.family) add(v.family, s); (v.flags || []).forEach((k) => add(k, s)); });
       return n;
     },
+    visitPick(q, rooms = this.summaryRooms()) { return rooms.find((r) => `${r.grade}/${r.room}` === q.vroom) || rooms.find((r) => r.edit) || rooms[0]; },
     roomSummaryHtml(q) {
       const rooms = this.summaryRooms(), year = Number(q.year) || this.visitYear();
       if (!rooms.length) return '';
-      const pick = rooms.find((r) => `${r.grade}/${r.room}` === q.vroom) || rooms.find((r) => r.edit) || rooms[0];
+      const pick = this.visitPick(q, rooms);
       const n = this.roomCounts(pick.grade, pick.room, year), cnt = (k) => (n.who[k] || []).length;
       const names = (k) => (n.who[k] || []).length ? `<details><summary class="muted small">รายชื่อ</summary><div class="small">${n.who[k].map((s) => sLink(s.id)).join('<br>')}</div></details>` : '';
       const ans = (D().care.visitRooms || []).find((x) => x.year === year && x.grade === pick.grade && x.room === pick.room) || {};
