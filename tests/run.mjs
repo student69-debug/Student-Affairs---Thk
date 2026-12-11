@@ -289,7 +289,7 @@ const tests = {
     assert.deepEqual(['40001', '40002', '40003'].map((id) => H.status(id).key), ['done', 'follow', 'wait']);
     Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
     let h = H.html({ grade: 1, room: 9 });
-    assert.match(h, /เยี่ยมแล้ว 1.*ต้องติดตามช่วยเหลือ 1.*ยังไม่ได้เยี่ยม 1.*ยังไม่มีพิกัด 2/s); assert.doesNotMatch(h, /<b>x/); assert.match(h, /data-action="home-pin" data-student="40002"/);
+    assert.deepEqual([...h.matchAll(/<div class="val">([^<]*)/g)].map((m) => m[1].trim()), ['3', '1', '2', '2', '1', '0', '1', '67%']); assert.doesNotMatch(h, /<b>x/); assert.match(h, /data-action="home-pin" data-student="40002"/);
     Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }];
     assert.doesNotMatch(H.html({ grade: 1, room: 9 }), /data-action="home-pin"/);
     assert.equal(H.navUrl({ lat: 14.1, lng: 100.6 }), 'https://www.google.com/maps/dir/?api=1&destination=14.100000,100.600000');
@@ -368,6 +368,20 @@ const tests = {
     assert.equal(f.length, 2); assert.equal(f[0].properties.color, '#111770'); assert.equal(f[1].properties.sid, '80001'); assert.equal(f[1].properties.color, '#d97706');
     assert.match(H.html({ grade: 1, room: 9 }), /data-hm-3d aria-pressed="false"/);
     Store.data.settings.schoolLoc = null; Store.data.care.homes = [];
+  },
+  'home map dashboard (11 Dec 2026): 8 clickable cards with the right counts, status filter from the address, tools on the map': () => {
+    const H = ctx.HomeMap;
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
+    Store.data.students = [{ id: '80001', first: 'ก', last: 'ข', grade: 1, room: 9, status: 'studying' }, { id: '80002', first: 'ค', last: 'ง', grade: 1, room: 9, status: 'studying' }];
+    Store.data.care.homes = [{ studentId: '80001', lat: 14.08, lng: 100.62 }]; Store.data.care.visits = []; Store.data.care.visitFollow = []; Store.data.care.visitPlans = [];
+    const h = H.html({ grade: 1, room: 9 }, { hm: 'follow' }), vals = [...h.matchAll(/<div class="val">([^<]*)/g)].map((m) => m[1].trim());
+    assert.equal((h.match(/<a class="card stat link/g) || []).length, 8);
+    assert.deepEqual(vals, ['2', '1', '1', '0', '2', '0', '0', '0%']);
+    assert.match(h, /<option value="follow" selected>/);
+    assert.match(h, /data-hm-layer="mix"/); assert.match(h, /data-hm-full/); assert.match(h, /data-hm-me/); assert.match(h, /data-hm-lbl/);
+    assert.match(H.html({ grade: 1, room: 9 }, { hm: 'nopin' }), /id="hm-nopin" open/);
+    assert.match(H.html({ grade: 1, room: 9 }, { hm: 'pct' }), /<option value="visited" selected>/);
+    Store.data.care.homes = [];
   },
   'leave: step 1 button for the homeroom teacher, grade head stands in, admin never; step 2 never the same person': () => {
     const L = ctx.LeaveApp;

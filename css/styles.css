@@ -1274,6 +1274,36 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
 .hm-nopin .list-row{gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.hm-map{height:52vh}.hm-pick{height:240px}.hm-acts .btn{min-height:44px}}
 /* แผนเยี่ยมบ้าน (11 Dec 2026) */
+/* home map dashboard (11 Dec 2026): cards, tools over the map on wide screens, above it on phones; right-side tool column */
+.hm-stats{margin:10px 0 4px}
+.hm-stage{position:relative}
+.hm-mapwrap{position:relative}
+.hm-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.hm-tools .select{width:auto;max-width:100%;min-height:40px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;padding:0 10px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-search .input{border:0;box-shadow:none;padding-left:0;min-height:40px;background:transparent;min-width:0}
+.hm-seg{display:inline-flex;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;padding:3px;gap:2px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-seg button{border:0;background:none;border-radius:8px;min-height:34px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink-700,#334155);cursor:pointer}
+.hm-seg button[aria-pressed=true]{background:#111770;color:#fff}
+.hm-side{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;gap:8px}
+.hm-tool{width:40px;height:40px;display:grid;place-items:center;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;box-shadow:0 1px 4px rgba(8,33,51,.18);cursor:pointer;color:#111770}
+.hm-tool[aria-pressed=true]{background:#111770;color:#fff}
+.hm-tool:disabled{opacity:.5}
+.hm-stage.is3d .hm-2d,.hm-stage.is3d .hm-seg,.hm-stage.is3d .hm-search,.hm-stage.is3d [data-hm-st]{display:none}
+.leaflet-tooltip.hm-school-lbl{background:#111770;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.leaflet-tooltip.hm-school-lbl::before{display:none}
+.leaflet-tooltip.hm-lbl{background:#fff;border:0;border-radius:6px;padding:1px 6px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.hm-stage.hm-full{position:fixed;inset:0;z-index:90;background:#fff;padding:8px;display:flex;flex-direction:column}
+.hm-stage.hm-full .hm-mapwrap{flex:1;min-height:0}
+.hm-stage.hm-full .hm-map{height:100%;margin:0}
+body.hm-fs{overflow:hidden}
+body.hm-fs .fb{display:none}
+@media (min-width:900px){
+  .hm-stage>.hm-tools{position:absolute;top:20px;left:56px;right:62px;z-index:2;margin:0;pointer-events:none}
+  .hm-stage>.hm-tools>*{pointer-events:auto}
+  .hm-stage.hm-full>.hm-tools{top:18px;left:64px}
+}
+@media (max-width:640px){.hm-tool{width:44px;height:44px}.hm-seg button{min-height:38px}.hm-tools .select,.hm-search .input{min-height:44px}}
 .hm-plans{display:grid;gap:10px;margin:12px 0}
 .hm-plan{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px;display:grid;gap:6px;min-width:0}
 .hm-plan-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
