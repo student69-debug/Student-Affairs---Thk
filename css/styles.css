@@ -1262,3 +1262,14 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
   #dc-sum{position:sticky;bottom:0;z-index:3;margin:0!important;box-shadow:0 -4px 8px rgba(0,0,0,.06)}
   #dc-allpass,#dc-clear{min-height:44px}
 }
+/* แผนที่บ้านนักเรียน (care → เยี่ยมบ้าน, 11 Dec 2026): own stacking context so Leaflet's panes stay under dialogs / the top bar */
+.hm-map{position:relative;z-index:0;isolation:isolate;height:min(60vh,520px);border-radius:12px;overflow:hidden;border:1px solid var(--line,#e2e8f0);background:#eef2f7;margin:10px 0}
+.hm-pick{height:300px}
+.hm-legend{display:flex;flex-wrap:wrap;gap:6px}
+.hm-pin{background:none;border:0}
+.hm-pop{display:grid;gap:6px;min-width:210px;font-family:inherit}
+.hm-acts{display:flex;flex-wrap:wrap;gap:6px}
+.hm-acts .btn{min-height:40px}
+.hm-acts a.btn{color:#fff;text-decoration:none}
+.hm-nopin .list-row{gap:8px;flex-wrap:wrap}
+@media (max-width:640px){.hm-map{height:52vh}.hm-pick{height:240px}.hm-acts .btn{min-height:44px}}

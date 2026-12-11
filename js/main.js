@@ -507,6 +507,8 @@
     'counsel-record': (el) => Apps.get('counsel').openRecord(S(el)),
     'care-screen': (el) => Apps.get('care').openScreen(S(el)),
     'care-visit': (el) => Apps.get('care').openVisit(S(el)),
+    'home-pin': (el) => HomeMap.pinDialog(S(el)),
+    'school-pin': () => HomeMap.schoolDialog(),
     'care-need': (el) => Apps.get('care').openNeed(S(el)),
     'care-referral': (el) => Apps.get('care').openReferral(S(el)),
     'care-health': (el) => Apps.get('care').openHealth(S(el)),
