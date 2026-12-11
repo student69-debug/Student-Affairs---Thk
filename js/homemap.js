@@ -10,7 +10,7 @@
   const navUrl = (h) => `https://www.google.com/maps/dir/?api=1&destination=${Number(h.lat).toFixed(6)},${Number(h.lng).toFixed(6)}`;
   const framed = () => { try { return window.top !== window.self; } catch (e) { return true; } };
 
-  let leaflet;
+  let leaflet, cur = null; // cur = { L, map, layer } of the room map on screen
   function loadLeaflet() {
     if (window.L) return Promise.resolve(window.L);
     if (leaflet) return leaflet;
@@ -50,6 +50,7 @@
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
         <div id="hm-map" class="hm-map" role="region" aria-label="แผนที่บ้านนักเรียน"><div class="muted small" style="padding:16px">กำลังโหลดแผนที่…</div></div>
         <p class="muted small">สีบ้านตามการเยี่ยมครั้งล่าสุดในปีการศึกษานี้ · แตะบ้านเพื่อดูชื่อ นำทาง หรือบันทึกเยี่ยมบ้าน · พิกัดบ้านเห็นเฉพาะครูที่ดูแลนักเรียนคนนั้น</p>
+        ${plansHtml(pick, st)}
         ${noPin.length ? `<details class="hm-nopin"><summary>นักเรียนที่ยังไม่มีพิกัดบ้าน (${noPin.length})</summary><div class="list">${noPin.map((s) => `<div class="list-row"><div class="grow">${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}</div>
           ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}ปักหมุดบ้าน</button>` : ''}</div>`).join('')}</div></details>` : ''}
       </div></div>`;
@@ -61,6 +62,7 @@
     if (!el.isConnected) return;
     el.innerHTML = '';
     const [g, r] = el.closest('#hm-card').dataset.room.split('/'), hm = homes(), map = baseMap(L, el), pts = [];
+    cur = { L, map, layer: L.layerGroup().addTo(map) };
     const school = Store.s.schoolLoc;
     if (school) { L.marker([school.lat, school.lng], { icon: schoolIcon(L), title: 'โรงเรียน' }).addTo(map).bindPopup('<b>โรงเรียน</b>'); pts.push([school.lat, school.lng]); }
     roomStudents(g, r).forEach((s) => {
@@ -70,11 +72,12 @@
         <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}</div>
         <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
           <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
-          ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button>` : ''}</div></div>`;
+          ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button><button class="btn primary sm" data-action="visit-plan" data-grade="${esc(s.grade)}" data-room="${esc(s.room)}" data-student="${esc(s.id)}">${icon('list-plus', 'i16')}เพิ่มในแผนเยี่ยม</button>` : ''}</div></div>`;
       L.marker([h.lat, h.lng], { icon: houseIcon(L, tone), title: UI.fullName(s) + ' · ' + label, keyboard: true }).addTo(map).bindPopup(pop);
       pts.push([h.lat, h.lng]);
     });
     map.on('popupopen', () => UI.refreshIcons());
+    root.querySelectorAll('[data-hm-plan]').forEach((b) => b.addEventListener('click', () => { drawPlan(b.dataset.hmPlan); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
     if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 });
     else if (pts.length) map.setView(pts[0], 16);
     else map.setView([13.75, 100.5], 6); // Thailand, until the school position is set
@@ -151,5 +154,84 @@
       onSave: async (p) => { await Store.saveSettings({ schoolLoc: { lat: p.lat, lng: p.lng } }); App.render(); } });
   }
 
-  window.HomeMap = { html, mount, pinDialog, schoolDialog, status, navUrl };
+
+  /* ---- แผนเยี่ยมบ้าน (round 2, 11 Dec 2026): one room, one day, ordered homes; progress = visits recorded on / after the day ---- */
+  const bkkDay = (d) => new Date(new Date(d).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+  const visitedOn = (sid, day) => (D().care.visits || []).some((v) => v.studentId === sid && bkkDay(v.at) >= day);
+  const canPlan = (g, r) => Store.canPhoto({ grade: Number(g), room: Number(r) });
+  const km = (a, b) => { const R = 6371, t = Math.PI / 180, dl = (b.lat - a.lat) * t, dn = (b.lng - a.lng) * t;
+    const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  // shortcut: nearest-next-home from the school (no road distances, no manual reordering); good enough for ≤25 homes of one room
+  function order(ids) {
+    const hm = homes(), pinned = ids.filter((id) => hm.has(id)), rest = ids.filter((id) => !hm.has(id)), out = [];
+    let at = Store.s.schoolLoc || (pinned.length ? hm.get(pinned[0]) : null);
+    while (pinned.length) { let bi = 0; pinned.forEach((id, i) => { if (km(at, hm.get(id)) < km(at, hm.get(pinned[bi]))) bi = i; }); at = hm.get(pinned[bi]); out.push(pinned.splice(bi, 1)[0]); }
+    return out.concat(rest);
+  }
+  // Google Maps takes up to 9 stops between start and end: split long plans into legs of 10 homes; start = where the phone is
+  function routeLinks(plan) {
+    const hm = homes(), todo = plan.stops.filter((id) => hm.has(id) && !visitedOn(id, plan.day)).map((id) => hm.get(id)), out = [];
+    const ll = (h) => `${Number(h.lat).toFixed(6)},${Number(h.lng).toFixed(6)}`;
+    for (let i = 0; i < todo.length; i += 10) {
+      const leg = todo.slice(i, i + 10), dest = leg.pop();
+      out.push(`https://www.google.com/maps/dir/?api=1${i ? '&origin=' + ll(todo[i - 1]) : ''}&destination=${ll(dest)}${leg.length ? '&waypoints=' + encodeURIComponent(leg.map(ll).join('|')) : ''}&travelmode=driving`);
+    }
+    return out;
+  }
+  function plansHtml(pick, st) {
+    const t = bkkDay(Date.now()), byId = new Map(st.map((s) => [s.id, s])), hm = homes();
+    const list = (D().care.visitPlans || []).filter((p) => p.grade === Number(pick.grade) && p.room === Number(pick.room));
+    const up = list.filter((p) => p.day >= t).sort((a, b) => a.day.localeCompare(b.day)), past = list.filter((p) => p.day < t).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 5);
+    const row = (p) => {
+      const done = p.stops.filter((id) => visitedOn(id, p.day)).length, links = routeLinks(p), mine = canPlan(p.grade, p.room);
+      return `<div class="hm-plan"><div class="hm-plan-head"><b>${fmtDate(p.day)}</b>${p.day === t ? ' <span class="badge blue">วันนี้</span>' : ''}
+          <span class="badge ${done === p.stops.length ? 'green' : 'amber'}">เยี่ยมแล้ว ${done} / ${p.stops.length} บ้าน</span>${p.note ? `<span class="muted small">${esc(p.note)}</span>` : ''}</div>
+        <ol class="hm-stops">${p.stops.map((id) => { const s = byId.get(id); return `<li>${s ? esc(UI.fullName(s)) : esc(id)}${visitedOn(id, p.day) ? ' <span class="badge green">เยี่ยมแล้ว</span>' : ''}${hm.has(id) ? '' : ' <span class="muted small">(ยังไม่มีพิกัด)</span>'}</li>`; }).join('')}</ol>
+        <div class="hm-acts">${links.map((u, i) => `<a class="btn green sm" href="${esc(u)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}เปิดเส้นทาง${links.length > 1 ? ' ช่วง ' + (i + 1) : ''}</a>`).join('')}
+          <button type="button" class="btn blue sm" data-hm-plan="${esc(p.id)}">${icon('map', 'i16')}ดูบนแผนที่</button>
+          ${mine ? `<button class="btn amber sm" data-action="visit-plan" data-plan="${esc(p.id)}">${icon('pencil', 'i16')}แก้แผน</button>` : ''}
+          ${mine && (Store.isAdmin() || p.byUser === Store.profile.id) ? `<button class="btn ghost sm" data-action="visit-plan-del" data-plan="${esc(p.id)}" aria-label="ลบแผน">${icon('trash-2', 'i16')}</button>` : ''}</div>
+        <div class="muted small">วางแผนโดย ${esc(p.by || '')}</div></div>`;
+    };
+    return `<div class="hm-plans"><div class="actions" style="justify-content:space-between"><h4 style="margin:0;font-size:15px">แผนเยี่ยมบ้าน</h4>
+        ${canPlan(pick.grade, pick.room) ? `<button class="btn primary sm" data-action="visit-plan" data-grade="${pick.grade}" data-room="${pick.room}">${icon('list-plus', 'i16')}สร้างแผนเยี่ยม</button>` : ''}</div>
+      ${up.length ? up.map(row).join('') : '<p class="muted small">ยังไม่มีแผนที่จะถึง · กด "สร้างแผนเยี่ยม" เลือกบ้านที่จะไปในวันเดียวกัน ระบบเรียงลำดับตามระยะทางจากโรงเรียนให้</p>'}
+      ${past.length ? `<details><summary class="muted small">แผนที่ผ่านมา (${past.length})</summary>${past.map(row).join('')}</details>` : ''}</div>`;
+  }
+  function drawPlan(id) {
+    const p = (D().care.visitPlans || []).find((x) => x.id === id); if (!p || !cur) return;
+    const { L, map, layer } = cur, hm = homes(), pts = []; layer.clearLayers();
+    if (Store.s.schoolLoc) pts.push([Store.s.schoolLoc.lat, Store.s.schoolLoc.lng]);
+    p.stops.filter((sid) => hm.has(sid)).forEach((sid, i) => {
+      const h = hm.get(sid), done = visitedOn(sid, p.day); pts.push([h.lat, h.lng]);
+      L.marker([h.lat, h.lng], { icon: L.divIcon({ className: 'hm-pin', iconSize: [26, 26], iconAnchor: [13, 13], html: `<span class="hm-num${done ? ' done' : ''}">${i + 1}</span>` }), zIndexOffset: 1000, keyboard: false }).addTo(layer);
+    });
+    if (pts.length > 1) { L.polyline(pts, { color: '#111770', weight: 3, dashArray: '6 6' }).addTo(layer); map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 }); }
+  }
+  function planDialog(el) {
+    const old = el.dataset.plan ? (D().care.visitPlans || []).find((x) => x.id === el.dataset.plan) : null;
+    const g = old ? old.grade : Number(el.dataset.grade), r = old ? old.room : Number(el.dataset.room);
+    if (!canPlan(g, r)) { toast('ไม่มีสิทธิ์วางแผนเยี่ยมบ้านห้องนี้'); return; }
+    const hm = homes(), st = roomStudents(g, r), on = new Set(old ? old.stops : el.dataset.student ? [el.dataset.student] : []);
+    const sorted = [...st.filter((s) => hm.has(s.id)), ...st.filter((s) => !hm.has(s.id))];
+    const tomorrow = bkkDay(Date.now() + 86400e3);
+    dialog({ title: (old ? 'แก้แผนเยี่ยมบ้าน' : 'สร้างแผนเยี่ยมบ้าน') + ` · ม.${g}/${r}`, size: 'lg', submitLabel: 'บันทึกแผน', body: `<div class="form-grid">
+        <div class="field"><label>วันที่จะไปเยี่ยม</label><input class="input" type="date" name="day" required value="${esc(old ? old.day : tomorrow)}"></div>
+        <div class="field"><label>หมายเหตุ (ไม่บังคับ)</label><input class="input" name="note" maxlength="500" value="${esc(old && old.note || '')}" placeholder="เช่น ไปกับครูอีกท่าน · รถโรงเรียน"></div>
+        <div class="field full"><label>บ้านที่จะไป (1–25 คน) · ระบบเรียงลำดับตามระยะทางจากโรงเรียนเมื่อบันทึก</label>
+          <div class="hm-pickl">${sorted.map((s) => { const k = status(s.id).key; return `<label class="hm-chk"><input type="checkbox" name="stop" value="${esc(s.id)}" ${on.has(s.id) ? 'checked' : ''}>
+            <span>${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}</span> <span class="badge ${ST[k][0]}">${ST[k][1]}</span>${hm.has(s.id) ? '' : ' <span class="muted small">ยังไม่มีพิกัด</span>'}</label>`; }).join('')}</div></div></div>`,
+      onSubmit: async (v, f) => {
+        const ids = [...f.querySelectorAll('[name=stop]:checked')].map((x) => x.value);
+        if (!ids.length || ids.length > 25) { toast('เลือกนักเรียน 1–25 คน'); return false; }
+        await Store.visitPlanSave({ id: old ? old.id : null, grade: g, room: r, day: v.day, note: (v.note || '').trim(), stops: order(ids) });
+        toast('บันทึกแผนเยี่ยมบ้านแล้ว'); App.render();
+      } });
+  }
+  async function planDelete(id) {
+    if (!(await UI.confirm('ลบแผนเยี่ยมบ้านนี้? (บันทึกเยี่ยมบ้านที่ทำไปแล้วไม่หาย)', { tone: 'danger', ok: 'ลบแผน' }))) return;
+    await Store.visitPlanDelete(id); toast('ลบแผนแล้ว'); App.render();
+  }
+
+  window.HomeMap = { html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();

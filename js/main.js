@@ -509,6 +509,8 @@
     'care-visit': (el) => Apps.get('care').openVisit(S(el)),
     'home-pin': (el) => HomeMap.pinDialog(S(el)),
     'school-pin': () => HomeMap.schoolDialog(),
+    'visit-plan': (el) => HomeMap.planDialog(el),
+    'visit-plan-del': (el) => HomeMap.planDelete(el.dataset.plan),
     'care-need': (el) => Apps.get('care').openNeed(S(el)),
     'care-referral': (el) => Apps.get('care').openReferral(S(el)),
     'care-health': (el) => Apps.get('care').openHealth(S(el)),

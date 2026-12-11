@@ -297,6 +297,25 @@ const tests = {
     await Store.homePinSet('40002', { lat: 14.2, lng: 100.7, accuracy: 8, source: 'gps' });
     assert.ok(calls[0].table.startsWith('rpc:home_pin_set:') && calls[0].table.includes('"p_student":"40002"') && calls[0].table.includes('"p_source":"gps"'));
   },
+  'visit plan (11 Dec 2026): nearest home first, unpinned last, route skips visited homes, splits after 10, names escaped': () => {
+    const H = ctx.HomeMap;
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
+    Store.data.settings.schoolLoc = { lat: 14.0, lng: 100.0 };
+    const ids = Array.from({ length: 13 }, (_, i) => String(50001 + i));
+    Store.data.students = ids.map((id, i) => ({ id, prefix: 'ด.ช.', first: i ? 'ก' + i : '<i>z', last: 'ข', grade: 1, room: 9, no: i + 1, status: 'studying' }));
+    // home i is (i+1) km-ish north of the school, listed far-to-near; the last student has no pin
+    Store.data.care.homes = ids.slice(0, 12).map((id, i) => ({ studentId: id, lat: 14.0 + (12 - i) * 0.01, lng: 100.0 }));
+    Store.data.care.visits = [{ id: 'v', studentId: ids[11], at: '2026-12-12T03:00:00Z', flags: [] }];
+    const o = H.order(ids);
+    assert.equal(o[0], ids[11]); assert.equal(o[11], ids[0]); assert.equal(o[12], ids[12]);
+    const links = H.routeLinks({ stops: o, day: '2026-12-12' });
+    assert.equal(links.length, 2); // 11 pinned homes not yet visited → 10 + 1
+    assert.ok(!links[0].includes('origin=') && links[1].includes('origin=') && decodeURIComponent(links[0]).split('|').length === 9);
+    Store.data.care.visitPlans = [{ id: 'p1', grade: 1, room: 9, day: '2099-01-01', stops: o, note: '<b>n', by: 'y', byUser: 't' }];
+    const h = H.html({ grade: 1, room: 9 });
+    assert.match(h, /เยี่ยมแล้ว 0 \/ 13 บ้าน/); assert.doesNotMatch(h, /<i>z|<b>n/); assert.match(h, /data-action="visit-plan-del" data-plan="p1"/);
+    Store.data.settings.schoolLoc = null; Store.data.care.visitPlans = []; Store.data.care.homes = [];
+  },
   'leave: step 1 button for the homeroom teacher, grade head stands in, admin never; step 2 never the same person': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก, ครู ข', status: 'studying', mine: true }];
@@ -1109,14 +1128,14 @@ const tests = {
     Store.profile = { id: 'u', role: 'teacher', name: 'x', apps: { drugs: false } };
     await Store.load();
     const tables = calls.map((c) => c.table);
-    for (const t of ['care_visit_rooms', 'student_homes', 'survey_rounds', 'survey_responses', 'nurse_health', 'grade_staff', 'drug_cases']) assert.ok(!tables.includes(t), 'not at sign-in: ' + t);
+    for (const t of ['care_visit_rooms', 'student_homes', 'care_visit_plans', 'survey_rounds', 'survey_responses', 'nurse_health', 'grade_staff', 'drug_cases']) assert.ok(!tables.includes(t), 'not at sign-in: ' + t);
     assert.ok(!tables.includes('rpc:nurse_now:null'), 'no resting board at sign-in');
     for (const t of ['behavior_records', 'care_screenings', 'nurse_visits', 'leave_requests']) assert.ok(tables.includes(t), 'home needs ' + t);
     assert.equal(Store.data.care.visitRooms, undefined, 'not loaded is not the same as empty');
     assert.equal(Store.ensurePage(''), null, 'home: nothing more to load');
     calls = [];
     await Store.ensurePage('apps/care');
-    assert.deepEqual(calls.map((c) => c.table).sort(), ['care_visit_rooms', 'student_homes', 'survey_responses', 'survey_rounds']);
+    assert.deepEqual(calls.map((c) => c.table).sort(), ['care_visit_plans', 'care_visit_rooms', 'student_homes', 'survey_responses', 'survey_rounds']);
     assert.equal(Store.ensurePage('apps/care'), null, 'loaded once');
     assert.ok(Array.isArray(Store.data.care.visitRooms));
     calls = [];
