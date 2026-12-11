@@ -190,5 +190,51 @@
     root.querySelector('[data-vr=csv]').addEventListener('click', () => { if (need()) csv(f0); });
     UI.hydratePhotos(root);
   }
-  window.VisitReport = { TYPES, html, bind, build, content, sheet, filters };
+
+  /* ---- คลังรูปภาพ (round 4, 11 Dec 2026): every home-visit photo of the rooms the person looks after, newest first ---- */
+  const PAGE = 48;
+  function photos(q) {
+    const allowed = new Set(rooms().map((r) => r.grade * 100 + r.room)), g = /^\d$/.test(q.gg || '') ? q.gg : '', r = g && /^\d+$/.test(q.gr || '') ? q.gr : '';
+    const from = /^\d{4}-\d\d-\d\d$/.test(q.gfrom || '') ? q.gfrom : '', to = /^\d{4}-\d\d-\d\d$/.test(q.gto || '') ? q.gto : '', t = String(q.gq || '').trim().toLowerCase();
+    const out = [];
+    (D().care.visits || []).forEach((v) => {
+      const s = Store.student(v.studentId); if (!s || !allowed.has(s.grade * 100 + s.room)) return;
+      if ((g && String(s.grade) !== g) || (r && String(s.room) !== r) || (from && day(v.at) < from) || (to && day(v.at) > to)) return;
+      if (t && !(String(s.id).includes(t) || UI.fullName(s).toLowerCase().includes(t))) return;
+      [v.photo, ...(v.photos || [])].filter(Boolean).forEach((p) => out.push({ p, v, s }));
+    });
+    return { list: out.sort((a, b) => String(b.v.at).localeCompare(String(a.v.at))), g, r, from, to, t: q.gq || '' };
+  }
+  function galleryHtml(q) {
+    const F = photos(q), rs = rooms(), grades = [...new Set(rs.map((x) => x.grade))].sort((a, b) => a - b), n = Math.max(PAGE, Number(q.gn) || PAGE);
+    const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`;
+    const shown = F.list.slice(0, n), students = new Set(F.list.map((x) => x.s.id)).size;
+    return `<div class="card"><div class="card-head"><h3>${icon('images', 'i16')} คลังรูปภาพเยี่ยมบ้าน</h3><span class="muted small">${F.list.length.toLocaleString()} รูป · ${students.toLocaleString()} คน</span></div><div class="card-body">
+      <form class="form-grid vg-form" data-vg-form>
+        <div class="field"><label>ค้นหาชื่อ / รหัส</label><input class="input" type="search" name="gq" value="${esc(F.t)}" placeholder="พิมพ์แล้วกด Enter"></div>
+        <div class="field"><label>ระดับชั้น</label><select class="select" name="gg">${opt('', 'ทุกระดับ', F.g)}${grades.map((x) => opt(x, 'ม.' + x, F.g)).join('')}</select></div>
+        <div class="field"><label>ห้อง</label><select class="select" name="gr" ${F.g ? '' : 'disabled'}>${opt('', 'ทุกห้อง', F.r)}${rs.filter((x) => String(x.grade) === F.g).map((x) => opt(x.room, 'ม.' + x.grade + '/' + x.room, F.r)).join('')}</select></div>
+        <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" name="gfrom" value="${esc(F.from)}"></div>
+        <div class="field"><label>ถึงวันที่</label><input class="input" type="date" name="gto" value="${esc(F.to)}"></div></form>
+      ${shown.length ? `<div class="vg-grid">${shown.map((x, i) => `<figure class="vg-tile"><button type="button" class="vg-pic" data-vg-open="${i}" aria-label="${esc('ดูรูป ' + UI.fullName(x.s))}">${UI.picImg('visit-photos', x.p, `alt="${esc('รูปเยี่ยมบ้าน ' + UI.fullName(x.s))}" loading="lazy"`)}</button>
+          <figcaption><button type="button" class="vg-name" data-action="home-detail" data-student="${esc(x.s.id)}">${esc(UI.fullName(x.s))}</button><span class="muted small">ม.${esc(x.s.grade)}/${esc(x.s.room)} · ${fmtDate(x.v.at)}</span></figcaption></figure>`).join('')}</div>
+        ${F.list.length > n ? `<div class="vr-acts" style="justify-content:center"><button type="button" class="btn blue" data-vg-more>${icon('chevrons-down', 'i16')}ดูเพิ่มอีก ${Math.min(PAGE, F.list.length - n)} รูป</button></div>` : ''}`
+        : UI.empty('ยังไม่มีรูปเยี่ยมบ้าน · แนบรูปได้ในขั้นที่ 6 ของแบบบันทึกเยี่ยมบ้าน', 'images')}</div></div>`;
+  }
+  function bindGallery(root, q) {
+    const form = root.querySelector('[data-vg-form]'); if (!form) return;
+    const F = photos(q), n = Math.max(PAGE, Number(q.gn) || PAGE);
+    const go = (patch) => { const v = { ...Object.fromEntries(new FormData(form)), ...patch }; location.hash = Apps.hashOf('#/apps/care', { tab: 'vgallery', gq: v.gq, gg: v.gg, gr: v.gg ? v.gr : '', gfrom: v.gfrom, gto: v.gto, gn: v.gn && v.gn > PAGE ? v.gn : '' }); };
+    form.addEventListener('change', (e) => { if (e.target.name !== 'gq') go(e.target.name === 'gg' ? { gr: '' } : {}); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); go({}); });
+    form.gq.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go({}); } });
+    const more = root.querySelector('[data-vg-more]'); if (more) more.addEventListener('click', () => go({ gn: n + PAGE }));
+    root.querySelectorAll('[data-vg-open]').forEach((b) => b.addEventListener('click', () => {
+      const x = F.list[Number(b.dataset.vgOpen)], img = b.querySelector('img'); if (!x || !img || !img.src) return;
+      UI.dialog({ title: UI.fullName(x.s) + ' · ' + fmtDate(x.v.at), size: 'lg', footer: `<button type="button" class="btn primary" data-action="home-detail" data-student="${esc(x.s.id)}" data-close>ดูรายละเอียดนักเรียน</button><button type="button" class="btn ghost" data-close>ปิด</button>`,
+        body: `<img class="photo-full" src="${esc(img.src)}" alt="${esc('รูปเยี่ยมบ้าน ' + UI.fullName(x.s))}"><p class="muted small" style="text-align:center">ม.${esc(x.s.grade)}/${esc(x.s.room)} · เยี่ยมโดย ${esc(x.v.by || '')}</p>` });
+    }));
+    UI.hydratePhotos(root);
+  }
+  window.VisitReport = { TYPES, html, bind, galleryHtml, bindGallery, photos, build, content, sheet, filters };
 })();

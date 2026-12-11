@@ -231,6 +231,19 @@ const tests = {
       const fam = VR.content(VR.filters({ rt: 'family' }), R)[1]; assert.ok(fam.some((r) => r.includes('ต่ำกว่า 5,000')));
     } finally { s0.first = saved; cc.visits.splice(cc.visits.findIndex((x) => x.id === 'vr1'), 1); }
   },
+  'visit photo gallery (11 Dec 2026): every photo of reachable students newest first, filters, names escaped': () => {
+    const VR = ctx.VisitReport, cc = ctx.Apps.get('care').c(); cc.visits = cc.visits || [];
+    const s0 = VR.build(VR.filters({})).st[0], saved = s0.first; s0.first = '<img src=x>';
+    cc.visits.push({ id: 'vg1', studentId: s0.id, at: '2026-12-01T05:00:00Z', by: 'ครู', note: '', photo: s0.id + '/1000001.jpg', photos: [s0.id + '/1000002.jpg'], flags: [] },
+      { id: 'vg2', studentId: s0.id, at: '2026-12-05T05:00:00Z', by: 'ครู', note: '', photo: s0.id + '/1000003.jpg', flags: [] });
+    try {
+      const all = VR.photos({}).list.filter((x) => x.s.id === s0.id);
+      assert.equal(all.length, 3); assert.equal(all[0].p, s0.id + '/1000003.jpg', 'newest first');
+      assert.equal(VR.photos({ gfrom: '2026-12-03' }).list.filter((x) => x.s.id === s0.id).length, 1);
+      assert.equal(VR.photos({ gq: 'zzz-nobody' }).list.length, 0);
+      const h = VR.galleryHtml({}); assert.ok(!h.includes('<img src=x>')); assert.match(h, /data-pic="visit-photos:/);
+    } finally { s0.first = saved; ['vg1', 'vg2'].forEach((id) => cc.visits.splice(cc.visits.findIndex((x) => x.id === id), 1)); }
+  },
   'student picker card: numbers only for own students, every value escaped': () => {
     const c = ctx.UI.studentCard;
     const own = c({ id: '30001', first: '<b>', last: 'x', prefix: '', grade: 4, room: 1, mine: true, guardian: '<i>', guardianPhone: '081-234-5678', fatherPhone: '0899999999' });

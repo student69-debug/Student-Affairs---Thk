@@ -1555,3 +1555,12 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
 .vr-chart{max-width:520px}
 @media (max-width:900px){.vr-wrap{grid-template-columns:1fr}.vr-types .card-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.vr-types .card-body{grid-template-columns:1fr}}
+
+/* คลังรูปภาพเยี่ยมบ้าน (11 Dec 2026) */
+.vg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
+.vg-tile{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white)}
+.vg-pic{display:block;width:100%;padding:0;border:0;background:var(--ink-50);cursor:zoom-in}
+.vg-pic img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.vg-tile figcaption{display:flex;flex-direction:column;gap:2px;padding:8px 10px}
+.vg-name{border:0;background:none;padding:0;text-align:left;font:600 14px var(--font-display);color:var(--navy-700);cursor:pointer;min-height:24px;overflow-wrap:anywhere}
+@media (max-width:640px){.vg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
