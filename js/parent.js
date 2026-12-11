@@ -197,7 +197,7 @@
     root.querySelectorAll('[data-pv-pk]').forEach((b) => b.addEventListener('click', () => {
       const kind = b.dataset.pvPk, id = b.dataset.id;
       UI.dialog({ title: 'ส่งรูป' + PK_KIND[kind], submitLabel: 'ส่งให้หัวหน้าระดับ',
-        body: `<div class="field"><label>รูปตอน${PK_KIND[kind]} <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+        body: `<div class="field"><label>รูปตอน${PK_KIND[kind]} <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div>
           <img id="pk-prev" class="lf-big" alt="รูปที่จะส่ง" hidden></div>
           <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="เช่น รายงานตัวที่ห้องปกครอง 07:30 น."></div>`,
         onSubmit: async (v, form) => {
@@ -439,7 +439,7 @@
         <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${Object.entries(LC()).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
         <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ มีพวงกุญแจ"></div>
         <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น โรงอาหาร โต๊ะริมหน้าต่าง"></div>
-        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div>
           <img id="lf-prev" class="lf-big" alt="รูปสิ่งของ" hidden></div></div>
         <div class="notice">${icon('info', 'i16')}<span>บันทึกแล้วนำของไปส่งที่<b>ห้องปกครอง</b> ครูจะกด "รับของแล้ว" และแจ้งกลับมาที่หน้านี้</span></div>`,
       onSubmit: async (v, form) => {

@@ -146,7 +146,7 @@
         <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${catOpts('', false)}</select></div>
         <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ เคสลายการ์ตูน"></div>
         <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น ห้อง 2305 ใต้โต๊ะ"></div>
-        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required>
+        <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div>
           <img id="lf-prev" class="lf-big" alt="รูปสิ่งของ" hidden></div></div>
         <div class="notice">${icon('info', 'i16')}<span>${keep ? 'คุณเป็นครูห้องปกครอง ของจะขึ้นหน้ารวมรูปทันที และแจ้งนักเรียนทุกคน' : 'บันทึกแล้วนำของไปส่งที่<b>ห้องปกครอง</b> ครูห้องปกครองกด "รับของแล้ว" ของจึงขึ้นให้นักเรียนเห็น'}</span></div>`,
       onSubmit: async (v, form) => {
@@ -171,7 +171,7 @@
       body: `<div class="lf-mini">${UI.picImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(CATS[x.category] || '')}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
         <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
         <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
-        <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input type="file" name="photo" accept="image/*" capture="environment" required></div>
+        <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div></div>
         <img id="lf-prev" alt="รูปตอนส่งของคืน" hidden class="lf-big">
         <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="ไม่บังคับ เช่น ตรวจบัตรนักเรียนแล้ว"></div>
         <div class="notice">${icon('info', 'i16')}<span>ตรวจชื่อและรูปนักเรียนให้ตรง แล้วกด <b>ยืนยันการรับของคืน</b> = เสร็จสิ้น นักเรียนไม่ต้องกดอะไร</span></div>`,

@@ -348,7 +348,20 @@
         c.toBlob((b) => (b ? resolve(b) : reject(new Error('แปลงรูปไม่ได้'))), 'image/jpeg', quality);
         URL.revokeObjectURL(img.src);
       };
-      img.onerror = () => reject(new Error('อ่านไฟล์รูปไม่ได้'));
+      // iPhone (user, 11 Dec 2026: "ios … ไม่สามารถแนบภาพได้"): an HEIC / very large photo may fail in <img>; try createImageBitmap,
+      // then send a JPEG under 5 MB as it is, before giving up
+      img.onerror = async () => {
+        URL.revokeObjectURL(img.src);
+        try {
+          const bm = await createImageBitmap(file), r = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+          c.width = Math.round(bm.width * r); c.height = Math.round(bm.height * r);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
+          c.toBlob((b) => (b ? resolve(b) : reject(new Error('แปลงรูปไม่ได้'))), 'image/jpeg', quality);
+        } catch (e) {
+          if (/^image\/jpe?g$/.test(file.type) && file.size <= 5 * 1024 * 1024) resolve(file);
+          else reject(new Error('อ่านไฟล์รูปนี้ไม่ได้ · ลองถ่ายรูปใหม่ หรือเลือกรูปอื่น (ไฟล์ JPG / PNG)'));
+        }
+      };
       img.src = URL.createObjectURL(file);
     });
   }

@@ -1250,6 +1250,10 @@ const tests = {
     assert.equal((bar.match(/<button /g) || []).length, 5); assert.match(bar, /class="tb-main"/); assert.match(bar, /data-pv-leave="69101"/);
     assert.match(bar, /data-pv-care="69101"/); assert.doesNotMatch(bar, /data-pv-bell|แจ้งเตือน/);
   },
+  'iPhone photo attach (11 Dec 2026): found-item / hand-back / ปค.04 photo inputs do not force the camera; an unreadable photo falls back before failing': () => {
+    for (const f of ['parent.js', 'lost.js']) assert.doesNotMatch(read(f), /capture="environment"/, f);
+    const ui = read('ui.js'); assert.match(ui, /createImageBitmap\(file\)/); assert.match(ui, /file\.size <= 5 \* 1024 \* 1024\) resolve\(file\)/);
+  },
   'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];
     const h = Pages.mHomeHtml();
