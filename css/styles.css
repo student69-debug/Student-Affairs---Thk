@@ -1313,3 +1313,42 @@ body.hm-fs .fb{display:none}
 .hm-chk input{width:20px;height:20px}
 .hm-num{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#111770;color:#fff;font:700 13px/1 sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .hm-num.done{background:#16a34a}
+
+/* ---------- Design refresh (11 Dec 2026, user: "ใช้ skill ui-ux-pro-max ปรับหน้าตาทั้งเว็บ"): Minimalism & Swiss app shell,
+   school navy / red and Kanit / Sarabun kept. Rules applied: body 16 px, muted text ≥ 4.5:1, visible focus outline on every control,
+   hover feedback 150–300 ms, cursor on everything clickable, softer canvas / lines / shadows, reduced motion respected. ---------- */
+:root{--ink-400:#64707E;--bg-app:#F4F6FB;--line:#E3E7EF;--line-soft:#EEF1F6;--radius-sm:8px;--radius-md:10px;--radius-lg:14px;--dur:180ms;
+--shadow-1:0 1px 2px rgba(17,23,112,.04),0 1px 3px rgba(8,33,51,.04);
+--shadow-2:0 8px 20px rgba(17,23,112,.08),0 2px 4px rgba(8,33,51,.05)}
+body{font-size:16px;background:var(--bg-app)}
+:focus-visible{outline:2px solid var(--navy-600);outline-offset:2px;box-shadow:none}
+.input:focus-visible,.select:focus-visible,.textarea:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+[data-action],[data-href],summary,[role=button],label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
+.card{border-color:var(--line)}
+.card-head{border-bottom-color:var(--line)}
+.card-head h3{font-weight:600}
+.topbar{border-bottom-color:var(--line)}
+.nav a{border-radius:var(--radius-sm);transition:background var(--dur) var(--ease-out),color var(--dur)}
+.nav a.active{background:rgba(255,255,255,.14);font-weight:500}
+.btn{transition:background var(--dur) var(--ease-out),border-color var(--dur),color var(--dur),box-shadow var(--dur)}
+.btn.primary,.btn.accent,.btn.blue,.btn.green,.btn.amber{box-shadow:0 1px 2px rgba(8,33,51,.14)}
+.btn.primary:hover,.btn.accent:hover,.btn.blue:hover,.btn.green:hover,.btn.amber:hover{box-shadow:0 4px 12px rgba(8,33,51,.18)}
+.btn.secondary{border-color:var(--line)}
+.icon-btn{transition:background var(--dur)}
+a.stat.link{transition:box-shadow var(--dur),border-color var(--dur),transform var(--dur)}
+a.stat.link:hover{border-color:var(--navy-300);box-shadow:var(--shadow-2);transform:translateY(-2px)}
+.stat .ic{width:38px;height:38px;border-radius:var(--radius-md)}
+.stat .val{letter-spacing:-.01em}
+.tbl th{background:#F7F8FC;border-bottom-color:var(--line)}
+.tbl td{border-bottom-color:var(--line-soft)}
+.tbl tbody tr td{transition:background var(--dur)}
+.tabs{box-shadow:inset 0 -1px 0 var(--line)}
+.tabs button{transition:color var(--dur),border-color var(--dur)}
+.tabs button.on{font-weight:600}
+.chip{border-color:var(--line);transition:background var(--dur),border-color var(--dur)}
+.chip:hover{border-color:var(--navy-300)}
+.input,.select,.textarea{border-color:#CDD3DD;transition:border-color var(--dur),box-shadow var(--dur)}
+.input:hover:not(:focus):not(:disabled),.select:hover:not(:focus):not(:disabled),.textarea:hover:not(:focus):not(:disabled){border-color:var(--navy-300)}
+.list-row{border-bottom-color:var(--line-soft)}
+.notice{border-radius:var(--radius-md)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}a.stat.link:hover{transform:none}}
