@@ -1028,7 +1028,7 @@ const tests = {
     F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
     const h = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
     assert.match(h, /fg-day fg-absent[^"]*" data-fg-day="2026-12-07"/, 'own status colours the day');
-    assert.match(h, /data-fg-day="2026-12-08"/); assert.match(h, /class="fg-legend"/);
+    assert.match(h, /data-fg-day="2026-12-08"/); assert.match(h, /class="fg-legend"/); assert.doesNotMatch(h, /วันทำการที่ยังไม่บันทึก/, 'not on a homeroom teacher\'s page');
     const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
     assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/); assert.match(d, /ที่ปรึกษา ม\.2\/&lt;i&gt;3/, 'homeroom shown, escaped');
     assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
