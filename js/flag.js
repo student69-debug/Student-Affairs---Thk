@@ -27,6 +27,18 @@
   const writeGrades = () => (Store.isAdmin() ? [1, 2, 3, 4, 5, 6] : Store.myGrades().map(Number));
   const viewGrades = () => (Store.readsAll() ? [1, 2, 3, 4, 5, 6] : [...new Set([...Store.myGrades().map(Number), ...Store.myRooms().map((t) => Number(t.grade))])].sort());
   const show = () => Store.isAdmin() || viewGrades().length > 0;
+  // the bell (user, 11 Dec 2026: "กระดิ่งเตือนหัวหน้าระดับว่ายังไม่ได้เช็คชื่อ"): own grades not checked today, Mon–Fri, grade heads only
+  // (admins are not reminded for six grades). shortcut: school holidays are not known, the line shows on a weekday holiday too
+  let doneToday = null; // grades with a check today (null = not loaded)
+  async function loadToday() {
+    if (Store.user().role !== 'grade_head' || !Store.myGrades().length) return;
+    const rows = check(await Store.sb.from('flag_checks').select('grade').eq('day', today())) || [];
+    doneToday = { day: today(), grades: new Set(rows.map((x) => Number(x.grade))) };
+  }
+  const forMe = () => {
+    if (!doneToday || doneToday.day !== today() || dow(today()) > 4 || Store.user().role !== 'grade_head') return [];
+    return Store.myGrades().map(Number).filter((g) => !doneToday.grades.has(g));
+  };
 
   // one month of checks (the calendar and the check form read from here); a save reloads its month
   async function loadMonth(m, force) {
@@ -122,6 +134,8 @@
       check(await Store.sb.rpc('flag_save', { p: { day: form.day, grade: form.grade, seen: form.seen,
         entries: form.rows.map((r) => ({ u: r.u, n: r.n, s: r.s, note: r.note.trim() })) } }));
       await loadMonth(form.day.slice(0, 7), true);
+      if (doneToday && form.day === doneToday.day) doneToday.grades.add(form.grade);
+      if (window.Bell) Bell.update();
       await openForm(form.day, form.grade);
       toast(`บันทึกเช็คชื่อ ม.${form.grade} แล้ว`, 'success');
       App.render();
@@ -243,6 +257,6 @@
         } };
     },
   };
-  window.FlagApp = { show, _test: { counts, pct, myStatus, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
   Apps.all.push(app);
 })();

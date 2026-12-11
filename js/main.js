@@ -69,6 +69,7 @@
   const cctvOn = () => window.CctvApp && Store.s.apps.cctv !== false && Store.appOk('cctv');
   let cctvSeen = null;
   const pollOn = () => window.PollApp && Store.s.apps.poll !== false && Store.appOk('poll');
+  const flagOn = () => window.FlagApp && Store.s.apps.flag !== false && Store.appOk('flag');
   const lostOn = () => window.LostApp && Store.s.apps.lost !== false && Store.appOk('lost') && LostApp.staff();
   let lostSeen = null;
   function bellItems() {
@@ -99,13 +100,14 @@
       if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
     }
     if (on('nurse') && Apps.get('nurse')) { const n = Apps.get('nurse').pendingAck().length; if (n) out.push(['signature', `ห้องพยาบาล: รอคุณรับทราบ (กลับบ้าน / ส่ง รพ.) ${n} คน`, '#/apps/nurse?tab=ack', n]); }
+    if (flagOn()) { const gs = FlagApp.forMe(); if (gs.length) out.push(['flag', `ยังไม่ได้เช็คชื่อครูหน้าเสาธงวันนี้ ${gs.map((g) => 'ม.' + g).join(', ')}`, `#/apps/flag?tab=check&g=${gs[0]}`, gs.length]); }
     if (pollOn()) { const n = PollApp.forMe().length; if (n) out.push(['clipboard-list', `แบบสำรวจรอคุณตอบ ${n} ห้อง`, '#/apps/poll', n]); }
     if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
   }
   // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
   let notices = [], noticeIds = null;
-  let lostNews = false, cctvNews = false, inqNews = false, pollNews = false;
+  let lostNews = false, cctvNews = false, inqNews = false, pollNews = false, flagNews = false;
   async function checkNotices(first) {
     if (!first && document.hidden) return;
     let l; try { l = await Store.notices(); } catch (e) { return; }
@@ -114,6 +116,7 @@
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
     if (fresh.some((x) => /^poll/.test(x.tag || ''))) pollNews = true;
+    if (fresh.some((x) => /^flag-/.test(x.tag || ''))) flagNews = true; // another head of the grade saved today's check
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
     if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
@@ -207,6 +210,12 @@
     if (fresh.length && onPage && !document.getElementById('dialog-root').innerHTML) render();
   }
   // เมนูสำรวจ: the list decides whether the menu shows; re-read on its notice, on its page or every 15 minutes
+  // กิจกรรมหน้าเสาธง: grade heads' "not checked today" line; one tiny read (grades of today) at start, on a flag notice, every 15 minutes
+  async function checkFlag() {
+    if (!flagOn() || document.hidden) return;
+    try { await FlagApp.loadToday(); } catch (e) { return; }
+    Bell.update();
+  }
   async function checkPoll() {
     if (!pollOn() || document.hidden) return;
     const before = PollApp.show() + ':' + PollApp.forMe().length;
@@ -254,6 +263,7 @@
     // or every 15 minutes (another teacher may have handled an item: no notice for that)
     if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }
     if (force === true || pollNews || tick % 15 === 0 || /^#\/apps\/poll/.test(h)) { pollNews = false; checkPoll(); }
+    if (force === true || flagNews || tick % 15 === 0) { flagNews = false; checkFlag(); }
     if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
     try { await Store.refresh('leave'); } catch (e) { return; }
@@ -276,6 +286,7 @@
     checkCctv(true);
     checkLost(true);
     checkPoll();
+    checkFlag();
     checkNotices(true);
     clearInterval(remindTimer);
     remindTimer = setInterval(checkReminders, 60000);
