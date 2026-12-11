@@ -10,6 +10,8 @@
   const all = () => (D().discipline || []).filter((c) => c.status); // rows of the new kind only
   const TOPICS = [['hair', 'ทรงผม/สีผม'], ['uniform', 'เครื่องแบบนักเรียน'], ['lanyard', 'สายคล้องบัตร'], ['card', 'บัตรนักเรียน'], ['bow', 'โบว์นักเรียน'], ['nails', 'เล็บ'], ['jewelry', 'เครื่องประดับ'], ['bag', 'กระเป๋านักเรียน']];
   const TL = Object.fromEntries(TOPICS);
+  // โบว์นักเรียน is for girls only (user, 11 Dec 2026): no cell for boys (title ด.ช. / นาย), so "ผ่านทั้งหมด" never marks it either
+  const noBow = (s, k) => k === 'bow' && window.Pages && Pages.sexOf(s) === 'm';
   const label = (k) => TL[k] || k;
   const RES = { pass: ['ผ่าน', 'b-success'], fail: ['ไม่ผ่าน', 'b-danger'] };
   const DEC = { warn: ['ตักเตือน', 'b-warning'], deduct: ['ตัดคะแนน', 'b-danger'] };
@@ -61,7 +63,7 @@
 
   const app = {
     id: 'discipline', name: 'ตรวจระเบียบวินัย', short: 'ตรวจระเบียบ', icon: 'shirt', rule: 'rule-red',
-    TOPICS, stateOf, counts, absentOf,
+    TOPICS, stateOf, counts, absentOf, noBow,
     // data the page needs that is not loaded yet (main.js render waits for it); null = draw now
     need(q) {
       if (q.sid) return Store.ensureDiscipline('s:' + q.sid, null, null, q.sid);
@@ -155,7 +157,7 @@
         const it = ticked();
         form.querySelector('#dc-grid').innerHTML = st.length ? `<table class="tbl dc-grid" data-no-page><thead><tr><th>เลขที่</th><th>ชื่อ</th>${it.map((k) => `<th>${esc(label(k))}</th>`).join('')}<th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
           ${st.map((s) => { const dd = decOf(base, s.id);
-            return `<tr><td class="num">${esc(s.no)}</td><td><span class="dc-no">${esc(s.no)}.</span> ${esc(fullName(s))}</td>${it.map((k) => `<td data-l="${esc(label(k))}"><button type="button" class="dc-cell" data-f="${esc(s.id)}" data-t="${k}" aria-label="${esc(fullName(s))} ${esc(label(k))}" ${ro ? 'disabled' : ''}>—</button></td>`).join('')}
+            return `<tr><td class="num">${esc(s.no)}</td><td><span class="dc-no">${esc(s.no)}.</span> ${esc(fullName(s))}</td>${it.map((k) => noBow(s, k) ? '<td class="dc-na" aria-label="ไม่ต้องตรวจ"><span class="muted">·</span></td>' : `<td data-l="${esc(label(k))}"><button type="button" class="dc-cell" data-f="${esc(s.id)}" data-t="${k}" aria-label="${esc(fullName(s))} ${esc(label(k))}" ${ro ? 'disabled' : ''}>—</button></td>`).join('')}
               <td class="dc-notec"><input class="input dc-note" placeholder="หมายเหตุ" data-f="${esc(s.id)}" maxlength="300" ${ro ? 'disabled' : ''}></td><td>${dd ? badge(DEC[dd]) : ''}</td></tr>`; }).join('')}</tbody></table>`
           : empty('ไม่พบนักเรียนในห้องนี้', 'users');
         st.forEach((s) => {

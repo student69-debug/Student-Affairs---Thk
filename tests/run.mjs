@@ -1361,6 +1361,9 @@ const tests = {
     const c2 = { ...c, id: 'c3', status: 'submitted', results: [{ student_id: st[0].id, r: { hair: 'fail' }, note: 'ป่วย<b>' }], decisions: [] };
     assert.equal(A.counts(c2).none, st.length - 1);
     assert.deepEqual(A.absentOf(c2).map((x) => x.s.id), st.slice(1).map((x) => x.id), 'the unmarked students are the absent ones');
+    // โบว์นักเรียน only for girls (11 Dec 2026)
+    assert.ok(A.noBow({ prefix: 'ด.ช.' }, 'bow')); assert.ok(A.noBow({ prefix: 'นาย' }, 'bow'));
+    assert.ok(!A.noBow({ prefix: 'ด.ญ.' }, 'bow')); assert.ok(!A.noBow({ prefix: 'นางสาว' }, 'bow')); assert.ok(!A.noBow({ prefix: 'ด.ช.' }, 'hair'));
     assert.match(A.checksTable([c2]), new RegExp(`<b[^>]*>${st.length - 1}</b>`), 'absent count shown in red');
   },
   'discipline: only the chosen month is fetched, once; the homeroom teacher may edit a reviewed check (back to the head)': async () => {

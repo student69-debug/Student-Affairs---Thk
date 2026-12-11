@@ -1250,6 +1250,7 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
   #dc-grid{max-height:none;overflow:visible}
   #dc-grid>.tbl.dc-grid,#dc-grid>.tbl.dc-grid tbody{display:block;width:100%}
   #dc-grid>.tbl.dc-grid thead{display:none}
+  #dc-grid>.tbl.dc-grid td.dc-na{display:none} /* boys: no bow cell in the phone card */
   #dc-grid>.tbl.dc-grid tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--ink-200)}
   #dc-grid>.tbl.dc-grid td{display:block;min-width:0;padding:0;border:0;position:static;box-shadow:none;background:none;text-align:center}
   #dc-grid>.tbl.dc-grid td.num{display:none}
