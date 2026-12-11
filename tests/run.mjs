@@ -1254,6 +1254,12 @@ const tests = {
     for (const f of ['parent.js', 'lost.js']) assert.doesNotMatch(read(f), /capture="environment"/, f);
     const ui = read('ui.js'); assert.match(ui, /createImageBitmap\(file\)/); assert.match(ui, /file\.size <= 5 \* 1024 \* 1024\) resolve\(file\)/);
   },
+  'subject teacher (11 Dec 2026): the picker card of a taught student shows only the student phone the database sent, escaped': () => {
+    const c = UI.studentCard({ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, mine: false, studentPhone: '081-234-5678', guardianPhone: '', fatherPhone: '', motherPhone: '' });
+    assert.match(c, /href="tel:0812345678"/); assert.match(c, /นักเรียน · 081-234-5678/); assert.match(c, /เห็นได้เฉพาะครูที่ปรึกษา/);
+    const n = UI.studentCard({ id: '30002', prefix: 'ด.ช.', first: 'ค', last: 'ง', grade: 1, room: 1, no: 2, mine: false, studentPhone: '' });
+    assert.doesNotMatch(n, /href="tel:/); assert.match(n, /เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแล/);
+  },
   'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];
     const h = Pages.mHomeHtml();
