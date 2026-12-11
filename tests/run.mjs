@@ -1050,11 +1050,17 @@ const tests = {
     const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
     assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/); assert.match(d, /ที่ปรึกษา ม\.2\/&lt;i&gt;3/, 'homeroom shown, escaped');
     assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
+    // a past weekday no grade checked = school holiday; one another grade checked = not recorded (11 Dec 2026)
+    F.openDays.add('2026-12-09');
+    assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
+    const h2 = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
+    assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-none[^"]*" data-fg-day="2026-12-09"/);
     Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
     // the bell: a grade head's own grades with no check today, weekdays only, never for admins / teachers
     const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), wk = F.dow(td) < 5;
     Store.profile = { id: 'h', role: 'grade_head', name: 'h' }; Store.data.teacherGrades = [{ userId: 'h', grade: 3 }, { userId: 'h', grade: 4 }];
-    F.today(td, [3]); assert.deepEqual([...ctx.FlagApp.forMe()], wk ? [4] : []);
+    const early = new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16) <= '08:55';
+    F.today(td, [3]); assert.deepEqual([...ctx.FlagApp.forMe()], wk && early ? [4] : [], 'gone after 08:55');
     F.today('2000-01-03', []); assert.deepEqual([...ctx.FlagApp.forMe()], [], 'yesterday\'s load does not count');
     Store.profile = { id: 'a', role: 'admin', name: 'a' }; F.today(td, []); assert.deepEqual([...ctx.FlagApp.forMe()], []);
   },

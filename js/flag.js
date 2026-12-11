@@ -17,6 +17,12 @@
   const thDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const thMonth = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const me = () => (Store.user() || {}).id;
+  // check window (user, 11 Dec 2026): saving only today 08:00–08:55 Bangkok; a weekday no grade checked in it = school holiday
+  const hm = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16);
+  const winOpen = () => dow(today()) < 5 && hm() >= '08:00' && hm() <= '08:55';
+  const closed = (d) => d < today() || (d === today() && hm() > '08:55');
+  const openDays = new Set(); // days any grade checked (rpc flag_days: dates only)
+  const holiday = (d) => dow(d) < 5 && closed(d) && !openDays.has(d) && !checks.some((c) => c.day === d);
 
   let checks = [];            // rows the person may read (RLS), of the loaded months
   const loadedMonths = new Set();
@@ -28,7 +34,7 @@
   const viewGrades = () => (Store.readsAll() ? [1, 2, 3, 4, 5, 6] : [...new Set([...Store.myGrades().map(Number), ...Store.myRooms().map((t) => Number(t.grade))])].sort());
   const show = () => Store.isAdmin() || viewGrades().length > 0;
   // the bell (user, 11 Dec 2026: "กระดิ่งเตือนหัวหน้าระดับว่ายังไม่ได้เช็คชื่อ"): own grades not checked today, Mon–Fri, grade heads only
-  // (admins are not reminded for six grades). shortcut: school holidays are not known, the line shows on a weekday holiday too
+  // (admins are not reminded for six grades). Gone after 08:55 (no saving after; the day may be a holiday)
   let doneToday = null; // grades with a check today (null = not loaded)
   async function loadToday() {
     if (Store.user().role !== 'grade_head' || !Store.myGrades().length) return;
@@ -36,7 +42,7 @@
     doneToday = { day: today(), grades: new Set(rows.map((x) => Number(x.grade))) };
   }
   const forMe = () => {
-    if (!doneToday || doneToday.day !== today() || dow(today()) > 4 || Store.user().role !== 'grade_head') return [];
+    if (!doneToday || doneToday.day !== today() || dow(today()) > 4 || hm() > '08:55' || Store.user().role !== 'grade_head') return [];
     return Store.myGrades().map(Number).filter((g) => !doneToday.grades.has(g));
   };
 
@@ -44,8 +50,11 @@
   async function loadMonth(m, force) {
     if (!force && loadedMonths.has(m)) return;
     const from = m + '-01', to = addDays(addDays(from, 32).slice(0, 7) + '-01', -1);
-    const rows = check(await Store.sb.from('flag_checks').select('id,day,grade,entries,by_name,updated_at,notified_at').gte('day', from).lte('day', to)) || [];
-    checks = checks.filter((c) => c.day.slice(0, 7) !== m).concat(rows);
+    const [rows, days] = await Promise.all([
+      Store.sb.from('flag_checks').select('id,day,grade,entries,by_name,updated_at,notified_at').gte('day', from).lte('day', to).then(check),
+      Store.sb.rpc('flag_days', { p_from: from, p_to: to }).then(check)]);
+    (days || []).forEach((d) => openDays.add(String(d).slice(0, 10)));
+    checks = checks.filter((c) => c.day.slice(0, 7) !== m).concat(rows || []);
     loadedMonths.add(m);
   }
   const need = (months) => {
@@ -82,11 +91,12 @@
     form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '' };
   }
   function formHtml() {
-    const f = form, ro = Store.readOnly();
+    const f = form, open = f.day === today() && winOpen(), ro = Store.readOnly() || !open;
     const n = counts(f.rows.map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ม.${f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${sumBar(n, 'fg-live')}
+      <div class="card-body">${open ? '' : `<div class="notice ${!f.old && holiday(f.day) ? 'info' : 'warn'}">${icon('clock', 'i16')} ${!f.old && holiday(f.day) ? 'วันนี้ไม่มีระดับใดเช็คชื่อในเวลา 08:00–08:55 น. จึงนับเป็น<b>วันหยุดราชการ / วันหยุดโรงเรียน</b> · ' : ''}เช็คชื่อได้เฉพาะวันนี้ เวลา 08:00–08:55 น. (จันทร์–ศุกร์)${f.old ? ' · ดูอย่างเดียว' : ''}</div>`}
+      ${sumBar(n, 'fg-live')}
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
       ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
@@ -149,7 +159,7 @@
     return `<details class="card fg-set"><summary class="card-head"><h3>${icon('bell', 'i16')} การแจ้งเตือนรายวัน (ผู้ดูแล)</h3></summary><div class="card-body">
       <label class="pl-choice"><input type="radio" name="fg-mode" value="save" ${c.mode !== 'time' ? 'checked' : ''}> <span>ส่งทันทีหลังหัวหน้าระดับบันทึกครั้งแรกของวัน</span></label>
       <label class="pl-choice"><input type="radio" name="fg-mode" value="time" ${c.mode === 'time' ? 'checked' : ''}> <span>ส่งตามเวลา (วันจันทร์–ศุกร์) เวลา <input class="input fg-time" type="time" id="fg-time" value="${esc(c.time || '08:30')}"> น. (บันทึกหลังเวลานี้ ส่งทันที)</span></label>
-      <hr><label class="pl-choice"><input type="checkbox" id="fg-rm-on" ${rm ? 'checked' : ''}> <span>เตือนหัวหน้าระดับ / รองตอนเช้า (เด้งบนมือถือ) ถ้าระดับยังไม่ได้เช็คชื่อ เวลา <input class="input fg-time" type="time" id="fg-rm" value="${esc(rm || '08:30')}"> น. (จันทร์–ศุกร์ วันละครั้ง)</span></label>
+      <hr><label class="pl-choice"><input type="checkbox" id="fg-rm-on" ${rm ? 'checked' : ''}> <span>เตือนหัวหน้าระดับ / รองตอนเช้า (เด้งบนมือถือ) ถ้าระดับยังไม่ได้เช็คชื่อ เวลา <input class="input fg-time" type="time" id="fg-rm" min="08:00" max="08:50" value="${esc(rm || '08:30')}"> น. (จันทร์–ศุกร์ วันละครั้ง ไม่เกิน 08:55 น. เพราะหลังจากนั้นบันทึกไม่ได้)</span></label>
       <div class="form-actions"><button type="button" class="btn blue" data-fg-set>${icon('save', 'i16')}บันทึกการตั้งค่า</button></div>
       <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · แก้ไขภายหลังไม่ส่งซ้ำ</p></div></details>`;
   }
@@ -168,7 +178,7 @@
   function myStatus(c) { if (!c) return 'none'; const e = c.entries.find((x) => x.u && x.u === me()); return e ? e.s : 'notme'; }
   function dayDialog(day, grade) {
     const c = find(day, grade);
-    const body = !c ? empty('วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(c.entries))}
+    const body = !c ? empty(holiday(day) ? 'วันหยุดราชการ / วันหยุดโรงเรียน (ไม่มีระดับใดเช็คชื่อ 08:00–08:55 น.)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(c.entries))}
       <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
       ${c.entries.slice().sort((a, b) => RANK[a.s] - RANK[b.s])
         .map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}${e.r ? `<div class="fg-room">ที่ปรึกษา ${esc(e.r)}</div>` : ''}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
@@ -177,8 +187,9 @@
   }
   const cell = (d, g, big) => {
     const c = find(d, g), s = myStatus(c), wk = dow(d) > 4, fut = d > today();
-    const cls = s === 'none' ? (wk ? 'fg-wk' : 'fg-none') : s === 'notme' ? 'fg-rec' : 'fg-' + s;
-    const lbl = s === 'none' ? (fut ? '' : wk ? '' : 'ยังไม่บันทึก') : s === 'notme' ? 'บันทึกแล้ว' : ST[s][0];
+    const hol = s === 'none' && holiday(d);
+    const cls = s === 'none' ? (wk ? 'fg-wk' : hol ? 'fg-hol' : 'fg-none') : s === 'notme' ? 'fg-rec' : 'fg-' + s;
+    const lbl = s === 'none' ? (fut || wk ? '' : hol ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก') : s === 'notme' ? 'บันทึกแล้ว' : ST[s][0];
     return `<button type="button" class="fg-day ${cls}${d === today() ? ' fg-today' : ''}" data-fg-day="${d}" ${fut ? 'disabled' : ''} aria-label="${esc(thDate(d))} ${lbl}">
       <span class="fg-dn">${Number(d.slice(8))}</span>${big || lbl ? `<span class="fg-dl">${lbl}</span>` : ''}</button>`;
   };
@@ -196,15 +207,15 @@
     const href = (o) => Apps.hashOf(base, { tab: 'summary', g, v: view, d: at, ...o });
     // totals of the range: own status counts + weekdays with no check
     const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
-    days.forEach((d) => { const s = myStatus(find(d, g)); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today()) none++; });
-    const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-none"></i>ยังไม่บันทึก</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
+    days.forEach((d) => { const s = myStatus(find(d, g)); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d)) none++; });
+    const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-none"></i>ระดับนี้ไม่ได้บันทึก</span><span><i class="fg-sw fg-hol"></i>วันหยุด (ไม่มีระดับใดเช็คชื่อ 08:00–08:55)</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
     // "วันทำการที่ยังไม่บันทึก" only for heads / admins (user, 11 Dec 2026: not on the homeroom teacher's page)
     const stats = `<div class="grid ${writer() ? 'g5' : 'g4'}">${ORDER.map((k) => Apps.stat(k === 'present' ? 'check' : k === 'absent' ? 'x' : k === 'leave' ? 'calendar-off' : 'briefcase', ST[k][0], tot[k], 'วัน', ST[k][1] === 'blue' ? '' : ST[k][1], 'ของคุณในช่วงนี้')).join('')}
       ${writer() ? Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับนี้ในช่วงนี้') : ''}</div>`;
     let body;
     if (view === 'd') {
       const c = find(at, g);
-      body = !c ? `<div class="card">${empty('วันนี้ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
+      body = !c ? `<div class="card">${empty(holiday(at) ? 'วันหยุดราชการ / วันหยุดโรงเรียน (ไม่มีระดับใดเช็คชื่อ 08:00–08:55 น.)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
         : `<div class="card"><div class="card-body">${sumBar(counts(c.entries))}<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
           ${c.entries.map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}${e.r ? `<div class="fg-room">ที่ปรึกษา ${esc(e.r)}</div>` : ''}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
           <p class="muted small">บันทึกโดย ${esc(c.by_name || '')}</p></div></div>`;
@@ -262,6 +273,6 @@
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, holiday, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
   Apps.all.push(app);
 })();
