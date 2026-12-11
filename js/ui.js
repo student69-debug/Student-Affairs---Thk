@@ -77,8 +77,8 @@
     const tel = telNums;
     const nums = [['ผู้ปกครอง', s.guardian, s.guardianPhone], ['บิดา', s.father, s.fatherPhone], ['มารดา', s.mother, s.motherPhone], ['นักเรียน', '', s.studentPhone]]
       .flatMap(([who, n, p]) => tel(p).map((t) => `<a class="btn secondary sm" href="tel:${t.replace(/[^\d+]/g, '')}">${icon('phone', 'i16')}${esc(who)}${n ? ' ' + esc(n) : ''} · ${esc(t)}</a>`));
-    // a subject teacher gets only the student's own number of the classes taught (students_list, 11 Dec 2026); other numbers stay hidden
-    const telHtml = !s.mine ? (nums.length ? nums.join('') + '<span class="muted small">เบอร์ผู้ปกครองและรูปถ่ายเห็นได้เฉพาะครูที่ปรึกษา / ครูที่ดูแล</span>' : '<span class="muted small">เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแลนักเรียนคนนี้</span>')
+    // a subject teacher gets only the guardian's name + number of the classes taught (students_list, 11 Dec 2026); other numbers stay hidden
+    const telHtml = !s.mine ? (nums.length ? nums.join('') + '<span class="muted small">เบอร์อื่นและรูปถ่ายเห็นได้เฉพาะครูที่ปรึกษา / ครูที่ดูแล</span>' : '<span class="muted small">เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแลนักเรียนคนนี้</span>')
       : nums.length ? nums.join('') : `<span class="muted small">${s.guardianPhone ? 'ผู้ปกครอง ' + esc(s.guardianPhone) : 'ยังไม่มีเบอร์โทรในทะเบียน'}</span>`;
     return `${pic}<div class="grow"><div><b>${esc(fullName(s))}</b> <span class="muted small">${klass(s)} · ${esc(s.id)}</span></div>${s.advisor ? `<div class="muted small">ครูที่ปรึกษา ${esc(s.advisor)}</div>` : ''}${ttNow(s)}<div class="st-tel">${telHtml}</div></div>`;
   }
