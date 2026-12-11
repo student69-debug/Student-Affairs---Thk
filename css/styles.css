@@ -1509,3 +1509,21 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
   .page-head.acts-only .actions .btn{height:auto;min-height:44px;padding:4px 8px;gap:6px;font-size:13px;line-height:1.2;white-space:normal;text-align:left;justify-content:flex-start;min-width:0}
   .page-head.acts-only .actions .btn svg{width:16px;height:16px;flex:none}
 }
+
+/* บันทึกเยี่ยมบ้าน 6 ขั้น (11 Dec 2026) */
+.vw-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.vw-step{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 8px;border:1px solid var(--line,#E3E7EF);border-radius:10px;background:var(--white);font:500 13px var(--font-display);color:var(--ink-500,#64707E);cursor:pointer;text-align:left;min-width:0}
+.vw-step b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#EEF1F6;font-size:12px}
+.vw-step span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vw-step.on{border-color:var(--navy-700,#111770);color:var(--navy-700,#111770);background:#EEF0FB}
+.vw-step.on b{background:var(--navy-700,#111770);color:#fff}
+.vw-step.done b{background:#2E7D32;color:#fff}
+.vw-nav{display:flex;gap:8px;margin-left:auto}
+.dialog-foot:has(.vw-nav){flex-wrap:wrap}
+.st-tel .btn{white-space:normal;height:auto;min-height:36px;text-align:left}
+.vw-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.vw-thumbs img{width:72px;height:54px;object-fit:cover;border-radius:6px}
+@media (max-width:640px){
+  .vw-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dialog-foot:has(.vw-nav) .btn{min-height:44px;padding-inline:12px}
+}

@@ -193,6 +193,21 @@ const tests = {
     for (const a of ctx.Apps.all) assert.equal(typeof a.report, 'function', a.id);
     assert.ok(ctx.Apps.get('discipline') && ctx.Apps.get('leave'));
   },
+  'home visit 6 steps (11 Dec 2026): report prints the family / house / travel answers escaped and every photo; old visits unchanged': () => {
+    const care = ctx.Apps.get('care'), cc = care.c(); cc.visits = cc.visits || []; const vs = cc.visits;
+    vs.push({ id: 'vw1', studentId: '30001', at: '2026-12-11T08:00:00Z', by: 'ครู', note: 'n', photo: '30001/1234567.jpg', photos: ['30001/1234568.jpg'], family: 'warm', flags: [],
+      detail: { income: '<b>x</b>', needs: ['อาหาร', 'ทุนการศึกษา'], distanceKm: 2.4, members: 4 } });
+    vs.push({ id: 'vw0', studentId: '30001', at: '2026-01-01T08:00:00Z', by: 'ครู', note: 'old', photo: '', family: 'warm', flags: [] });
+    try {
+      const r = care.report('visit', 'vw1'), h = r.rows.map((x) => x[0] + '=' + x[1]).join('|');
+      assert.match(h, /รายได้ครอบครัว[^=]*=&lt;b&gt;x&lt;\/b&gt;/); assert.match(h, /ความต้องการช่วยเหลือ=อาหาร, ทุนการศึกษา/); assert.match(h, /ระยะทาง[^=]*=2\.4/);
+      assert.equal((r.rows.find((x) => x[0] === 'รูปถ่าย')[1].match(/data-pic=/g) || []).length, 2);
+      const o = care.report('visit', 'vw0').rows.map((x) => x[0]);
+      assert.ok(!o.includes('รายได้ครอบครัว (บาท / เดือน)')); assert.ok(o.includes('สรุปผลการเยี่ยม'));
+    } finally { vs.splice(vs.findIndex((x) => x.id === 'vw1'), 2); }
+    const st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
+    assert.match(st, /\['detail', 'detail'\], \['photos', 'photos'\]/);
+  },
   'student picker card: numbers only for own students, every value escaped': () => {
     const c = ctx.UI.studentCard;
     const own = c({ id: '30001', first: '<b>', last: 'x', prefix: '', grade: 4, room: 1, mine: true, guardian: '<i>', guardianPhone: '081-234-5678', fatherPhone: '0899999999' });

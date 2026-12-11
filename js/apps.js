@@ -457,6 +457,47 @@
     ['sex', 13, 'เสี่ยงด้านเพศ'], ['game', 14, 'เสี่ยงด้านการติดเกม'], ['risk_other', 15, 'เสี่ยงด้านอื่น ๆ'], ['economy', 16, 'มีปัญหาด้านเศรษฐกิจ'], ['problem_other', 17, 'มีปัญหาด้านอื่น ๆ'], ['urgent', 18, 'ต้องได้รับความช่วยเหลือเร่งด่วน']];
   const VFLAG = Object.fromEntries(VFLAGS.map(([k, , l]) => [k, l]));
   const VGROUPS = [['บิดา มารดา และที่อยู่อาศัย', ['parents_dead', 'parent_dead', 'divorced', 'not_with_parents']], ['ความเสี่ยง / ปัญหา', ['study', 'health', 'drug', 'violence', 'travel', 'sex', 'game', 'risk_other', 'economy', 'problem_other']], ['การช่วยเหลือ', ['urgent']]];
+  // choices of the 6-step visit form (common OBEC home-visit form wording; Claude's choice, edit freely)
+  const VISIT_DETAIL = {
+    opts: {
+      informantRel: ['บิดา', 'มารดา', 'ปู่ / ย่า / ตา / ยาย', 'ญาติ', 'ผู้ปกครองอื่น', 'นักเรียน'],
+      income: ['ต่ำกว่า 5,000', '5,000 – 10,000', '10,001 – 20,000', '20,001 – 40,000', 'มากกว่า 40,000'],
+      livesWith: ['บิดาและมารดา', 'บิดา', 'มารดา', 'ปู่ / ย่า / ตา / ยาย', 'ญาติ', 'ผู้อื่น / หอพัก'],
+      relation: ['อบอุ่น', 'ปกติ', 'มีความขัดแย้ง', 'แยกกันอยู่'],
+      houseType: ['บ้านเดี่ยว', 'ทาวน์เฮาส์ / ตึกแถว', 'บ้านเช่า / ห้องเช่า', 'หอพัก', 'บ้านญาติ', 'อื่น ๆ'],
+      ownership: ['ของตนเอง', 'เช่า', 'อาศัยผู้อื่น', 'อื่น ๆ'],
+      environment: ['ดี', 'พอใช้', 'ควรปรับปรุง'], clean: ['สะอาด', 'พอใช้', 'ควรปรับปรุง'],
+      safety: ['ปลอดภัย', 'ค่อนข้างปลอดภัย', 'ไม่ปลอดภัย'], utilities: ['มีครบ', 'มีบางส่วน', 'ไม่มี'],
+      studySpace: ['มีเป็นสัดส่วน', 'มีแต่ไม่เหมาะสม', 'ไม่มี'],
+      travel: ['เดิน', 'จักรยาน', 'รถจักรยานยนต์', 'รถยนต์ส่วนตัว', 'รถรับส่งนักเรียน', 'รถโดยสารประจำทาง', 'อื่น ๆ'],
+      homework: ['ทำสม่ำเสมอ', 'ทำบางครั้ง', 'ไม่ค่อยทำ'],
+    },
+    needs: ['ทุนการศึกษา', 'อุปกรณ์การเรียน', 'อาหาร', 'เครื่องแบบนักเรียน', 'ที่อยู่อาศัย', 'สุขภาพ', 'การเดินทาง', 'คำปรึกษา'],
+    // labels in the order they print; keep = copied into the next visit's form
+    labels: [['time', 'เวลา'], ['informant', 'ผู้ให้ข้อมูล'], ['informantRel', 'ความสัมพันธ์กับนักเรียน'], ['father', 'บิดา'], ['mother', 'มารดา'], ['guardian', 'ผู้ปกครอง'], ['guardianJob', 'อาชีพผู้ปกครอง'], ['members', 'สมาชิกในครอบครัว (คน)'], ['income', 'รายได้ครอบครัว (บาท / เดือน)'], ['livesWith', 'นักเรียนอาศัยอยู่กับ'], ['relation', 'ความสัมพันธ์ในครอบครัว'], ['expense', 'ภาระค่าใช้จ่าย'], ['needs', 'ความต้องการช่วยเหลือ'],
+      ['houseType', 'ลักษณะที่อยู่อาศัย'], ['ownership', 'กรรมสิทธิ์'], ['environment', 'สภาพแวดล้อม'], ['clean', 'ความสะอาด'], ['safety', 'ความปลอดภัย'], ['utilities', 'น้ำประปาและไฟฟ้า'], ['studySpace', 'พื้นที่ทำการบ้าน'], ['houseNote', 'ที่อยู่อาศัย (เพิ่มเติม)'],
+      ['distanceKm', 'ระยะทางบ้าน–โรงเรียน (กม.)'], ['travel', 'วิธีเดินทาง'], ['travelBy', 'ผู้รับผิดชอบการเดินทาง'], ['behaviorHome', 'พฤติกรรมเมื่ออยู่บ้าน'], ['freeTime', 'การใช้เวลาว่าง'], ['homework', 'การทำการบ้าน'], ['health', 'สุขภาพและความเป็นอยู่'], ['problems', 'ปัญหาและความต้องการช่วยเหลือ']],
+    keep: ['father', 'mother', 'guardian', 'guardianJob', 'members', 'income', 'livesWith', 'relation', 'houseType', 'ownership', 'utilities', 'travel', 'travelBy'],
+  };
+  // every d_* field of the form → one object (empty answers left out), checkbox d_needs → array
+  function visitDetailOf(form) {
+    const o = {};
+    VISIT_DETAIL.labels.forEach(([k]) => {
+      if (k === 'needs') { const n = [...form.querySelectorAll('[name=d_needs]:checked')].map((c) => c.value); if (n.length) o.needs = n; return; }
+      const el = form.elements['d_' + k]; const v = el ? String(el.value || '').trim().slice(0, 1000) : '';
+      if (v) o[k] = (k === 'members' || k === 'distanceKm') ? Number(v) : v;
+    });
+    return o;
+  }
+  const visitDetailRows = (x) => VISIT_DETAIL.labels.filter(([k]) => x.detail && x.detail[k] != null && x.detail[k] !== '').map(([k, l]) => [l, esc(Array.isArray(x.detail[k]) ? x.detail[k].join(', ') : String(x.detail[k]))]);
+  // straight-line km from the pinned home to the school (1 decimal), null when either point is missing
+  function homeKm(id) {
+    const h = (D().care.homes || []).find((x) => x.studentId === id), sc = Store.s.schoolLoc;
+    if (!h || !sc) return null;
+    const R = 6371, r = (x) => x * Math.PI / 180, dLa = r(sc.lat - h.lat), dLo = r(sc.lng - h.lng);
+    const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(h.lat)) * Math.cos(r(sc.lat)) * Math.sin(dLo / 2) ** 2;
+    return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
+  }
   const ROOM_Q = [['uses', '19. ท่านนำข้อมูลการเยี่ยมบ้านนี้ไปใช้ประโยชน์อย่างไรบ้าง'], ['parentCare', '20. ผู้ปกครองได้แสดงความห่วงใยที่มีต่อนักเรียนอย่างไรบ้าง'], ['obstacles', '21. ปัญหา / อุปสรรค ในการเยี่ยมบ้านนักเรียน'], ['suggestions', '22. ความคิดเห็นและข้อเสนอแนะในการเยี่ยมบ้านนักเรียน']];
   const visitTags = (x) => [x.family && `<span class="badge ${x.family === 'broken' ? 'b-warning' : 'b-success'}">${FAMILY[x.family]}</span>`,
     ...(x.flags || []).map((k) => `<span class="badge ${k === 'urgent' ? 'b-danger' : 'b-neutral'}">${esc(VFLAG[k] || k)}${k === 'risk_other' && x.otherRisk ? ': ' + esc(x.otherRisk) : k === 'problem_other' && x.otherProblem ? ': ' + esc(x.otherProblem) : ''}</span>`)].filter(Boolean).join(' ');
@@ -487,7 +528,7 @@
       if (kind === 'screen') { const x = c.screenings.find((y) => y.id === id); return x && { title: 'รายงานผลการคัดกรองนักเรียน', secret: true, studentId: x.studentId, by: x.by,
         rows: [['วันที่', fmtDate(x.at)], ['เครื่องมือ', esc(x.tool)], ['ผลการคัดกรอง', esc(RES[x.result] || x.result)], ['หมายเหตุ', esc(x.note)], ['ผู้ประเมิน', esc(x.by)]] }; }
       if (kind === 'visit') { const x = c.visits.find((y) => y.id === id); return x && { title: 'รายงานการเยี่ยมบ้านนักเรียน', secret: true, studentId: x.studentId, by: x.by,
-        rows: [['วันที่', fmtDate(x.at)], ['ผู้เยี่ยม', esc(x.by)], ['สภาพครอบครัว', esc(FAMILY[x.family] || '')], ['สภาพ / ความเสี่ยงที่พบ', (x.flags || []).map((k) => esc(VFLAG[k] || k) + (k === 'risk_other' && x.otherRisk ? ': ' + esc(x.otherRisk) : k === 'problem_other' && x.otherProblem ? ': ' + esc(x.otherProblem) : '')).join('<br>')], ['บันทึก', esc(x.note)], ['รูปถ่าย', UI.picImg('visit-photos', x.photo, 'alt="รูปเยี่ยมบ้าน" style="max-width:260px;max-height:200px"')]] }; }
+        rows: [['วันที่', fmtDate(x.at)], ['ผู้เยี่ยม', esc(x.by)], ['สภาพครอบครัว', esc(FAMILY[x.family] || '')], ['สภาพ / ความเสี่ยงที่พบ', (x.flags || []).map((k) => esc(VFLAG[k] || k) + (k === 'risk_other' && x.otherRisk ? ': ' + esc(x.otherRisk) : k === 'problem_other' && x.otherProblem ? ': ' + esc(x.otherProblem) : '')).join('<br>')], ...visitDetailRows(x), ['สรุปผลการเยี่ยม', esc(x.note)], ['รูปถ่าย', [x.photo, ...(x.photos || [])].filter(Boolean).map((p) => UI.picImg('visit-photos', p, 'alt="รูปเยี่ยมบ้าน" style="max-width:260px;max-height:200px;margin:0 6px 6px 0"')).join('')]] }; }
       if (kind === 'referral') { const x = c.referrals.find((y) => y.id === id); return x && { title: 'แบบส่งต่อนักเรียน', secret: true, studentId: x.studentId,
         rows: [['วันที่', fmtDate(x.at)], ['ประเภท', x.type === 'internal' ? 'ส่งต่อภายใน' : 'ส่งต่อภายนอก'], ['ส่งต่อไปยัง', esc(x.to)], ['เหตุผล / ข้อมูลที่ส่งต่อ', esc(x.note)]],
         signs: [['', 'ผู้ส่งต่อ'], [(Store.student(x.studentId) || {}).advisor, 'ครูที่ปรึกษา'], ['', 'ผู้รับการส่งต่อ']] }; }
@@ -506,7 +547,7 @@
       return {
         health: hl.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${st ? '<th>นักเรียน</th>' : ''}<th>วันที่</th><th>อาการ</th><th>รายละเอียด</th><th>การดูแล</th><th>ส่งต่อ</th><th>ผู้บันทึก</th><th></th></tr></thead><tbody>${hl.slice(0, LIMIT).map((x) => `<tr>${st ? `<td>${sLink(x.studentId)}</td>` : ''}<td>${fmtDate(x.date)}</td><td>${esc(x.symptom)}</td><td class="muted">${esc(x.detail) || '—'}</td><td>${esc(x.action) || '—'}</td><td>${x.referred ? '<span class="badge b-warning">ส่งต่อ</span>' : '—'}</td><td>${esc(x.by)}</td><td style="white-space:nowrap">${reportBtn('care', 'health', x.id)}${canDel(x) ? `<button class="icon-btn" title="ลบ" data-action="care-health-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${more(hl.length, 'รายการ')}` : empty('ยังไม่มีบันทึกสุขภาพ', 'thermometer'),
         screen: sc.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${st ? '<th>นักเรียน</th>' : ''}<th>วันที่</th><th>เครื่องมือ</th><th>ผล</th><th>ผู้ประเมิน</th><th>หมายเหตุ</th><th class="no-print"></th></tr></thead><tbody>${sc.slice(0, LIMIT).map((x) => `<tr>${st ? `<td>${sLink(x.studentId)}</td>` : ''}<td>${fmtDate(x.at)}</td><td>${esc(x.tool)}</td><td>${screenBadge(x.result)}</td><td>${esc(x.by)}</td>${x.noteCut ? `<td class="muted" data-snote="${esc(x.id)}">กำลังโหลด…</td>` : `<td class="muted">${esc(x.note) || '—'}</td>`}<td class="no-print">${reportBtn('care', 'screen', x.id)}</td></tr>`).join('')}</tbody></table></div>${more(sc.length, 'รายการ')}` : empty('ยังไม่มีผลคัดกรอง', 'clipboard-check'),
-        visit: vi.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${st ? '<th>นักเรียน</th>' : ''}<th>วันที่</th><th>ผู้เยี่ยม</th><th>สภาพครอบครัว / ความเสี่ยง</th><th>บันทึก</th><th>รูป</th><th class="no-print"></th></tr></thead><tbody>${vi.slice(0, LIMIT).map((x) => `<tr>${st ? `<td>${sLink(x.studentId)}</td>` : ''}<td>${fmtDate(x.at)}</td><td>${esc(x.by)}</td><td><div class="chips">${visitTags(x) || '<span class="muted">—</span>'}</div></td><td>${esc(x.note)}</td><td>${x.photo ? UI.picImg('visit-photos', x.photo, 'alt="รูปเยี่ยมบ้าน" style="width:56px;height:42px;object-fit:cover;border-radius:4px"') : '<span class="muted">—</span>'}</td><td class="no-print">${reportBtn('care', 'visit', x.id)}</td></tr>`).join('')}</tbody></table></div>${more(vi.length, 'รายการ')}` : empty('ยังไม่มีบันทึกเยี่ยมบ้าน', 'house'),
+        visit: vi.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${st ? '<th>นักเรียน</th>' : ''}<th>วันที่</th><th>ผู้เยี่ยม</th><th>สภาพครอบครัว / ความเสี่ยง</th><th>บันทึก</th><th>รูป</th><th class="no-print"></th></tr></thead><tbody>${vi.slice(0, LIMIT).map((x) => `<tr>${st ? `<td>${sLink(x.studentId)}</td>` : ''}<td>${fmtDate(x.at)}</td><td>${esc(x.by)}</td><td><div class="chips">${visitTags(x) || '<span class="muted">—</span>'}</div></td><td>${esc(x.note)}</td><td>${x.photo ? UI.picImg('visit-photos', x.photo, 'alt="รูปเยี่ยมบ้าน" style="width:56px;height:42px;object-fit:cover;border-radius:4px"') + ((x.photos || []).length ? ` <span class="muted small">+${x.photos.length}</span>` : '') : '<span class="muted">—</span>'}</td><td class="no-print">${reportBtn('care', 'visit', x.id)}</td></tr>`).join('')}</tbody></table></div>${more(vi.length, 'รายการ')}` : empty('ยังไม่มีบันทึกเยี่ยมบ้าน', 'house'),
         needs: ne.length ? `<div class="list">${ne.map((x) => `<div class="list-row"><span class="badge ${x.kind === 'สุขภาพ' ? 'b-info' : 'b-warning'}">${esc(x.kind)}</span><div class="grow">${st ? `<div class="t">${sLink(x.studentId)}</div>` : ''}<div>${esc(x.text)}</div></div></div>`).join('')}</div>` : empty('ไม่มีข้อมูลความต้องการพิเศษ / สุขภาพ', 'heart-pulse'),
         referral: rf.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${st ? '<th>นักเรียน</th>' : ''}<th>วันที่</th><th>ประเภท</th><th>ส่งต่อไปยัง</th><th>เหตุผล</th><th class="no-print"></th></tr></thead><tbody>${rf.slice(0, LIMIT).map((x) => `<tr>${st ? `<td>${sLink(x.studentId)}</td>` : ''}<td>${fmtDate(x.at)}</td><td>${x.type === 'internal' ? '<span class="badge b-info">ภายใน</span>' : '<span class="badge b-warning">ภายนอก</span>'}</td><td>${esc(x.to)}</td><td>${esc(x.note)}</td><td class="no-print">${reportBtn('care', 'referral', x.id)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีการส่งต่อ', 'share-2'),
       };
@@ -550,29 +591,96 @@
         <div class="field full"><label>หมายเหตุ</label><textarea class="textarea" name="note"></textarea></div></div>`,
         onSubmit: (v) => this.save('screenings', v.student, { at: new Date(v.at + 'T13:00').toISOString(), tool: v.tool, result: v.result, by: Store.user().name, note: v.note.trim() }, 'บันทึกผลคัดกรองแล้ว') });
     },
-    openVisit(sid) {
-      const d = dialog({ title: 'บันทึกเยี่ยมบ้าน', body: `<div class="form-grid">${studentField('student', sid, true)}
-        <div class="field"><label>วันที่เยี่ยม</label><input class="input" type="date" name="at" value="${localInput().slice(0, 10)}"></div>
-        <div class="field"><label>รูปถ่าย</label><input class="input" type="file" name="photoFile" accept="image/*" style="padding-top:6px"></div>
-        <div class="field full"><label>สภาพครอบครัว <span class="req">*</span></label><div class="radio-row">${Object.entries(FAMILY).map(([k, l]) => `<label><input type="radio" name="family" value="${k}" required> ${l}</label>`).join('')}</div></div>
-        ${VGROUPS.map(([g, keys]) => `<div class="field full"><label>${g} <span class="muted small">(ติ๊กทุกข้อที่พบ)</span></label><div class="vf-grid">${keys.map((k) => `<label class="check"><input type="checkbox" name="vf" value="${k}"> ${esc(VFLAG[k])}</label>`).join('')}</div></div>`).join('')}
-        <div class="field"><label>เสี่ยงด้านอื่น ๆ (ระบุ)</label><input class="input" name="otherRisk" maxlength="300"></div>
-        <div class="field"><label>ปัญหาด้านอื่น ๆ (ระบุ)</label><input class="input" name="otherProblem" maxlength="300"></div>
-        <div class="field full"><label>บันทึกการเยี่ยม <span class="req">*</span></label><textarea class="textarea" name="note" required placeholder="สภาพบ้าน ความเป็นอยู่ ผู้ปกครองที่พบ"></textarea></div></div>`,
+    // บันทึกเยี่ยมบ้าน 6 ขั้น (user, 11 Dec 2026, video 777.mp4): answers of steps 1–4 in visits.detail (jsonb), several photos;
+    // step 5 keeps family + the ticks the school summary (items 2–18) counts
+    openVisit(sid, prev) {
+      const VD = VISIT_DETAIL, sel = (k) => `<select class="select" name="d_${k}"><option value="">- เลือก -</option>${VD.opts[k].map((o) => `<option>${esc(o)}</option>`).join('')}</select>`;
+      const txt = (k, l, ph = '') => `<div class="field"><label>${l}</label><input class="input" name="d_${k}" maxlength="200" placeholder="${esc(ph)}"></div>`;
+      const ta = (k, l, ph = '') => `<div class="field full"><label>${l}</label><textarea class="textarea" name="d_${k}" maxlength="1000" style="min-height:64px" placeholder="${esc(ph)}"></textarea></div>`;
+      const pick = (k, l) => `<div class="field"><label>${l}</label>${sel(k)}</div>`;
+      const STEPS = ['ข้อมูลทั่วไป', 'ครอบครัว', 'ที่อยู่อาศัย', 'การเดินทาง / พฤติกรรม', 'สรุปผล', 'รูปภาพ'];
+      const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16);
+      const body = `<div class="vw-steps" role="tablist">${STEPS.map((l, i) => `<button type="button" class="vw-step" role="tab" data-go="${i}"><b>${i + 1}</b><span>${l}</span></button>`).join('')}</div>
+        <section class="form-grid vw-sec" data-sec="0">${studentField('student', sid, true)}
+          <div class="field"><label>วันที่เยี่ยมบ้าน <span class="req">*</span></label><input class="input" type="date" name="at" required value="${localInput().slice(0, 10)}"></div>
+          <div class="field"><label>เวลา</label><input class="input" type="time" name="d_time" value="${now}"></div>
+          <div class="field"><label>ครูผู้เยี่ยมบ้าน</label><input class="input" value="${esc(Store.user().name)}" disabled></div>
+          ${txt('informant', 'ชื่อผู้ให้ข้อมูล')}${pick('informantRel', 'ความสัมพันธ์กับนักเรียน')}</section>
+        <section class="form-grid vw-sec" data-sec="1" hidden>
+          ${txt('father', 'ชื่อบิดา')}${txt('mother', 'ชื่อมารดา')}${txt('guardian', 'ชื่อผู้ปกครอง')}${txt('guardianJob', 'อาชีพผู้ปกครอง')}
+          <div class="field"><label>จำนวนสมาชิกในครอบครัว (คน)</label><input class="input" type="number" name="d_members" min="1" max="30" inputmode="numeric"></div>
+          ${pick('income', 'รายได้ครอบครัวโดยประมาณ (บาท / เดือน)')}${pick('livesWith', 'นักเรียนอาศัยอยู่กับ')}${pick('relation', 'ความสัมพันธ์ภายในครอบครัว')}
+          ${txt('expense', 'ภาระค่าใช้จ่าย', 'เช่น หนี้สิน ค่าเช่า ผู้ป่วยในบ้าน')}
+          <div class="field full"><label>สภาพครอบครัว (สรุปข้อ 2–3) <span class="req">*</span></label><div class="radio-row">${Object.entries(FAMILY).map(([k, l]) => `<label><input type="radio" name="family" value="${k}" required> ${l}</label>`).join('')}</div></div>
+          <div class="field full"><label>ความต้องการช่วยเหลือ <span class="muted small">(ติ๊กได้หลายข้อ)</span></label><div class="vf-grid">${VD.needs.map((n) => `<label class="check"><input type="checkbox" name="d_needs" value="${esc(n)}"> ${esc(n)}</label>`).join('')}</div></div></section>
+        <section class="form-grid vw-sec" data-sec="2" hidden>
+          ${pick('houseType', 'ลักษณะที่อยู่อาศัย')}${pick('ownership', 'กรรมสิทธิ์ที่อยู่อาศัย')}${pick('environment', 'สภาพแวดล้อม')}
+          ${pick('clean', 'ความสะอาด')}${pick('safety', 'ความปลอดภัย')}${pick('utilities', 'น้ำประปาและไฟฟ้า')}${pick('studySpace', 'พื้นที่พักผ่อนและทำการบ้าน')}
+          ${ta('houseNote', 'รายละเอียดเพิ่มเติม')}</section>
+        <section class="form-grid vw-sec" data-sec="3" hidden>
+          <div class="field"><label>ระยะทางบ้าน–โรงเรียน (กม.)</label><input class="input" type="number" name="d_distanceKm" min="0" max="500" step="0.1" inputmode="decimal"><div class="muted small" data-vw-dist></div></div>
+          ${pick('travel', 'วิธีเดินทางมาโรงเรียน')}${txt('travelBy', 'ผู้รับผิดชอบการเดินทาง', 'เช่น บิดาขับรถมาส่ง')}
+          ${txt('behaviorHome', 'พฤติกรรมเมื่ออยู่บ้าน')}${txt('freeTime', 'การใช้เวลาว่าง')}${pick('homework', 'การทำการบ้าน')}
+          ${ta('health', 'สุขภาพและความเป็นอยู่')}${ta('problems', 'ปัญหาและความต้องการช่วยเหลือ')}</section>
+        <section class="form-grid vw-sec" data-sec="4" hidden>
+          ${VGROUPS.map(([g, keys]) => `<div class="field full"><label>${g} <span class="muted small">(ติ๊กทุกข้อที่พบ)</span></label><div class="vf-grid">${keys.map((k) => `<label class="check"><input type="checkbox" name="vf" value="${k}"> ${esc(VFLAG[k])}</label>`).join('')}</div></div>`).join('')}
+          <div class="field"><label>เสี่ยงด้านอื่น ๆ (ระบุ)</label><input class="input" name="otherRisk" maxlength="300"></div>
+          <div class="field"><label>ปัญหาด้านอื่น ๆ (ระบุ)</label><input class="input" name="otherProblem" maxlength="300"></div>
+          <div class="field full"><label>สรุปผลการเยี่ยมบ้าน <span class="req">*</span></label><textarea class="textarea" name="note" required maxlength="3000" placeholder="สิ่งที่พบ ความเป็นอยู่ ผู้ปกครองที่พบ ข้อเสนอแนะ"></textarea></div></section>
+        <section class="form-grid vw-sec" data-sec="5" hidden>
+          <div class="field full"><label>รูปภาพ / หลักฐาน (ไม่เกิน 10 รูป)</label><input class="input" type="file" name="photoFiles" accept="image/*" multiple style="padding-top:6px">
+            <div class="vw-thumbs" data-vw-thumbs></div><div class="muted small">รูปย่อให้เล็กลงก่อนส่ง และเก็บสำเนาลง Google Drive ของโรงเรียน</div></div></section>
+`;
+      // back / next sit in the fixed footer (always visible), save works from any step
+      const footer = `<button type="button" class="btn ghost" data-close>ยกเลิก</button><span class="vw-nav"><button type="button" class="btn ghost" data-vw="prev">${icon('chevron-left', 'i16')}ย้อนกลับ</button><button type="button" class="btn blue" data-vw="next">ถัดไป${icon('chevron-right', 'i16')}</button></span><button type="submit" class="btn green">บันทึกเยี่ยมบ้าน</button>`;
+      const d = dialog({ title: 'บันทึกการเยี่ยมบ้าน', size: 'lg', submitLabel: 'บันทึกเยี่ยมบ้าน', body, footer,
         onSubmit: (v, form) => {
-          const file = form.photoFile.files[0];
+          const id = parseMyStudent(v.student);
+          if (!id) { toast('ไม่พบรหัสนักเรียน หรือไม่ได้อยู่ในห้อง/ระดับชั้นที่คุณดูแล'); return false; }
+          const files = [...form.photoFiles.files].slice(0, 10);
           const flags = [...form.querySelectorAll('input[name=vf]:checked')].map((i) => i.value);
           if (v.otherRisk.trim() && !flags.includes('risk_other')) flags.push('risk_other');
           if (v.otherProblem.trim() && !flags.includes('problem_other')) flags.push('problem_other');
-          const finish = (photo) => this.save('visits', v.student, { at: new Date(v.at + 'T15:00').toISOString(), by: Store.user().name, note: v.note.trim(), photo,
-            family: v.family, flags, otherRisk: v.otherRisk.trim(), otherProblem: v.otherProblem.trim() }, 'บันทึกเยี่ยมบ้านแล้ว');
-          if (!file) return finish('');
-          const sid = parseMyStudent(v.student);
-          if (!sid) { toast('ไม่พบรหัสนักเรียน หรือไม่ได้อยู่ในห้อง/ระดับชั้นที่คุณดูแล'); return false; }
-          // shrink → private bucket visit-photos (the row keeps only the path) → copy to Google Drive (rule: every picture goes to Drive)
-          return UI.shrinkImage(file, 640, 0.7).then((blob) => Store.uploadVisitPhoto(sid, blob))
-            .then((path) => Promise.resolve(finish(path)).then((r) => { if (r !== false) Store.driveSync('visit-photos', path); return r; }));
+          const detail = visitDetailOf(form);
+          // shrink → private bucket visit-photos one by one (the row keeps only the paths) → copy each to Google Drive
+          return files.reduce((p, f) => p.then((acc) => UI.shrinkImage(f, 1024, 0.75).then((b) => Store.uploadVisitPhoto(id, b)).then((path) => [...acc, path])), Promise.resolve([]))
+            .then((paths) => Promise.resolve(this.save('visits', id, { at: new Date(v.at + 'T' + (detail.time || '15:00') + ':00+07:00').toISOString(), by: Store.user().name, note: v.note.trim(),
+              photo: paths[0] || '', photos: paths.slice(1), family: v.family, flags, otherRisk: v.otherRisk.trim(), otherProblem: v.otherProblem.trim(), detail }, 'บันทึกเยี่ยมบ้านแล้ว'))
+              .then((r) => { if (r !== false) paths.forEach((x) => Store.driveSync('visit-photos', x)); return r; }));
         } });
+      const form = d.form;
+      let cur = 0;
+      const secs = [...form.querySelectorAll('.vw-sec')], tabs = [...form.querySelectorAll('.vw-step')];
+      const show = (n) => {
+        cur = Math.max(0, Math.min(secs.length - 1, n));
+        secs.forEach((x, i) => { x.hidden = i !== cur; });
+        tabs.forEach((t, i) => { t.classList.toggle('on', i === cur); t.classList.toggle('done', i < cur); t.setAttribute('aria-selected', i === cur ? 'true' : 'false'); });
+        form.querySelector('[data-vw=prev]').disabled = cur === 0; form.querySelector('[data-vw=next]').hidden = cur === secs.length - 1;
+        const b = form.querySelector('.dialog-body'); if (b) b.scrollTop = 0;
+      };
+      tabs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.go))));
+      form.querySelector('[data-vw=prev]').addEventListener('click', () => show(cur - 1));
+      form.querySelector('[data-vw=next]').addEventListener('click', () => show(cur + 1));
+      // a required field on a hidden step: open that step so the browser can point at it
+      form.addEventListener('invalid', (e) => { const sec = e.target.closest('.vw-sec'); if (sec && sec.hidden) show(Number(sec.dataset.sec)); }, true);
+      // prefill from the student's latest visit (family data rarely changes), then from the registry; never over what was typed
+      const fill = () => {
+        const id = parseMyStudent(form.student.value); if (!id) return;
+        const s = Store.student(id) || {}, last = prev || of(this.c().visits, id).sort(byDate).find((x) => x.detail) || {};
+        const old = last.detail || {}, base = { father: s.father, mother: s.mother, guardian: s.guardian };
+        VD.keep.forEach((k) => { const el = form.elements['d_' + k]; if (el && !el.value && (old[k] || base[k])) el.value = old[k] || base[k]; });
+        if (Array.isArray(old.needs)) form.querySelectorAll('[name=d_needs]').forEach((c) => { if (old.needs.includes(c.value)) c.checked = true; });
+        const km = homeKm(id), box = form.querySelector('[data-vw-dist]');
+        if (km != null) { box.textContent = `ระยะทางเส้นตรงจากพิกัดบ้าน (โดยประมาณ) ${km} กม.`; if (!form.d_distanceKm.value) form.d_distanceKm.value = km; } else box.textContent = 'ยังไม่มีพิกัดบ้าน หรือยังไม่ได้ตั้งตำแหน่งโรงเรียน · กรอกเองได้';
+      };
+      form.student.addEventListener('change', fill); fill();
+      const thumbs = form.querySelector('[data-vw-thumbs]');
+      form.photoFiles.addEventListener('change', () => {
+        const fs = [...form.photoFiles.files];
+        if (fs.length > 10) toast('เลือกได้ไม่เกิน 10 รูป · ใช้ 10 รูปแรก');
+        thumbs.innerHTML = fs.slice(0, 10).map((f) => `<img alt="" src="${esc(URL.createObjectURL(f))}">`).join('');
+      });
+      show(0);
     },
     openHealth(sid) {
       dialog({ title: 'บันทึกสุขภาพ', body: `<div class="form-grid">${studentField('student', sid, true)}
