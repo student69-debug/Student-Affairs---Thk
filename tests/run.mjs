@@ -358,6 +358,17 @@ const tests = {
     const rpcs = calls.filter((c) => c.table.startsWith('rpc:home_pin_import:'));
     assert.equal(rpcs.length, 2); assert.equal(out.saved, 4); assert.ok(rpcs[0].table.includes('"p_replace":true'));
   },
+  '3D home map (11 Dec 2026): school = big navy block, homes coloured like 2D, unpinned left out, toggle button on the card': () => {
+    const H = ctx.HomeMap;
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
+    Store.data.settings.schoolLoc = { lat: 14.07, lng: 100.61 };
+    Store.data.students = [{ id: '80001', first: 'ก', last: 'ข', grade: 1, room: 9, status: 'studying' }, { id: '80002', first: 'ค', last: 'ง', grade: 1, room: 9, status: 'studying' }];
+    Store.data.care.homes = [{ studentId: '80001', lat: 14.08, lng: 100.62 }]; Store.data.care.visits = []; Store.data.care.visitFollow = []; Store.data.care.visitPlans = [];
+    const f = H.blocks(1, 9).features;
+    assert.equal(f.length, 2); assert.equal(f[0].properties.color, '#111770'); assert.equal(f[1].properties.sid, '80001'); assert.equal(f[1].properties.color, '#d97706');
+    assert.match(H.html({ grade: 1, room: 9 }), /data-hm-3d aria-pressed="false"/);
+    Store.data.settings.schoolLoc = null; Store.data.care.homes = [];
+  },
   'leave: step 1 button for the homeroom teacher, grade head stands in, admin never; step 2 never the same person': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก, ครู ข', status: 'studying', mine: true }];

@@ -52,7 +52,9 @@
       <div class="card-body">
         <div class="hm-legend">${Object.entries(ST).map(([k, [tone, l]]) => `<span class="badge ${tone}">${l} ${n[k]}</span>`).join('')}<span class="badge">ยังไม่มีพิกัด ${noPin.length}</span></div>
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
+        <div class="hm-acts" style="margin-top:10px"><button type="button" class="btn ghost sm" data-hm-3d aria-pressed="false">${icon('box', 'i16')}มุมมอง 3 มิติ</button></div>
         <div id="hm-map" class="hm-map" role="region" aria-label="แผนที่บ้านนักเรียน"><div class="muted small" style="padding:16px">กำลังโหลดแผนที่…</div></div>
+        <div id="hm-map3d" class="hm-map" hidden role="region" aria-label="แผนที่บ้านนักเรียน 3 มิติ (แตะบ้านเพื่อดูชื่อ)"></div>
         <p class="muted small">สีบ้านตามการเยี่ยมครั้งล่าสุดในปีการศึกษานี้ · แตะบ้านเพื่อดูชื่อ นำทาง หรือบันทึกเยี่ยมบ้าน · พิกัดบ้านเห็นเฉพาะครูที่ดูแลนักเรียนคนนั้น</p>
         ${followHtml(st)}
         ${plansHtml(pick, st)}
@@ -61,6 +63,15 @@
       </div></div>`;
   }
 
+  function popHtml(s, h) {
+    const { key, visit } = status(s.id), [tone, label] = ST[key];
+    return `<div class="hm-pop"><b>${esc(UI.fullName(s))}</b><div class="muted small">${esc(s.id)} · ม.${esc(s.grade)}/${esc(s.room)}${s.no ? ' เลขที่ ' + esc(s.no) : ''}</div>
+        <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}</div>
+        <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
+          <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
+          ${(key === 'follow' || key === 'closed') && canFollow(s) ? `<button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}ติดตามผล</button>` : ''}
+          ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button><button class="btn primary sm" data-action="visit-plan" data-grade="${esc(s.grade)}" data-room="${esc(s.room)}" data-student="${esc(s.id)}">${icon('list-plus', 'i16')}เพิ่มในแผนเยี่ยม</button>` : ''}</div></div>`;
+  }
   async function mount(root) {
     const el = root.querySelector('#hm-map'); if (!el) return;
     let L; try { L = await loadLeaflet(); } catch (e) { el.innerHTML = `<div class="notice danger" style="margin:12px">${esc(e.message)} · <button class="btn ghost sm" type="button" data-hm-retry>ลองใหม่</button></div>`; el.querySelector('[data-hm-retry]').onclick = () => mount(root); return; }
@@ -73,17 +84,14 @@
     roomStudents(g, r).forEach((s) => {
       const h = hm.get(s.id); if (!h) return;
       const { key, visit } = status(s.id), [tone, label] = ST[key];
-      const pop = `<div class="hm-pop"><b>${esc(UI.fullName(s))}</b><div class="muted small">${esc(s.id)} · ม.${esc(s.grade)}/${esc(s.room)}${s.no ? ' เลขที่ ' + esc(s.no) : ''}</div>
-        <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}</div>
-        <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
-          <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
-          ${(key === 'follow' || key === 'closed') && canFollow(s) ? `<button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}ติดตามผล</button>` : ''}
-          ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button><button class="btn primary sm" data-action="visit-plan" data-grade="${esc(s.grade)}" data-room="${esc(s.room)}" data-student="${esc(s.id)}">${icon('list-plus', 'i16')}เพิ่มในแผนเยี่ยม</button>` : ''}</div></div>`;
+      const pop = popHtml(s, h);
       L.marker([h.lat, h.lng], { icon: houseIcon(L, tone), title: UI.fullName(s) + ' · ' + label, keyboard: true }).addTo(map).bindPopup(pop);
       pts.push([h.lat, h.lng]);
     });
     map.on('popupopen', () => UI.refreshIcons());
-    root.querySelectorAll('[data-hm-plan]').forEach((b) => b.addEventListener('click', () => { drawPlan(b.dataset.hmPlan); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+    root.querySelectorAll('[data-hm-plan]').forEach((b) => b.addEventListener('click', () => { if (is3d()) set3d(root, false); drawPlan(b.dataset.hmPlan); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+    const tg = root.querySelector('[data-hm-3d]'); if (tg) tg.addEventListener('click', () => set3d(root, !is3d()));
+    if (is3d()) set3d(root, true);
     if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 });
     else if (pts.length) map.setView(pts[0], 16);
     else map.setView([13.75, 100.5], 6); // Thailand, until the school position is set
@@ -160,6 +168,69 @@
       onSave: async (p) => { await Store.saveSettings({ schoolLoc: { lat: p.lat, lng: p.lng } }); App.render(); } });
   }
 
+
+  /* ---- มุมมอง 3 มิติ (round 5, 11 Dec 2026): MapLibre GL + OpenFreeMap (free, no key) loaded only when the button is pressed;
+     tilted map with the style's 3D buildings, each home a small block in its status colour, the school a large navy block.
+     2D stays the default (lighter on phones, keyboard friendly); the choice is kept for this tab (sessionStorage). ---- */
+  let gl, map3d = null;
+  const is3d = () => { try { return sessionStorage.getItem('hm-3d') === '1'; } catch (e) { return false; } };
+  function loadGL() {
+    if (window.maplibregl) return Promise.resolve(window.maplibregl);
+    if (gl) return gl;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(css);
+    gl = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'; s.onload = () => ok(window.maplibregl); s.onerror = () => { gl = null; fail(new Error('โหลดแผนที่ 3 มิติไม่สำเร็จ')); }; document.head.appendChild(s); });
+    return gl;
+  }
+  // a square footprint of `m` metres around a point, as a GeoJSON ring
+  function box(lat, lng, m) {
+    const dy = m / 2 / 111320, dx = m / 2 / (111320 * Math.cos(lat * Math.PI / 180));
+    return [[[lng - dx, lat - dy], [lng + dx, lat - dy], [lng + dx, lat + dy], [lng - dx, lat + dy], [lng - dx, lat - dy]]];
+  }
+  function blocks(g, r) {
+    const hm = homes(), f = [], school = Store.s.schoolLoc;
+    if (school) f.push({ type: 'Feature', properties: { sid: '', color: '#111770', h: 24 }, geometry: { type: 'Polygon', coordinates: box(school.lat, school.lng, 60) } });
+    roomStudents(g, r).forEach((s) => { const h = hm.get(s.id); if (h) f.push({ type: 'Feature', properties: { sid: s.id, color: COLOR[ST[status(s.id).key][0]], h: 14 }, geometry: { type: 'Polygon', coordinates: box(h.lat, h.lng, 24) } }); });
+    return { type: 'FeatureCollection', features: f };
+  }
+  function set3d(root, on) {
+    const el2 = root.querySelector('#hm-map'), el3 = root.querySelector('#hm-map3d'), tg = root.querySelector('[data-hm-3d]'); if (!el2 || !el3) return;
+    try { sessionStorage.setItem('hm-3d', on ? '1' : '0'); } catch (e) { /* private mode */ }
+    el2.hidden = on; el3.hidden = !on;
+    if (tg) { tg.setAttribute('aria-pressed', on ? 'true' : 'false'); tg.innerHTML = `${icon(on ? 'map' : 'box', 'i16')}${on ? 'กลับเป็นแผนที่ 2 มิติ' : 'มุมมอง 3 มิติ'}`; UI.refreshIcons(); }
+    if (!on) { if (map3d) { map3d.remove(); map3d = null; } if (cur) cur.map.invalidateSize(); return; }
+    mount3d(el3);
+  }
+  async function mount3d(el) {
+    if (map3d) { map3d.remove(); map3d = null; }
+    el.innerHTML = '<div class="muted small" style="padding:16px">กำลังโหลดแผนที่ 3 มิติ…</div>';
+    let M; try { M = await loadGL(); } catch (e) { el.innerHTML = `<div class="notice danger" style="margin:12px">${esc(e.message)}</div>`; return; }
+    if (!el.isConnected || el.hidden) return;
+    el.innerHTML = '';
+    const [g, r] = el.closest('#hm-card').dataset.room.split('/'), data = blocks(g, r), school = Store.s.schoolLoc;
+    let map;
+    try { map = new M.Map({ container: el, style: 'https://tiles.openfreemap.org/styles/liberty', center: school ? [school.lng, school.lat] : [100.5, 13.75], zoom: school ? 16 : 6, pitch: 60, bearing: -20, attributionControl: { compact: true } }); }
+    catch (e) { el.innerHTML = '<div class="notice danger" style="margin:12px">เครื่องนี้แสดงแผนที่ 3 มิติไม่ได้ (ไม่รองรับ WebGL) · ใช้แผนที่ 2 มิติแทน</div>'; return; }
+    map3d = map;
+    map.addControl(new M.NavigationControl({ visualizePitch: true }), 'top-right');
+    map.on('error', (e) => { if (e && e.error && /webgl/i.test(String(e.error.message))) el.innerHTML = '<div class="notice danger" style="margin:12px">เครื่องนี้แสดงแผนที่ 3 มิติไม่ได้ · ใช้แผนที่ 2 มิติแทน</div>'; });
+    map.on('load', () => {
+      map.addSource('hm-blocks', { type: 'geojson', data });
+      map.addLayer({ id: 'hm-blocks', type: 'fill-extrusion', source: 'hm-blocks', paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.95 } });
+      // zoomed out a 24 m block is a speck: a dot in the same colour (white ring) shows every home until the blocks are big enough
+      map.addSource('hm-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: data.features.map((x) => ({ type: 'Feature', properties: x.properties, geometry: { type: 'Point', coordinates: x.geometry.coordinates[0][0] } })) } });
+      map.addLayer({ id: 'hm-dots', type: 'circle', source: 'hm-dots', maxzoom: 16.5, paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['case', ['==', ['get', 'sid'], ''], 11, 8], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'viewport' } });
+      const pts = data.features.map((x) => x.geometry.coordinates[0][0]);
+      if (pts.length > 1) { const b = pts.reduce((bb, p) => bb.extend(p), new M.LngLatBounds(pts[0], pts[0])); map.fitBounds(b, { padding: 50, maxZoom: 17, pitch: 60, bearing: -20, duration: 0 }); }
+      ['hm-blocks', 'hm-dots'].forEach((l) => { map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; }); });
+      map.on('click', (e) => {
+        e.features = map.queryRenderedFeatures(e.point, { layers: ['hm-blocks', 'hm-dots'] });
+        const f = e.features && e.features[0]; if (!f) return;
+        const sid = f.properties.sid, s = sid && Store.student(sid), h = sid && homes().get(sid);
+        new M.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(s && h ? popHtml(s, h) : '<b>โรงเรียน</b>').addTo(map);
+        UI.refreshIcons();
+      });
+    });
+  }
 
   /* ---- แผนเยี่ยมบ้าน (round 2, 11 Dec 2026): one room, one day, ordered homes; progress = visits recorded on / after the day ---- */
   const bkkDay = (d) => new Date(new Date(d).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -395,5 +466,5 @@
     });
   }
 
-  window.HomeMap = { importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();
