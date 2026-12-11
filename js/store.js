@@ -660,6 +660,15 @@
     async visitFollowSave(p) { const id = check(await sb.rpc('visit_follow_save', { p })); await this.refresh('visitFollow'); return id; },
     async visitPlanSave(p) { const id = check(await sb.rpc('visit_plan_save', { p })); await this.refresh('visitPlans'); return id; },
     async visitPlanDelete(id) { check(await sb.rpc('visit_plan_delete', { p_id: id })); await this.refresh('visitPlans'); },
+    async homePinImport(rows, replace) {
+      const sum = { saved: 0, kept: 0, refused: 0, bad: 0 };
+      for (let i = 0; i < rows.length; i += 500) { // the database takes ≤ 500 rows a call
+        const r = check(await sb.rpc('home_pin_import', { p_rows: rows.slice(i, i + 500), p_replace: !!replace }));
+        Object.keys(sum).forEach((k) => { sum[k] += Number(r[k]) || 0; });
+      }
+      await this.refresh('homes', ...(this.isAdmin() ? ['history'] : []));
+      return sum;
+    },
     async homePinClear(sid) { check(await sb.rpc('home_pin_clear', { p_student: sid })); await this.refresh('homes'); },
     async saveVisitRoom(p) { check(await sb.rpc('care_room_save', { p })); await this.refresh('visitRooms'); },
     // a finished form as PDF: into the private bucket, copied to Google Drive, then removed here (Drive keeps it; the system stays light)

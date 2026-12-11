@@ -511,6 +511,7 @@
     'home-pin': (el) => HomeMap.pinDialog(S(el)),
     'school-pin': () => HomeMap.schoolDialog(),
     'visit-plan': (el) => HomeMap.planDialog(el),
+    'home-import': (el) => HomeMap.importDialog(el),
     'visit-follow': (el) => HomeMap.followDialog(S(el)),
     'visit-follow-del': (el) => HomeMap.followDelete(el.dataset.id),
     'visit-plan-del': (el) => HomeMap.planDelete(el.dataset.plan),

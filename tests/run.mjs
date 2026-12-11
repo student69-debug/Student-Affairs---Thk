@@ -335,6 +335,29 @@ const tests = {
     Store.data.care.visitFollow = []; assert.equal(H.followDue().length, 0); // another room's teacher is never reminded
     Store.data.care.visits = []; Store.data.care.visitFollow = [];
   },
+  'home pin import (11 Dec 2026): two columns, one column, Google Maps links, swapped, short links refused, scope + duplicates skipped': async () => {
+    const H = ctx.HomeMap, j = (x) => JSON.stringify(x);
+    assert.equal(j(H.parseCoords('14.0721', '100.6152')), j({ lat: 14.0721, lng: 100.6152 }));
+    assert.equal(j(H.parseCoords('100.6152', '14.0721')), j({ lat: 14.0721, lng: 100.6152 }));
+    assert.equal(j(H.parseCoords('14.0721, 100.6152')), j({ lat: 14.0721, lng: 100.6152 }));
+    assert.equal(j(H.parseCoords('https://www.google.com/maps/place/x/@14.0721,100.6152,17z/data=!3d14.0725!4d100.6155')), j({ lat: 14.0725, lng: 100.6155 }));
+    assert.equal(j(H.parseCoords('https://maps.google.com/?q=14.0721%2C100.6152')), j({ lat: 14.0721, lng: 100.6152 }));
+    assert.match(H.parseCoords('https://maps.app.goo.gl/abc').why, /ลิงก์แบบย่อ/);
+    assert.match(H.parseCoords('48.8566, 2.3522').why, /นอกประเทศไทย/);
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
+    Store.data.students = [{ id: '70001', first: 'ก', last: 'ข', grade: 1, room: 9, status: 'studying' }, { id: '70002', first: 'ค', last: 'ง', grade: 1, room: 9, status: 'studying' },
+      { id: '70003', first: 'จ', last: 'ฉ', grade: 2, room: 1, status: 'studying' }];
+    const r = H.importRows([['รายชื่อห้อง ม.1/9'], ['รหัสนักเรียน', 'ชื่อ', 'ละติจูด', 'ลองจิจูด', 'ลิงก์ Google Maps'],
+      ['70001', 'ก', '14.07', '100.61', ''], ['70002', 'ค', '', '', 'https://www.google.com/maps/@14.08,100.62,15z'], ['70001', 'ก', '14.1', '100.6', ''],
+      ['70003', 'จ', '14.07', '100.61', ''], ['79999', 'x', '14.07', '100.61', ''], ['', '', '', '', ''], ['70002', 'ค', 'abc', '', '']]);
+    assert.equal(j(r.ready.map((x) => [x.s, x.lat, x.lng])), j([['70001', 14.07, 100.61], ['70002', 14.08, 100.62]]));
+    assert.equal(j(r.skipped.map((x) => [x.row, x.why.slice(0, 8)])), j([[5, 'รหัสซ้ำใ'], [6, 'ไม่ใช่นั'], [7, 'ไม่พบรหั'], [9, 'รหัสซ้ำใ']]));
+    assert.match(H.importRows([['ชื่อ', 'ที่อยู่']]).error, /ไม่พบหัวคอลัมน์/);
+    calls = []; answer = () => ({ data: { saved: 2, kept: 0, refused: 0, bad: 0 }, error: null });
+    const out = await Store.homePinImport(Array.from({ length: 600 }, (_, i) => ({ s: String(70000 + i), lat: 14, lng: 100 })), true);
+    const rpcs = calls.filter((c) => c.table.startsWith('rpc:home_pin_import:'));
+    assert.equal(rpcs.length, 2); assert.equal(out.saved, 4); assert.ok(rpcs[0].table.includes('"p_replace":true'));
+  },
   'leave: step 1 button for the homeroom teacher, grade head stands in, admin never; step 2 never the same person': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก, ครู ข', status: 'studying', mine: true }];

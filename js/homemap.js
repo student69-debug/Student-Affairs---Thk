@@ -47,7 +47,8 @@
     st.forEach((s) => { n[status(s.id).key]++; if (!hm.has(s.id)) noPin.push(s); });
     const school = Store.s.schoolLoc;
     return `<div class="card" id="hm-card" data-room="${pick.grade}/${pick.room}"><div class="card-head"><h3>${icon('map-pin', 'i16')} แผนที่บ้านนักเรียน ม.${pick.grade}/${pick.room}</h3>
-        ${Store.isAdmin() ? `<div class="actions"><button class="btn blue sm" data-action="school-pin">${icon('school', 'i16')}${school ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button></div>` : ''}</div>
+        <div class="actions">${canPlan(pick.grade, pick.room) ? `<button class="btn green sm" data-action="home-import" data-grade="${pick.grade}" data-room="${pick.room}">${icon('file-up', 'i16')}นำเข้าพิกัดจากไฟล์</button>` : ''}
+        ${Store.isAdmin() ? `<button class="btn blue sm" data-action="school-pin">${icon('school', 'i16')}${school ? 'แก้ตำแหน่งโรงเรียน' : 'ตั้งตำแหน่งโรงเรียน'}</button>` : ''}</div></div>
       <div class="card-body">
         <div class="hm-legend">${Object.entries(ST).map(([k, [tone, l]]) => `<span class="badge ${tone}">${l} ${n[k]}</span>`).join('')}<span class="badge">ยังไม่มีพิกัด ${noPin.length}</span></div>
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
@@ -307,5 +308,92 @@
       onDone: (r) => { toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้"' : 'ไม่พบรายการนี้'); App.render(); } });
   }
 
-  window.HomeMap = { followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  /* ---- นำเข้าพิกัดจากไฟล์ (round 4, 11 Dec 2026): Excel / CSV with a student id and either two columns (lat, lng),
+     one "lat, lng" column, or a Google Maps link; preview first, existing pins kept unless "แทนที่" ---- */
+  const inTH = (a, b) => a >= 5 && a <= 21 && b >= 97 && b <= 106;
+  // → { lat, lng } | { why } ; swapped columns are fixed, short links cannot be opened from the page (no CORS)
+  function parseCoords(lat, lng) {
+    let a, b;
+    if (lng !== undefined && String(lng).trim() !== '') { a = Number(String(lat).trim()); b = Number(String(lng).trim()); }
+    else {
+      let t = String(lat || '').trim(); if (!t) return { why: 'ไม่มีพิกัด' };
+      if (/goo\.gl|maps\.app/i.test(t)) return { why: 'ลิงก์แบบย่อ (เปิดลิงก์ใน Google Maps แล้วคัดลอกตัวเลขพิกัดมาใส่)' };
+      try { t = decodeURIComponent(t); } catch (e) { /* keep as typed */ }
+      const m = t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || t.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
+        || t.match(/[?&](?:q|query|destination|ll|daddr)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/) || t.match(/(-?\d{1,3}\.\d{3,})\s*[,\s]\s*(-?\d{1,3}\.\d{3,})/);
+      if (!m) return { why: 'อ่านพิกัดไม่ได้' };
+      a = Number(m[1]); b = Number(m[2]);
+    }
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return { why: 'อ่านพิกัดไม่ได้' };
+    if (!inTH(a, b) && inTH(b, a)) [a, b] = [b, a];
+    if (!inTH(a, b)) return { why: 'พิกัดอยู่นอกประเทศไทย' };
+    return { lat: a, lng: b };
+  }
+  const H_ID = /รหัสนักเรียน|เลขประจำตัวนักเรียน|เลขประจำตัว|student.?id|^รหัส$|^id$/i, H_LAT = /ละติจูด|latitude|^lat$/i, H_LNG = /ลองจิจูด|longitude|^lng$|^lon$|^long$/i,
+    H_ONE = /พิกัด|ตำแหน่ง|location|ลิงก์|link|แผนที่|google/i;
+  // rows = array of arrays (first sheet) → { ready: [{ row, s, lat, lng }], skipped: [{ row, id, why }], error }
+  function importRows(rows) {
+    let hi = -1, cols;
+    for (let i = 0; i < Math.min(rows.length, 10) && hi < 0; i++) {
+      const h = (rows[i] || []).map((c) => String(c || '').trim()), f = (re) => h.findIndex((c) => re.test(c) && !/บัตร/.test(c));
+      const id = f(H_ID), la = f(H_LAT), ln = f(H_LNG), one = h.findIndex((c, k) => k !== id && H_ONE.test(c));
+      if (id >= 0 && ((la >= 0 && ln >= 0) || one >= 0)) { hi = i; cols = { id, la, ln, one }; }
+    }
+    if (hi < 0) return { error: 'ไม่พบหัวคอลัมน์ ต้องมี "รหัสนักเรียน" และ "ละติจูด" + "ลองจิจูด" หรือคอลัมน์ "พิกัด" / "ลิงก์ Google Maps"', ready: [], skipped: [] };
+    const ready = [], skipped = [], seen = new Set();
+    rows.slice(hi + 1).forEach((r, k) => {
+      const row = hi + k + 2, id = String(r[cols.id] || '').replace(/\D/g, '');
+      const blank = !r.some((c) => String(c || '').trim()); if (blank) return;
+      if (!id) return skipped.push({ row, id: '', why: 'ไม่มีรหัสนักเรียน' });
+      const s = Store.student(id);
+      if (!s) return skipped.push({ row, id, why: 'ไม่พบรหัสนี้ในทะเบียน' });
+      if (seen.has(id)) return skipped.push({ row, id, why: 'รหัสซ้ำในไฟล์ (ใช้แถวแรก)' });
+      seen.add(id);
+      if (!Store.canPhoto(s)) return skipped.push({ row, id, why: 'ไม่ใช่นักเรียนที่คุณปักหมุดได้' });
+      const c = cols.la >= 0 && cols.ln >= 0 && String(r[cols.la] || '').trim() ? parseCoords(r[cols.la], r[cols.ln]) : parseCoords(cols.one >= 0 ? r[cols.one] : '');
+      if (c.why) return skipped.push({ row, id, why: c.why });
+      ready.push({ row, s: id, lat: c.lat, lng: c.lng });
+    });
+    return { ready, skipped };
+  }
+  function importDialog(el) {
+    const g = Number(el.dataset.grade), r = Number(el.dataset.room);
+    let res = null;
+    const d = dialog({ title: 'นำเข้าพิกัดบ้านจากไฟล์', size: 'lg', submitLabel: 'นำเข้า', body: `<div class="form-grid">
+        <div class="field full"><div class="notice">${icon('info', 'i16')}<span>ไฟล์ Excel หรือ CSV ต้องมีคอลัมน์ <b>รหัสนักเรียน</b> และ <b>ละติจูด</b> + <b>ลองจิจูด</b> หรือคอลัมน์เดียว <b>พิกัด</b> (เช่น 14.0721, 100.6152) หรือ <b>ลิงก์ Google Maps</b> แบบเต็ม (ลิงก์ย่อ maps.app.goo.gl อ่านไม่ได้) · นำเข้าได้เฉพาะนักเรียนที่คุณปักหมุดได้</span></div>
+          <button type="button" class="btn ghost sm" data-hm-tpl style="margin-top:8px">${icon('download', 'i16')}ดาวน์โหลดแม่แบบ ม.${g}/${r}</button></div>
+        <div class="field full"><label>เลือกไฟล์</label><input class="input" type="file" name="file" accept=".xlsx,.xls,.csv"></div>
+        <div class="field full" data-hm-res></div>
+        <div class="field full"><label class="hm-chk"><input type="checkbox" name="replace" value="1"> แทนที่พิกัดเดิมของนักเรียนที่มีพิกัดแล้ว</label></div></div>`,
+      onSubmit: async (v, f) => {
+        if (!res || !res.ready.length) { toast('ยังไม่มีแถวที่พร้อมนำเข้า'); return false; }
+        const out = await Store.homePinImport(res.ready.map(({ s, lat, lng }) => ({ s, lat, lng })), !!f.querySelector('[name=replace]').checked);
+        await UI.confirm(`บันทึกพิกัด ${out.saved} คน${out.kept ? ` · คงพิกัดเดิม ${out.kept} คน (ไม่ได้ติ๊กแทนที่)` : ''}${out.refused ? ` · ไม่มีสิทธิ์ ${out.refused} คน` : ''}${out.bad ? ` · ข้อมูลไม่ถูกต้อง ${out.bad} แถว` : ''}`,
+          { title: 'นำเข้าพิกัดเสร็จแล้ว', tone: 'info', ok: 'ตกลง', cancel: 'ปิด' });
+        App.render();
+      } });
+    const f = d.form, box = f.querySelector('[data-hm-res]');
+    f.querySelector('[data-hm-tpl]').addEventListener('click', () => {
+      const hm = homes(), q = (x) => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`;
+      const lines = [['รหัสนักเรียน', 'เลขที่', 'ชื่อ-สกุล', 'ละติจูด', 'ลองจิจูด', 'พิกัด หรือ ลิงก์ Google Maps (ใช้แทนสองช่องก่อนหน้าได้)'].map(q).join(',')]
+        .concat(roomStudents(g, r).map((s) => { const h = hm.get(s.id); return [s.id, s.no || '', UI.fullName(s), h ? h.lat : '', h ? h.lng : '', ''].map(q).join(','); }));
+      UI.download(`พิกัดบ้าน ม.${g}-${r}.csv`, lines.join('\r\n'));
+    });
+    f.querySelector('[name=file]').addEventListener('change', async (e) => {
+      const file = e.target.files[0]; res = null; box.innerHTML = ''; if (!file) return;
+      box.innerHTML = '<span class="muted small">กำลังอ่านไฟล์…</span>';
+      try { res = importRows(await UI.readSheet(file, true)); } catch (err) { box.innerHTML = `<div class="notice danger">อ่านไฟล์ไม่ได้: ${esc(err.message)}</div>`; return; }
+      if (res.error) { box.innerHTML = `<div class="notice danger">${esc(res.error)}</div>`; return; }
+      const has = res.ready.filter((x) => homes().has(x.s)).length;
+      box.innerHTML = `<div class="hm-legend"><span class="badge green">พร้อมนำเข้า ${res.ready.length} คน</span>${has ? `<span class="badge amber">ในนั้นมีพิกัดเดิมแล้ว ${has} คน</span>` : ''}<span class="badge ${res.skipped.length ? 'red' : ''}">ข้าม ${res.skipped.length} แถว</span></div>
+        ${res.skipped.length ? `<details style="margin-top:6px"><summary class="small">ดูแถวที่ข้าม</summary><div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>แถว</th><th>รหัส</th><th>เหตุผล</th></tr></thead><tbody>
+          ${res.skipped.slice(0, 200).map((x) => `<tr><td>${x.row}</td><td>${esc(x.id)}</td><td>${esc(x.why)}</td></tr>`).join('')}</tbody></table></div>
+          <button type="button" class="btn ghost sm" data-hm-skip>${icon('download', 'i16')}ดาวน์โหลดแถวที่ข้าม (CSV)</button></details>` : ''}`;
+      const sk = box.querySelector('[data-hm-skip]');
+      if (sk) sk.addEventListener('click', () => UI.download('แถวที่ไม่ได้นำเข้า.csv', ['แถว,รหัสนักเรียน,เหตุผล'].concat(res.skipped.map((x) => `${x.row},${String(x.id)},"${x.why.replace(/"/g, '""')}"`)).join('\r\n')));
+      UI.refreshIcons();
+    });
+  }
+
+  window.HomeMap = { importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();
