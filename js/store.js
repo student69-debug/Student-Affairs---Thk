@@ -51,6 +51,7 @@
     screenings: { table: 'care_screenings', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['tool', 'tool'], ['result', 'result'], ['by', 'by_name'], ['note', 'note']] },
     visits: { table: 'care_visits', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['by', 'by_name'], ['note', 'note'], ['photo', 'photo'], ['family', 'family'], ['flags', 'flags'], ['otherRisk', 'other_risk'], ['otherProblem', 'other_problem']] },
     homes: { table: 'student_homes', order: 'updated_at', desc: true, cols: [['studentId', 'student_id'], ['lat', 'lat'], ['lng', 'lng'], ['accuracy', 'accuracy'], ['source', 'source'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
+    visitFollow: { table: 'care_visit_follow', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['visitId', 'visit_id'], ['at', 'at'], ['method', 'method'], ['note', 'note'], ['outcome', 'outcome'], ['nextAt', 'next_at'], ['closed', 'closed'], ['byUser', 'by_user'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
     visitPlans: { table: 'care_visit_plans', order: 'day', desc: true, cols: [['id', 'id'], ['grade', 'grade'], ['room', 'room'], ['day', 'day'], ['stops', 'stops'], ['note', 'note'], ['byUser', 'by_user'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
     visitRooms: { table: 'care_visit_rooms', order: 'updated_at', desc: true, cols: [['id', 'id'], ['year', 'year'], ['grade', 'grade'], ['room', 'room'], ['uses', 'uses'], ['parentCare', 'parent_care'], ['obstacles', 'obstacles'], ['suggestions', 'suggestions'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
     needs: { table: 'care_needs', order: 'id', cols: [['id', 'id'], ['studentId', 'student_id'], ['kind', 'kind'], ['text', 'text']] },
@@ -215,7 +216,7 @@
     students: ['students'], history: ['history'], users: ['users'], cases: ['cases'], apptLog: ['apptLog'], progress: ['progress'], counsellors: ['counsellors'], subjects: ['subjects'],
     health: ['care', 'health'], incidents: ['behavior', 'incidents'], incidentPeople: ['behavior', 'people'],
     teacherRooms: ['teacherRooms'], teacherGrades: ['teacherGrades'], gradeStaff: ['gradeStaff'], rules: ['behavior', 'rules'], records: ['behavior', 'records'],
-    screenings: ['care', 'screenings'], visits: ['care', 'visits'], visitRooms: ['care', 'visitRooms'], homes: ['care', 'homes'], visitPlans: ['care', 'visitPlans'], needs: ['care', 'needs'], referrals: ['care', 'referrals'], drugs: ['drugs'], discipline: ['discipline'], leave: ['leave'], surveyRounds: ['surveyRounds'], surveyResponses: ['surveyResponses'], nurse: ['nurse'], nurseNow: ['nurseNow'], nurseFollow: ['nurseFollow'], nurseHealth: ['nurseHealth'],
+    screenings: ['care', 'screenings'], visits: ['care', 'visits'], visitRooms: ['care', 'visitRooms'], homes: ['care', 'homes'], visitPlans: ['care', 'visitPlans'], visitFollow: ['care', 'visitFollow'], needs: ['care', 'needs'], referrals: ['care', 'referrals'], drugs: ['drugs'], discipline: ['discipline'], leave: ['leave'], surveyRounds: ['surveyRounds'], surveyResponses: ['surveyResponses'], nurse: ['nurse'], nurseNow: ['nurseNow'], nurseFollow: ['nurseFollow'], nurseHealth: ['nurseHealth'],
   };
   // perf / race guard (2 Dec 2026): every fetch of a kind gets a number; only the newest one may write the slot
   const gen = {};
@@ -237,8 +238,8 @@
     // two or more bundle kinds → one app_bundle call (in parallel with the rest, e.g. the student list); a single kind → its own request
     const viaB = kinds.filter((k) => BUNDLE.has(k));
     const useB = viaB.length > 1;
-    const [b, rest] = await Promise.all([useB ? fetchBundle(viaB) : {}, Promise.all(kinds.map((k) => (useB && BUNDLE.has(k) ? null : (k === 'homes' || k === 'visitPlans') ? fetchAll(k).catch(() => []) : fetchAll(k))))]);
-    // homes / visitPlans: a missing table (migration not run yet) must not break the rest of the care page
+    const [b, rest] = await Promise.all([useB ? fetchBundle(viaB) : {}, Promise.all(kinds.map((k) => (useB && BUNDLE.has(k) ? null : (k === 'homes' || k === 'visitPlans' || k === 'visitFollow') ? fetchAll(k).catch(() => []) : fetchAll(k))))]);
+    // homes / visitPlans / visitFollow: a missing table (migration not run yet) must not break the rest of the care page
     const lists = await Promise.all(kinds.map((k, i) => (rest[i] || (k in b ? b[k] : fetchAll(k)))));
     kinds.forEach((k, i) => { if (gen[k] === mine[i]) { setSlot(k, lists[i]); Store.loaded.add(k); if (k === 'discipline') Store.discLoaded.clear(); } });
   }
@@ -248,7 +249,7 @@
   const CORE = ['students', 'users', 'teacherRooms', 'teacherGrades', 'rules'];
   const APP_KINDS = {
     behavior: ['records', 'incidents', 'incidentPeople'],
-    care: ['screenings', 'visits', 'needs', 'referrals', 'health', 'visitRooms', 'homes', 'visitPlans', 'surveyRounds', 'surveyResponses'],
+    care: ['screenings', 'visits', 'needs', 'referrals', 'health', 'visitFollow', 'visitRooms', 'homes', 'visitPlans', 'surveyRounds', 'surveyResponses'],
     counsel: ['cases', 'apptLog', 'progress', 'counsellors'],
     drugs: ['drugs', 'records'],
     discipline: ['discipline'],
@@ -609,7 +610,7 @@
     async deleteItem(kind, id, password) {
       const r = check(await sb.rpc('delete_item', { p_kind: kind, p_id: String(id), p_password: password }));
       const slots = { nurse: ['nurseNow', 'nurseFollow'], case: ['cases', 'progress'], subjects: ['subjects'], inquiry: ['records'], pk04: ['records'] }[kind];
-      const list = { record: 'records', health: 'health', drug: 'drugs', nurse: 'nurse', discipline: 'discipline', leave: 'leave' }[kind];
+      const list = { record: 'records', health: 'health', drug: 'drugs', nurse: 'nurse', discipline: 'discipline', leave: 'leave', visit_follow: 'visitFollow' }[kind];
       if (r === 'ok') {
         const d = kind === 'drug' && this.data.drugs.find((x) => x.id === id);
         if (d && d.recordId) this.drop('records', d.recordId);
@@ -642,7 +643,7 @@
     },
     async restoreItem(id, app) {
       const r = check(await sb.rpc('restore_item', { p_id: id }));
-      if (r === 'ok') await this.refresh(...({ behavior: ['records'], care: ['health'], drugs: ['drugs', 'records'], discipline: ['discipline'], leave: ['leave'], nurse: ['nurse', 'nurseNow', 'nurseFollow'] }[app] || []), ...(this.isAdmin() ? ['history'] : []));
+      if (r === 'ok') await this.refresh(...({ behavior: ['records'], care: ['health', 'visitFollow'], drugs: ['drugs', 'records'], discipline: ['discipline'], leave: ['leave'], nurse: ['nurse', 'nurseNow', 'nurseFollow'] }[app] || []), ...(this.isAdmin() ? ['history'] : []));
       await this.loadAppTrash(app);
       return r;
     },
@@ -656,6 +657,7 @@
     // one photo into the request's folder (e.g. who picks the student up), copied to Google Drive in the background
     // สรุปการเยี่ยมบ้านประจำห้อง: written answers 19–22 (the counts come from the visits themselves)
     async homePinSet(sid, p) { check(await sb.rpc('home_pin_set', { p_student: sid, p_lat: p.lat, p_lng: p.lng, p_accuracy: p.accuracy, p_source: p.source })); await this.refresh('homes'); },
+    async visitFollowSave(p) { const id = check(await sb.rpc('visit_follow_save', { p })); await this.refresh('visitFollow'); return id; },
     async visitPlanSave(p) { const id = check(await sb.rpc('visit_plan_save', { p })); await this.refresh('visitPlans'); return id; },
     async visitPlanDelete(id) { check(await sb.rpc('visit_plan_delete', { p_id: id })); await this.refresh('visitPlans'); },
     async homePinClear(sid) { check(await sb.rpc('home_pin_clear', { p_student: sid })); await this.refresh('homes'); },

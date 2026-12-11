@@ -4,8 +4,8 @@
 (function () {
   const { esc, icon, fmtDate, dialog, toast } = UI;
   const D = () => Store.data;
-  const ST = { done: ['green', 'เยี่ยมแล้ว'], follow: ['red', 'ต้องติดตามช่วยเหลือ'], wait: ['amber', 'ยังไม่ได้เยี่ยม'] };
-  const COLOR = { green: '#16a34a', red: '#dc2626', amber: '#d97706' };
+  const ST = { done: ['green', 'เยี่ยมแล้ว'], follow: ['red', 'ต้องติดตามช่วยเหลือ'], closed: ['blue', 'ติดตามจบแล้ว'], wait: ['amber', 'ยังไม่ได้เยี่ยม'] };
+  const COLOR = { green: '#16a34a', red: '#dc2626', amber: '#d97706', blue: '#2563eb' };
   const homes = () => new Map((D().care.homes || []).map((h) => [h.studentId, h]));
   const navUrl = (h) => `https://www.google.com/maps/dir/?api=1&destination=${Number(h.lat).toFixed(6)},${Number(h.lng).toFixed(6)}`;
   const framed = () => { try { return window.top !== window.self; } catch (e) { return true; } };
@@ -34,13 +34,16 @@
   function status(sid) {
     const care = Apps.get('care'), [from, to] = care.yearRange(care.visitYear());
     const v = (D().care.visits || []).filter((x) => x.studentId === sid && String(x.at).slice(0, 10) >= from && String(x.at).slice(0, 10) <= to).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
-    return { key: !v ? 'wait' : (v.flags || []).length ? 'follow' : 'done', visit: v };
+    if (!v) return { key: 'wait' };
+    if (!(v.flags || []).length) return { key: 'done', visit: v };
+    const f = follows(sid, bkkDay(v.at));
+    return { key: f[0] && f[0].closed ? 'closed' : 'follow', visit: v, last: f[0] || null, follows: f };
   }
   function roomStudents(g, r) { return Store.activeStudents().filter((s) => Number(s.grade) === Number(g) && Number(s.room) === Number(r)).sort((a, b) => (a.no || 99) - (b.no || 99)); }
 
   function html(pick) {
     if (!pick) return '';
-    const st = roomStudents(pick.grade, pick.room), hm = homes(), n = { done: 0, follow: 0, wait: 0 }, noPin = [];
+    const st = roomStudents(pick.grade, pick.room), hm = homes(), n = { done: 0, follow: 0, closed: 0, wait: 0 }, noPin = [];
     st.forEach((s) => { n[status(s.id).key]++; if (!hm.has(s.id)) noPin.push(s); });
     const school = Store.s.schoolLoc;
     return `<div class="card" id="hm-card" data-room="${pick.grade}/${pick.room}"><div class="card-head"><h3>${icon('map-pin', 'i16')} แผนที่บ้านนักเรียน ม.${pick.grade}/${pick.room}</h3>
@@ -50,6 +53,7 @@
         ${!school && Store.isAdmin() ? `<div class="notice warn">${icon('info', 'i16')}<span>ยังไม่ได้ตั้งตำแหน่งโรงเรียน · กดปุ่ม "ตั้งตำแหน่งโรงเรียน" ด้านบน</span></div>` : ''}
         <div id="hm-map" class="hm-map" role="region" aria-label="แผนที่บ้านนักเรียน"><div class="muted small" style="padding:16px">กำลังโหลดแผนที่…</div></div>
         <p class="muted small">สีบ้านตามการเยี่ยมครั้งล่าสุดในปีการศึกษานี้ · แตะบ้านเพื่อดูชื่อ นำทาง หรือบันทึกเยี่ยมบ้าน · พิกัดบ้านเห็นเฉพาะครูที่ดูแลนักเรียนคนนั้น</p>
+        ${followHtml(st)}
         ${plansHtml(pick, st)}
         ${noPin.length ? `<details class="hm-nopin"><summary>นักเรียนที่ยังไม่มีพิกัดบ้าน (${noPin.length})</summary><div class="list">${noPin.map((s) => `<div class="list-row"><div class="grow">${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}</div>
           ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}ปักหมุดบ้าน</button>` : ''}</div>`).join('')}</div></details>` : ''}
@@ -72,6 +76,7 @@
         <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}</div>
         <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
           <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
+          ${(key === 'follow' || key === 'closed') && canFollow(s) ? `<button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}ติดตามผล</button>` : ''}
           ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button><button class="btn primary sm" data-action="visit-plan" data-grade="${esc(s.grade)}" data-room="${esc(s.room)}" data-student="${esc(s.id)}">${icon('list-plus', 'i16')}เพิ่มในแผนเยี่ยม</button>` : ''}</div></div>`;
       L.marker([h.lat, h.lng], { icon: houseIcon(L, tone), title: UI.fullName(s) + ' · ' + label, keyboard: true }).addTo(map).bindPopup(pop);
       pts.push([h.lat, h.lng]);
@@ -233,5 +238,74 @@
     await Store.visitPlanDelete(id); toast('ลบแผนแล้ว'); App.render();
   }
 
-  window.HomeMap = { html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  /* ---- ติดตามผลหลังเยี่ยมบ้าน (round 3, 11 Dec 2026): a student whose latest visit of the year ticked a risk / problem needs follow-up
+     until an entry says "ปิดเรื่อง"; the bell reminds on the next date (or a week after the visit when nothing was recorded yet) ---- */
+  const METHOD = { phone: 'โทรศัพท์คุยกับผู้ปกครอง', revisit: 'เยี่ยมบ้านซ้ำ', meeting: 'เชิญผู้ปกครองมาโรงเรียน', referral: 'ส่งต่อ (ครูแนะแนว / หน่วยงาน)', line: 'LINE / ข้อความ', other: 'อื่น ๆ' };
+  const OUT = { better: ['green', 'ดีขึ้น'], same: ['amber', 'เหมือนเดิม'], worse: ['red', 'แย่ลง'] };
+  function follows(sid, since) { return (D().care.visitFollow || []).filter((f) => f.studentId === sid && bkkDay(f.at) >= since).sort((a, b) => String(b.at).localeCompare(String(a.at))); }
+  const canFollow = (s) => Store.canPhoto(s) || Store.profile.role === 'counselor';
+  // when the next follow-up is due: the entry's next date, else a week after the visit; null when closed / nothing to follow
+  function dueOn(st) {
+    if (st.key !== 'follow') return null;
+    if (st.last) return st.last.nextAt || null;
+    return bkkDay(new Date(st.visit.at).getTime() + 7 * 86400e3);
+  }
+  function followDue() {
+    const t = bkkDay(Date.now());
+    // start from visits that ticked something (few) instead of every student × every visit (runs with the bell every minute)
+    const ids = new Set((D().care.visits || []).filter((v) => (v.flags || []).length).map((v) => v.studentId));
+    return [...ids].map((id) => Store.student(id)).filter((s) => s && s.status === 'studying' && canFollow(s))
+      .map((s) => ({ s, st: status(s.id) })).filter(({ st }) => { const d = dueOn(st); return d && d <= t; });
+  }
+  function followHtml(st) {
+    const t = bkkDay(Date.now()), rows = st.map((s) => ({ s, x: status(s.id) })).filter(({ x }) => x.key === 'follow' || x.key === 'closed');
+    if (!rows.length) return '';
+    const care = Apps.get('care'), open = rows.filter(({ x }) => x.key === 'follow'), closed = rows.filter(({ x }) => x.key === 'closed');
+    const one = ({ s, x }) => {
+      const d = dueOn(x), late = d && d < t, today = d === t;
+      const hist = (x.follows || []).map((f) => `<li><b>${fmtDate(f.at)}</b> · ${esc(METHOD[f.method] || f.method)}${f.outcome ? ` <span class="badge ${OUT[f.outcome][0]}">${OUT[f.outcome][1]}</span>` : ''}${f.closed ? ' <span class="badge blue">ปิดเรื่อง</span>' : ''}
+          <div class="small" style="white-space:pre-wrap">${esc(f.note)}</div><div class="muted small">${esc(f.by || '')}${f.nextAt ? ' · นัดติดตามครั้งถัดไป ' + fmtDate(f.nextAt) : ''}
+          ${Store.isAdmin() || f.byUser === Store.profile.id ? ` <button class="btn ghost sm" data-action="visit-follow-del" data-id="${esc(f.id)}" aria-label="ลบบันทึกติดตามผล">${icon('trash-2', 'i16')}</button>` : ''}</div></li>`).join('');
+      return `<div class="hm-plan"><div class="hm-plan-head"><b>${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}</b>
+          ${x.key === 'closed' ? '<span class="badge blue">ติดตามจบแล้ว</span>' : d ? `<span class="badge ${late ? 'red' : today ? 'amber' : ''}">${late ? 'เลยกำหนดติดตาม' : today ? 'ถึงกำหนดวันนี้' : 'ติดตามครั้งถัดไป'} ${fmtDate(d)}</span>` : '<span class="badge">ยังไม่ได้นัดครั้งถัดไป</span>'}</div>
+        <div class="small">เยี่ยมบ้าน ${fmtDate(x.visit.at)}: ${(x.visit.flags || []).map((k) => esc(care.flagLabel(k))).join(' · ')}</div>
+        ${hist ? `<details><summary class="muted small">บันทึกติดตามผล ${x.follows.length} ครั้ง</summary><ol class="hm-stops">${hist}</ol></details>` : '<div class="muted small">ยังไม่มีบันทึกติดตามผล</div>'}
+        ${canFollow(s) ? `<div class="hm-acts"><button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}บันทึกติดตามผล</button></div>` : ''}</div>`;
+    };
+    return `<div class="hm-plans"><h4 style="margin:0;font-size:15px">ติดตามผลหลังเยี่ยมบ้าน (${open.length})</h4>
+      ${open.length ? open.map(one).join('') : '<p class="muted small">ไม่มีนักเรียนที่ต้องติดตามในห้องนี้</p>'}
+      ${closed.length ? `<details><summary class="muted small">ติดตามจบแล้ว (${closed.length})</summary>${closed.map(one).join('')}</details>` : ''}</div>`;
+  }
+  function followDialog(sid) {
+    const s = Store.student(sid), x = status(sid);
+    if (!s || !canFollow(s)) { toast('ไม่มีสิทธิ์บันทึกติดตามผลนักเรียนคนนี้'); return; }
+    if (!x.visit) { toast('ยังไม่มีบันทึกเยี่ยมบ้านในปีการศึกษานี้'); return; }
+    const t = bkkDay(Date.now()), plus = (n) => bkkDay(Date.now() + n * 86400e3);
+    const d = dialog({ title: 'บันทึกติดตามผล · ' + UI.fullName(s), size: 'lg', submitLabel: 'บันทึกติดตามผล', body: `<div class="form-grid">
+        <div class="field full"><div class="notice">${icon('info', 'i16')}<span>เยี่ยมบ้าน ${fmtDate(x.visit.at)}: ${(x.visit.flags || []).map((k) => esc(Apps.get('care').flagLabel(k))).join(' · ')}</span></div></div>
+        <div class="field"><label>วันที่ติดตาม</label><input class="input" type="date" name="day" required value="${t}" max="${t}"></div>
+        <div class="field"><label>วิธีติดตาม</label><select class="select" name="method" required>${Object.entries(METHOD).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+        <div class="field full"><label>ผลการติดตาม / สิ่งที่ทำ <span class="req">*</span></label><textarea class="input" name="note" rows="4" maxlength="2000" required placeholder="เช่น โทรคุยกับมารดา นักเรียนมาเรียนสม่ำเสมอขึ้น ครอบครัวรับปากดูแลเรื่องการเดินทาง"></textarea></div>
+        <div class="field full"><label>ภาพรวม (ไม่บังคับ)</label><div class="chips">${Object.entries(OUT).map(([k, [, l]]) => `<label class="hm-chk"><input type="radio" name="outcome" value="${k}"> ${l}</label>`).join('')}</div></div>
+        <div class="field full"><label class="hm-chk"><input type="checkbox" name="closed" value="1"> ปิดเรื่อง (ไม่ต้องติดตามต่อ)</label></div>
+        <div class="field full" data-next><label>ติดตามครั้งถัดไป</label><input class="input" type="date" name="next" min="${t}" max="${plus(180)}" value="${plus(14)}">
+          <div class="chips" style="margin-top:6px">${[[7, '1 สัปดาห์'], [14, '2 สัปดาห์'], [30, '1 เดือน']].map(([n, l]) => `<button type="button" class="btn ghost sm" data-plus="${n}">${l}</button>`).join('')}</div></div></div>`,
+      onSubmit: async (v, f) => {
+        const closed = !!f.querySelector('[name=closed]').checked, day = v.day || t;
+        if (!closed && !v.next) { toast('ใส่วันติดตามครั้งถัดไป หรือติ๊ก "ปิดเรื่อง"'); return false; }
+        await Store.visitFollowSave({ student_id: sid, visit_id: x.visit.id, at: day === t ? new Date().toISOString() : day + 'T12:00:00+07:00', method: v.method, note: (v.note || '').trim(),
+          outcome: (f.querySelector('[name=outcome]:checked') || {}).value || '', next_at: closed ? '' : v.next, closed });
+        toast(closed ? 'บันทึกแล้ว · ปิดเรื่อง' : 'บันทึกติดตามผลแล้ว'); App.render();
+      } });
+    const f = d.form, box = f.querySelector('[data-next]');
+    f.querySelector('[name=closed]').addEventListener('change', (e) => { box.hidden = e.target.checked; });
+    f.querySelectorAll('[data-plus]').forEach((b) => b.addEventListener('click', () => { f.querySelector('[name=next]').value = plus(Number(b.dataset.plus)); }));
+  }
+  function followDelete(id) {
+    UI.deleteDialog({ title: 'ลบบันทึกติดตามผล', text: `<p style="margin:0 0 10px">ต้องการลบบันทึกติดตามผลนี้ใช่หรือไม่?</p><div class="notice warn">${icon('info', 'i16')}<span>ระบบเก็บไว้ 30 วัน กู้คืนได้ที่แท็บ "ที่ลบไว้ (30 วัน)" ของแอปดูแลช่วยเหลือนักเรียน</span></div>`, label: 'ลบรายการ',
+      run: (pw) => Store.deleteItem('visit_follow', id, pw),
+      onDone: (r) => { toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน ที่แท็บ "ที่ลบไว้"' : 'ไม่พบรายการนี้'); App.render(); } });
+  }
+
+  window.HomeMap = { followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();

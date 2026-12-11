@@ -92,6 +92,7 @@
     // every app that has something waiting on this person adds a line here (user, 29 Nov 2026: "แอปไหนที่ต้องการแจ้งเตือน ให้แจ้งเตือนทุกแอป")
     const on = (a) => Store.s.apps[a] !== false && Store.appOk(a);
     if (on('counsel') && window.CounselApp && CounselApp.apptDue) { const n = CounselApp.apptDue().length; if (n) out.push(['calendar-clock', `นัดให้คำปรึกษาวันนี้ / เลยนัด ${n} เคส`, '#/apps/counsel', n]); }
+    if (on('care') && window.HomeMap) { const due = HomeMap.followDue(); if (due.length) out.push(['clipboard-check', `ติดตามผลหลังเยี่ยมบ้านถึงกำหนด ${due.length} คน`, `#/apps/care?tab=visit&vroom=${due[0].s.grade}/${due[0].s.room}`, due.length]); }
     if (on('nurse') && (Store.profile.apps || {}).nurse_staff === true) {
       const t = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
       const n = (Store.data.nurseFollow || []).filter((f) => f.status === 'scheduled' && String(f.at).slice(0, 10) <= t).length;
@@ -510,6 +511,8 @@
     'home-pin': (el) => HomeMap.pinDialog(S(el)),
     'school-pin': () => HomeMap.schoolDialog(),
     'visit-plan': (el) => HomeMap.planDialog(el),
+    'visit-follow': (el) => HomeMap.followDialog(S(el)),
+    'visit-follow-del': (el) => HomeMap.followDelete(el.dataset.id),
     'visit-plan-del': (el) => HomeMap.planDelete(el.dataset.plan),
     'care-need': (el) => Apps.get('care').openNeed(S(el)),
     'care-referral': (el) => Apps.get('care').openReferral(S(el)),

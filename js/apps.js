@@ -620,6 +620,7 @@
     },
     /* ---- สรุปการเยี่ยมบ้านประจำห้อง (แบบฟอร์มของโรงเรียน): items 1–18 counted from the registry and each student's latest visit this year ---- */
     visitYear() { return Number(Store.s.year); },
+    flagLabel(k) { return VFLAG[k] || (k === 'urgent' ? 'ต้องช่วยเหลือเร่งด่วน' : k); },
     yearRange(year) {
       const t = Store.s.terms || {}, a = t['1/' + year], b = t['2/' + year];
       return [(a && a.start) || `${year - 544}-05-01`, (b && b.end) || `${year - 543}-04-30`];

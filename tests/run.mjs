@@ -316,6 +316,25 @@ const tests = {
     assert.match(h, /เยี่ยมแล้ว 0 \/ 13 บ้าน/); assert.doesNotMatch(h, /<i>z|<b>n/); assert.match(h, /data-action="visit-plan-del" data-plan="p1"/);
     Store.data.settings.schoolLoc = null; Store.data.care.visitPlans = []; Store.data.care.homes = [];
   },
+  'visit follow-up (11 Dec 2026): red until an entry closes it, due a week after the visit or on the next date, bell only for writers, escaped': () => {
+    const H = ctx.HomeMap, day = (n) => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+    Store.profile = { id: 't', role: 'teacher', name: 'y' }; Store.data.teacherRooms = [{ userId: 't', grade: 1, room: 9 }]; Store.data.teacherGrades = [];
+    Store.data.settings.year = 2569; Store.data.settings.terms = { '1/2569': { start: '2026-05-16', end: '2026-10-31' }, '2/2569': { start: '2026-11-01', end: '2099-05-15' } };
+    Store.data.students = [{ id: '60001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 9, no: 1, status: 'studying' }, { id: '60002', prefix: 'ด.ญ.', first: 'ค', last: 'ง', grade: 1, room: 9, no: 2, status: 'studying' }];
+    Store.data.care.homes = [];
+    Store.data.care.visits = [{ id: 'v1', studentId: '60001', at: day(-10) + 'T03:00:00Z', flags: ['game'] }, { id: 'v2', studentId: '60002', at: day(-2) + 'T03:00:00Z', flags: ['study'] }];
+    Store.data.care.visitFollow = [];
+    assert.equal(JSON.stringify(H.followDue().map((x) => x.s.id)), '["60001"]'); // visited 10 days ago, nothing recorded → due; the other only 2 days ago
+    Store.data.care.visitFollow = [{ id: 'f1', studentId: '60001', at: day(-1) + 'T03:00:00Z', method: 'phone', note: '<b>x', nextAt: day(5), closed: false, by: 'y', byUser: 't' }];
+    assert.equal(H.followDue().length, 0); assert.equal(H.status('60001').key, 'follow');
+    const h = H.html({ grade: 1, room: 9 });
+    assert.match(h, /ติดตามผลหลังเยี่ยมบ้าน \(2\)/); assert.doesNotMatch(h, /<b>x/); assert.match(h, /data-action="visit-follow-del" data-id="f1"/);
+    Store.data.care.visitFollow.push({ id: 'f2', studentId: '60001', at: day(0) + 'T03:00:00Z', method: 'revisit', note: 'ok', closed: true, by: 'y', byUser: 't' });
+    assert.equal(H.status('60001').key, 'closed');
+    Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }];
+    Store.data.care.visitFollow = []; assert.equal(H.followDue().length, 0); // another room's teacher is never reminded
+    Store.data.care.visits = []; Store.data.care.visitFollow = [];
+  },
   'leave: step 1 button for the homeroom teacher, grade head stands in, admin never; step 2 never the same person': () => {
     const L = ctx.LeaveApp;
     Store.data.students = [{ id: '30001', first: 'ก', last: 'ข', grade: 4, room: 1, advisor: 'ครู ก, ครู ข', status: 'studying', mine: true }];
