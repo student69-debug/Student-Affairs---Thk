@@ -1527,3 +1527,14 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
   .vw-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dialog-foot:has(.vw-nav) .btn{min-height:44px;padding-inline:12px}
 }
+
+/* home map round 2 (11 Dec 2026): student detail window + navigation choice */
+.hm-navbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.hm-navbtns .btn{min-height:48px;justify-content:center;white-space:normal;text-align:center}
+.hm-kv th{width:38%;text-align:left;font-weight:600;color:var(--ink-500);vertical-align:top}
+.hm-dtabs{margin-bottom:10px}
+.hm-dtabs button{min-height:44px}
+.hm-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hm-gal figure{margin:0}
+.hm-gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--ink-50)}
+@media (max-width:640px){.hm-dtabs button{padding:10px 8px;font-size:14px}.hm-navbtns{grid-template-columns:1fr}.hm-gal{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-kv th{width:42%}}

@@ -240,10 +240,68 @@
     const { key, visit } = status(s.id), [tone, label] = ST[key];
     return `<div class="hm-pop"><b>${esc(UI.fullName(s))}</b><div class="muted small">${esc(s.id)} · ม.${esc(s.grade)}/${esc(s.room)}${s.no ? ' เลขที่ ' + esc(s.no) : ''}</div>
         <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}${h.by ? ' · ปักโดย ' + esc(h.by) : ''}</div>
-        <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
+        <div class="hm-acts"><button class="btn primary sm" data-action="home-detail" data-student="${esc(s.id)}">${icon('id-card', 'i16')}ดูรายละเอียด</button>
+          <button class="btn green sm" data-action="home-nav" data-student="${esc(s.id)}">${icon('navigation', 'i16')}นำทาง</button>
           <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
           ${(key === 'follow' || key === 'closed') && canFollow(s) ? `<button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}ติดตามผล</button>` : ''}
           ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}แก้พิกัด</button><button class="btn primary sm" data-action="visit-plan" data-grade="${esc(s.grade)}" data-room="${esc(s.room)}" data-student="${esc(s.id)}">${icon('list-plus', 'i16')}เพิ่มในแผนเยี่ยม</button>` : ''}</div></div>`;
+  }
+
+  /* ---- รอบ 2 (11 Dec 2026, video 777.mp4): student detail window from a home + navigation from here / from school ---- */
+  function kmBetween(a, b) {
+    const r = (x) => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+    const q = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(q));
+  }
+  const fmtDist = (km) => km < 1 ? Math.round(km * 1000) + ' ม.' : (Math.round(km * 10) / 10) + ' กม.';
+  function navDialog(sid) {
+    const s = Store.student(sid), h = homes().get(sid);
+    if (!s || !h) { toast('นักเรียนคนนี้ยังไม่มีพิกัดบ้าน'); return; }
+    const sc = Store.s.schoolLoc, to = `${Number(h.lat).toFixed(6)},${Number(h.lng).toFixed(6)}`;
+    const fromSchool = sc ? `https://www.google.com/maps/dir/?api=1&origin=${Number(sc.lat).toFixed(6)},${Number(sc.lng).toFixed(6)}&destination=${to}` : '';
+    dialog({ title: 'นำทางไปบ้าน ' + UI.fullName(s), size: 'sm', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `<p class="muted small" style="margin-top:0">เลือกจุดเริ่มต้นการเดินทาง ระบบจะเปิด Google Maps (หรือแอป Google Maps บนมือถือ) เพื่อนำทางตามถนนจริง</p>
+        <div class="hm-navbtns"><a class="btn blue" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('locate-fixed', 'i16')}จากตำแหน่งปัจจุบัน</a>
+          ${fromSchool ? `<a class="btn primary" href="${fromSchool}" target="_blank" rel="noopener">${icon('school', 'i16')}จากโรงเรียน</a>` : ''}</div>
+        <p class="muted small">${sc ? `ระยะทางเส้นตรงจากโรงเรียน (โดยประมาณ): <b>${fmtDist(kmBetween(sc, h))}</b> — ระยะทางตามถนนจริงดูได้ใน Google Maps` : 'ยังไม่ได้ตั้งตำแหน่งโรงเรียน จึงเริ่มจากโรงเรียนไม่ได้'}</p>` });
+  }
+  function detailDialog(sid, tab = 'info') {
+    const s = Store.student(sid); if (!s) { toast('ไม่พบนักเรียน'); return; }
+    const care = Apps.get('care'), h = homes().get(sid), st = status(sid), [tone, label] = ST[st.key], sc = Store.s.schoolLoc;
+    const visits = (D().care.visits || []).filter((v) => v.studentId === sid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const fl = (D().care.visitFollow || []).filter((f) => f.studentId === sid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const last = visits.find((v) => v.detail) || {}, dt = last.detail || {};
+    const pics = visits.flatMap((v) => [v.photo, ...(v.photos || [])].filter(Boolean).map((p) => ({ p, at: v.at })));
+    const row = (l, v) => v == null || v === '' ? '' : `<tr><th>${l}</th><td>${v}</td></tr>`;
+    const TABS = [['info', 'ข้อมูลทั่วไป'], ['follow', `ติดตาม (${fl.length})`], ['visits', `ประวัติเยี่ยมบ้าน (${visits.length})`], ['pics', `รูปภาพ (${pics.length})`]];
+    const info = `<div class="st-card">${UI.studentCard(s)}</div>
+      <div class="tbl-wrap"><table class="tbl hm-kv" data-no-page><tbody>
+        ${row('สถานะ', `<span class="badge ${tone}">${label}</span>`)}${row('เยี่ยมล่าสุด', st.visit ? fmtDate(st.visit.at) + ' · ' + esc(st.visit.by || '') : 'ยังไม่ได้เยี่ยม')}
+        ${row('พิกัดบ้าน', h ? `${Number(h.lat).toFixed(6)}, ${Number(h.lng).toFixed(6)}${h.accuracy ? ` (±${Math.round(h.accuracy)} ม.)` : ''}${h.by ? ' · ปักโดย ' + esc(h.by) : ''}` : 'ยังไม่มีพิกัด')}
+        ${row('ระยะทางจากโรงเรียน', h && sc ? fmtDist(kmBetween(sc, h)) + ' (เส้นตรง)' : '')}
+        ${row('นักเรียนอาศัยอยู่กับ', esc(dt.livesWith || ''))}${row('รายได้ครอบครัว (บาท / เดือน)', esc(dt.income || ''))}${row('วิธีเดินทาง', esc(dt.travel || ''))}
+        ${row('ความต้องการช่วยเหลือ', esc((dt.needs || []).join(', ')))}</tbody></table></div>
+      ${last.detail ? `<p class="muted small">ข้อมูลครอบครัว / การเดินทาง จากการเยี่ยมบ้าน ${fmtDate(last.at)}</p>` : ''}`;
+    const follow = (fl.length ? `<ol class="hm-stops">${fl.map((f) => `<li><b>${fmtDate(f.at)}</b> · ${esc(METHOD[f.method] || f.method)}${f.outcome ? ` <span class="badge ${OUT[f.outcome][0]}">${OUT[f.outcome][1]}</span>` : ''}${f.closed ? ' <span class="badge blue">ปิดเรื่อง</span>' : ''}
+        <div class="small" style="white-space:pre-wrap">${esc(f.note)}</div><div class="muted small">${esc(f.by || '')}${f.nextAt ? ' · นัดติดตามครั้งถัดไป ' + fmtDate(f.nextAt) : ''}</div></li>`).join('')}</ol>`
+      : `<p class="muted">${st.key === 'follow' ? 'การเยี่ยมบ้านครั้งล่าสุดพบความเสี่ยง ยังไม่มีบันทึกติดตามผล' : 'ไม่มีบันทึกติดตามผล'}</p>`)
+      + ((st.key === 'follow' || st.key === 'closed') && canFollow(s) ? `<div class="hm-acts"><button class="btn accent sm" data-action="visit-follow" data-student="${esc(sid)}">${icon('clipboard-check', 'i16')}บันทึกติดตามผล</button></div>` : '');
+    const vis = visits.length ? `<div class="hm-vlist">${visits.map((v) => `<div class="hm-plan"><div class="hm-plan-head"><b>${fmtDate(v.at)}</b><span class="muted small">${esc(v.by || '')}</span>${v.family ? ` <span class="badge ${v.family === 'broken' ? 'amber' : 'green'}">${v.family === 'broken' ? 'ครอบครัวแตกแยก' : 'ครอบครัวอบอุ่น'}</span>` : ''}</div>
+        ${(v.flags || []).length ? `<div class="small">${(v.flags || []).map((k) => esc(care.flagLabel(k))).join(' · ')}</div>` : ''}<div class="small" style="white-space:pre-wrap">${esc(v.note || '')}</div>
+        <div class="hm-acts">${Apps.reportBtn('care', 'visit', v.id)}</div></div>`).join('')}</div>` : '<p class="muted">ยังไม่มีบันทึกเยี่ยมบ้าน</p>';
+    const gal = pics.length ? `<div class="hm-gal">${pics.map((x) => `<figure>${UI.picImg('visit-photos', x.p, 'alt="รูปเยี่ยมบ้าน"')}<figcaption class="muted small">${fmtDate(x.at)}</figcaption></figure>`).join('')}</div>` : '<p class="muted">ยังไม่มีรูปเยี่ยมบ้าน</p>';
+    const acts = `<div class="hm-acts" style="margin-bottom:10px">${!Store.readOnly() ? `<button class="btn blue sm" data-action="care-visit" data-student="${esc(sid)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>` : ''}
+      ${h ? `<button class="btn green sm" data-action="home-nav" data-student="${esc(sid)}">${icon('navigation', 'i16')}นำทาง</button>` : ''}
+      ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(sid)}">${icon('crosshair', 'i16')}${h ? 'แก้พิกัดบ้าน' : 'ปักหมุดบ้าน'}</button>` : ''}</div>`;
+    const d = dialog({ title: UI.fullName(s), size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `${acts}<div class="tabs hm-dtabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="tab" role="tab" data-dt="${k}">${l}</button>`).join('')}</div>
+        <div data-dsec="info">${info}</div><div data-dsec="follow" hidden>${follow}</div><div data-dsec="visits" hidden>${vis}</div><div data-dsec="pics" hidden>${gal}</div>` });
+    const f = d.form, showT = (k) => {
+      f.querySelectorAll('[data-dsec]').forEach((x) => { x.hidden = x.dataset.dsec !== k; });
+      f.querySelectorAll('[data-dt]').forEach((b) => { b.classList.toggle('on', b.dataset.dt === k); b.setAttribute('aria-selected', b.dataset.dt === k ? 'true' : 'false'); });
+    };
+    f.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => showT(b.dataset.dt)));
+    showT(tab); UI.refreshIcons && UI.refreshIcons(); UI.hydratePhotos(f);
   }
   async function mount(root) {
     const el = root.querySelector('#hm-map'); if (!el) return;
@@ -679,5 +737,5 @@
     });
   }
 
-  window.HomeMap = { topActions, pickerDialog, schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { topActions, navDialog, detailDialog, pickerDialog, schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();

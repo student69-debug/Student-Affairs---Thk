@@ -547,6 +547,8 @@
     'care-screen': (el) => Apps.get('care').openScreen(S(el)),
     'care-visit': (el) => Apps.get('care').openVisit(S(el)),
     'home-pin': (el) => HomeMap.pinDialog(S(el)),
+    'home-detail': (el) => HomeMap.detailDialog(S(el)),
+    'home-nav': (el) => HomeMap.navDialog(S(el)),
     'school-pin': () => HomeMap.schoolDialog(),
     'visit-plan': (el) => HomeMap.planDialog(el),
     'home-import': (el) => HomeMap.importDialog(el),

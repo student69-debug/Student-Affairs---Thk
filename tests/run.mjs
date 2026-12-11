@@ -208,6 +208,13 @@ const tests = {
     const st = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
     assert.match(st, /\['detail', 'detail'\], \['photos', 'photos'\]/);
   },
+  'home map round 2 (11 Dec 2026): a home opens the detail window + navigation choice; links only to Google Maps (source check)': () => {
+    const h = fs.readFileSync(new URL('../js/homemap.js', import.meta.url), 'utf8'), m = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+    assert.match(h, /data-action="home-detail"/); assert.match(h, /data-action="home-nav"/);
+    assert.match(m, /'home-detail': \(el\) => HomeMap\.detailDialog/); assert.match(m, /'home-nav': \(el\) => HomeMap\.navDialog/);
+    assert.match(h, /maps\/dir\/\?api=1&origin=\$\{Number\(sc\.lat\)\.toFixed\(6\)\}/, 'from-school link built from numbers only');
+    assert.equal(typeof ctx.HomeMap.detailDialog, 'function'); assert.equal(typeof ctx.HomeMap.navDialog, 'function');
+  },
   'student picker card: numbers only for own students, every value escaped': () => {
     const c = ctx.UI.studentCard;
     const own = c({ id: '30001', first: '<b>', last: 'x', prefix: '', grade: 4, room: 1, mine: true, guardian: '<i>', guardianPhone: '081-234-5678', fatherPhone: '0899999999' });
