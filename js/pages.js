@@ -1472,6 +1472,9 @@
         <div class="field"><label>การเยี่ยมบ้าน</label>${sel('visits', [['hidden', 'ไม่แสดง'], ['dates', 'แสดงเฉพาะวันที่เยี่ยม'], ['full', 'แสดงวันที่และบันทึก']])}</div>
         <div class="field"><label>การให้คำปรึกษา</label>${sel('counsel', [['hidden', 'ไม่แสดง (แนะนำ)'], ['count', 'แสดงเฉพาะวันที่พบครูแนะแนว (ไม่แสดงเนื้อหา)']])}<span class="help">ประเภทปัญหา ความรุนแรง และบันทึกการพูดคุย ไม่แสดงต่อผู้ปกครองในทุกกรณี — บางเคส (เช่น ครอบครัว ความรุนแรง) แม้แต่วันที่ก็อาจทำให้เด็กเดือดร้อน</span></div>
         <div class="field"><label>บันทึกสุขภาพ</label>${sel('health', [['hidden', 'ไม่แสดง'], ['symptoms', 'แสดงวันที่ อาการ และการส่งต่อ']])}</div>
+        <div class="field"><label>พิกัดบ้าน: เปิดให้นักเรียนปักหมุดบ้านของตัวเอง (เลือกระดับชั้น)</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px 16px">${[1, 2, 3, 4, 5, 6].map((g) => `<label style="display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px"><input type="checkbox" name="home_pin_${g}" ${(Array.isArray(pv.home_pin) ? pv.home_pin.map(Number) : []).includes(g) ? 'checked' : ''} ${dis}> ม.${g}</label>`).join('')}</div>
+          <span class="help">ระดับที่เลือก นักเรียนเห็นปุ่ม "พิกัดบ้าน" ในหน้านักเรียน (ใช้ GPS / แตะบนแผนที่ / ภาพดาวเทียม) พิกัดขึ้นในแผนที่บ้านนักเรียนของครู (ดูแลช่วยเหลือ → เยี่ยมบ้าน) ทันที · ไม่เลือก = ปิด</span></div>
         </div>${admin ? '<div class="dialog-foot"><button class="btn primary" type="submit">บันทึก</button></div>' : ''}</form>
         <div class="card"><div class="card-head"><h3>การเข้าใช้งานของผู้ปกครอง</h3></div><div class="card-body" style="display:flex;flex-direction:column;gap:10px;font-size:14px">
           <div class="stat" style="padding:0"><div class="val">${(D().parentCount || 0).toLocaleString()}<small> บัญชี</small></div><div class="hint">ผู้ปกครองที่เคยเข้าใช้งาน</div></div>

@@ -1230,15 +1230,25 @@ const tests = {
     await Store.loadOnline(); assert.equal(Store.studentsOnline.total, 3);
     const src = read('pages.js'); assert.match(src, /นักเรียนออนไลน์ตอนนี้/); assert.match(src, /'ม\.' \+ k/);
   },
-  'student / parent app look (11 Dec 2026): greeting with the child, score hero, shortcuts, 5-item bottom bar with the leave button in the middle; names escaped': () => {
+  'student page layout (11 Dec 2026): name card first, one score hero opening a window, no file button / lost card on the page, care instead of the bell, home pin only for open grades; names escaped': () => {
     const P = ctx.Parent._test;
     ctx.LeaveApp = ctx.LeaveApp || {};
-    P.set([], [], [], [], { me: '69101', mine: [], gallery: [] }, [], []);
-    const v = { enabled: true, students: [{ id: '69101', prefix: 'ด.ช.', first: 'ก<b>', last: 'ข', grade: 1, room: 1, no: 1, score: 92, baseScore: 100, behavior: [] }] };
-    const h = P.mHome(v), bar = P.tabBar(v);
-    assert.doesNotMatch(h, /ก<b>/); assert.match(h, /ก&lt;b&gt;/); assert.match(h, /<b>92<\/b> \/ 100/);
-    assert.match(h, /data-pv-leave="69101"/); assert.match(h, /data-pv-lf="found"/); assert.match(h, /data-pv-go="pv-score-69101"/);
-    assert.equal((bar.match(/<button /g) || []).length, 5); assert.match(bar, /class="tb-main"/); assert.match(bar, /data-pv-leave="69101"/); assert.match(bar, /data-pv-bell/);
+    const kid = { id: '69101', prefix: 'ด.ช.', first: 'ก<b>', last: 'ข', grade: 1, room: 1, no: 1, score: 92, baseScore: 100, term: '2/2569', behavior: [] };
+    P.set([], [], [kid], [], { me: '69101', mine: [], gallery: [] }, [], []);
+    P.setPin({ grades: [2], care: true, pins: [] });
+    const v = { enabled: true, students: [kid] }, h = P.childCard(kid, true), bar = P.tabBar(v);
+    assert.doesNotMatch(h, /ก<b>/); assert.match(h, /ก&lt;b&gt;/);
+    assert.ok(h.indexOf('pv-hero') < h.indexOf('pv-score-hero'), 'name card before the score card');
+    assert.match(h, /<b>92<\/b> \/ 100/); assert.match(h, /data-pv-score="69101"/);
+    assert.doesNotMatch(h, /pv-scorecard|pv-behavior|id="pv-lost"|ยื่นขออนุญาตออก</);
+    assert.match(h, /data-pv-care="69101"/); assert.match(h, /data-pv-lost/); assert.doesNotMatch(h, /data-pv-pin/);
+    assert.equal(P.pinHtml(kid), '');
+    P.setPin({ grades: [1], care: true, pins: [] });
+    assert.match(P.childCard(kid, true), /data-pv-pin="69101"/); assert.match(P.pinHtml(kid), /ปักพิกัดบ้าน/);
+    P.setPin({ grades: [1], care: false, pins: [] }); assert.equal(P.pinHtml(kid), '');
+    P.setPin(null);
+    assert.equal((bar.match(/<button /g) || []).length, 5); assert.match(bar, /class="tb-main"/); assert.match(bar, /data-pv-leave="69101"/);
+    assert.match(bar, /data-pv-care="69101"/); assert.doesNotMatch(bar, /data-pv-bell|แจ้งเตือน/);
   },
   'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];

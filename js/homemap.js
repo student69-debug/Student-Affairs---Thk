@@ -24,7 +24,7 @@
     const road = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
     const sat = esri('World_Imagery'), mix = L.layerGroup([esri('World_Imagery'), esri('Reference/World_Transportation'), esri('Reference/World_Boundaries_and_Places')]);
     road.addTo(map);
-    if (ctl) L.control.layers({ 'แผนที่ถนน': road, 'ดาวเทียม': sat }).addTo(map);
+    if (ctl) L.control.layers({ 'แผนที่ถนน': road, 'ดาวเทียม': sat, 'ดาวเทียม + ชื่อถนน': mix }).addTo(map);
     map.hmLayers = { road, sat, mix };
     return map;
   }
@@ -239,7 +239,7 @@
   function popHtml(s, h) {
     const { key, visit } = status(s.id), [tone, label] = ST[key];
     return `<div class="hm-pop"><b>${esc(UI.fullName(s))}</b><div class="muted small">${esc(s.id)} · ม.${esc(s.grade)}/${esc(s.room)}${s.no ? ' เลขที่ ' + esc(s.no) : ''}</div>
-        <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}</div>
+        <div><span class="badge ${tone}">${label}</span></div><div class="small">เยี่ยมล่าสุด: ${visit ? fmtDate(visit.at) : '—'}${h.accuracy ? ` · พิกัดแม่นยำ ±${Math.round(h.accuracy)} ม.` : ''}${h.by ? ' · ปักโดย ' + esc(h.by) : ''}</div>
         <div class="hm-acts"><a class="btn green sm" href="${navUrl(h)}" target="_blank" rel="noopener">${icon('navigation', 'i16')}นำทาง</a>
           <button class="btn blue sm" data-action="care-visit" data-student="${esc(s.id)}">${icon('house', 'i16')}บันทึกเยี่ยมบ้าน</button>
           ${(key === 'follow' || key === 'closed') && canFollow(s) ? `<button class="btn accent sm" data-action="visit-follow" data-student="${esc(s.id)}">${icon('clipboard-check', 'i16')}ติดตามผล</button>` : ''}
@@ -288,11 +288,13 @@
   const directUrl = () => 'https://student69-debug.github.io/Student-Affairs---Thk/' + (window.App && App.hash ? App.hash() : '');
 
   // shared picker: GPS button + map (click / drag) + typed numbers; resolves through onSave({ lat, lng, accuracy, source })
-  function pickerDialog({ title, start, old, onSave, onClear }) {
+  // center = where the map opens when there is no start (the student page has no settings loaded, it passes the school from parent_home_pin)
+  function pickerDialog({ title, start, old, onSave, onClear, center, help }) {
+    const sloc = center || (Store.data && Store.data.settings && Store.data.settings.schoolLoc) || null;
     const d = dialog({ title, size: 'lg', submitLabel: 'บันทึกพิกัด', body: `<div class="form-grid">
         ${old ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>มีพิกัดเดิมแล้ว (${esc(old.by || '')} · ${fmtDate(old.updatedAt, true)}) · บันทึกใหม่จะแทนที่พิกัดเดิม</span></div></div>` : ''}
         <div class="field full"><button type="button" class="btn primary" data-hm-gps>${icon('crosshair', 'i16')}ใช้ตำแหน่ง ณ จุดที่ยืน (GPS)</button>
-          <div class="muted small" data-hm-msg style="margin-top:6px">ยืนที่หน้าบ้านแล้วกดปุ่ม หรือแตะ / ลากหมุดบนแผนที่</div></div>
+          <div class="muted small" data-hm-msg style="margin-top:6px">${help || 'ยืนที่หน้าบ้านแล้วกดปุ่ม หรือแตะ / ลากหมุดบนแผนที่'}</div></div>
         <div class="field full"><div class="hm-map hm-pick" data-hm-pick><div class="muted small" style="padding:16px">กำลังโหลดแผนที่…</div></div></div>
         <div class="field"><label>ละติจูด (Latitude)</label><input class="input" name="lat" inputmode="decimal" required pattern="^-?[0-9]{1,3}(\\.[0-9]+)?$"></div>
         <div class="field"><label>ลองจิจูด (Longitude)</label><input class="input" name="lng" inputmode="decimal" required pattern="^-?[0-9]{1,3}(\\.[0-9]+)?$"></div>
@@ -322,8 +324,8 @@
     if (clr) clr.addEventListener('click', async () => { if (await UI.confirm('ลบพิกัดบ้านของนักเรียนคนนี้?', { tone: 'danger', ok: 'ลบพิกัด' })) { await onClear(); d.close(); } });
     loadLeaflet().then((L) => {
       const el = f.querySelector('[data-hm-pick]'); if (!el.isConnected) return; el.innerHTML = '';
-      map = baseMap(L, el); const c = start || Store.s.schoolLoc || { lat: 13.75, lng: 100.5 };
-      map.setView([c.lat, c.lng], start || Store.s.schoolLoc ? 17 : 6);
+      map = baseMap(L, el); const c = start || sloc || { lat: 13.75, lng: 100.5 };
+      map.setView([c.lat, c.lng], start || sloc ? 17 : 6);
       marker = L.marker([c.lat, c.lng], { draggable: true }).addTo(map);
       marker.on('dragend', () => { const p = marker.getLatLng(); put({ lat: p.lat, lng: p.lng }, 'map'); acc = null; });
       map.on('click', (e) => { put({ lat: e.latlng.lat, lng: e.latlng.lng }, 'map'); acc = null; });
@@ -661,5 +663,5 @@
     });
   }
 
-  window.HomeMap = { schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { pickerDialog, schoolHtml, schoolStats, get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();

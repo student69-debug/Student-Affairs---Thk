@@ -92,7 +92,65 @@
     return tiles.length ? `<div class="card"><div class="card-head"><h3>${icon('heart-handshake', 'i16')} การดูแลช่วยเหลือ</h3></div><div class="pv-cares">${tiles.join('')}</div></div>` : '';
   }
 
-  function childCard(c) {
+  /* ---- student page layout (user, 11 Dec 2026): name card on top, ONE score card in the hero look (tap = a window with the ring card and the
+     behaviour records), shortcuts, leave history; care and the lost & found card live in their own windows ---- */
+  function scoreHero(c) {
+    const base = c.baseScore || 100, lv = level(c.score, base);
+    return `<button type="button" class="m-hero pv-score-hero" id="pv-score-${esc(c.id)}" data-pv-score="${esc(c.id)}"><span class="m-hero-l"><span class="m-hero-k">คะแนนความประพฤติ · ภาคเรียนที่ ${esc(c.term)}</span>
+      <span class="m-hero-n"><b>${Number(c.score)}</b> / ${Number(base)}</span><span class="m-hero-t">${esc(lv.label)} · กดเพื่อดูคะแนนและบันทึกพฤติกรรม</span></span><span class="m-hero-ic" aria-hidden="true">${icon(lv.ic, 'i28')}</span></button>`;
+  }
+  const pinOpen = (c) => !!(homePin && homePin.care !== false && (homePin.grades || []).map(Number).includes(Number(c.grade)));
+  function quick(c, first) {
+    const q = [], b = (attr, ic, label) => `<button type="button" ${attr}><span class="m-q-ic">${icon(ic)}</span><span>${label}</span></button>`;
+    if (L()) q.push(b(`data-pv-leave="${esc(c.id)}"`, 'door-open', 'ขอออกนอกโรงเรียน'));
+    if ('score' in c) q.push(b(`data-pv-score="${esc(c.id)}"`, 'award', 'คะแนน / พฤติกรรม'));
+    q.push(b(`data-pv-care="${esc(c.id)}"`, 'heart-handshake', 'ดูแลช่วยเหลือ'));
+    if (pinOpen(c)) q.push(b(`data-pv-pin="${esc(c.id)}"`, 'map-pin', 'พิกัดบ้าน'));
+    if (first && lost) q.push(b('data-pv-lf="found"', 'hand-helping', 'เก็บของได้'), b('data-pv-lost', 'package-search', 'ของหายได้คืน'));
+    return `<div class="m-quick pv-quick" aria-label="ทางลัด">${q.join('')}</div>`;
+  }
+  const kid = (id) => students.find((s) => s.id === id);
+  function openScore(id) {
+    const c = kid(id); if (!c || !('score' in c)) return;
+    const d = UI.dialog({ title: 'คะแนนความประพฤติ · ' + c.first, size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>', body: `<div class="pv-win">${scoreCard(c)}${behaviorCard(c)}</div>` });
+    bindFilters(d.form); UI.refreshIcons();
+  }
+  // พิกัดบ้าน (user, 11 Dec 2026): the student pins their own home on a map (road / satellite) when the admin opened their grade
+  // (Settings → ผู้ปกครอง); parent_home_pin_set writes the same row the teachers' home map shows
+  function pinHtml(c) {
+    if (!pinOpen(c)) return '';
+    const p = (homePin.pins || []).find((x) => x.student_id === c.id);
+    return `<div class="card"><div class="card-head"><h3>${icon('map-pin', 'i16')} พิกัดบ้าน</h3></div><div class="card-body">
+      <p style="margin:0 0 10px">${p ? `${icon('circle-check', 'i16')} มีพิกัดบ้านแล้ว · อัปเดต ${fmtDate(p.updated_at, true)}${p.mine ? '' : ' (ครูปักไว้)'}` : 'ยังไม่มีพิกัดบ้าน · ปักหมุดบ้านเพื่อให้ครูที่ปรึกษาไปเยี่ยมบ้านได้ถูก'}</p>
+      <button type="button" class="btn primary" data-pv-pin="${esc(c.id)}">${icon('crosshair', 'i16')}${p ? 'แก้พิกัดบ้าน' : 'ปักพิกัดบ้าน'}</button>
+      <p class="muted small" style="margin:8px 0 0">เห็นเฉพาะครูที่ดูแลนักเรียน · ไม่แสดงต่อนักเรียนคนอื่น</p></div></div>`;
+  }
+  function openPin(id) {
+    const c = kid(id); if (!c || !pinOpen(c) || !window.HomeMap) return;
+    const p = (homePin.pins || []).find((x) => x.student_id === id);
+    HomeMap.pickerDialog({ title: 'พิกัดบ้าน · ' + c.first + ' ' + c.last, start: p || null, old: p ? { by: 'บันทึกไว้แล้ว', updatedAt: p.updated_at } : null, center: homePin.school,
+      help: 'ยืนที่บ้านแล้วกดปุ่ม GPS หรือแตะ / ลากหมุดให้ตรงบ้าน · เลือกภาพดาวเทียมได้ที่ปุ่มมุมขวาบนของแผนที่',
+      onSave: async (v) => {
+        const r = await Store.sb.rpc('parent_home_pin_set', { p_student: id, p_lat: v.lat, p_lng: v.lng, p_accuracy: v.accuracy, p_source: v.source });
+        if (r.error) throw new Error(r.error.message);
+        if (lastGate) setTimeout(() => render(lastGate, true), 50);
+      } });
+  }
+  function openCare(id) {
+    const c = kid(id); if (!c) return;
+    const body = careCard(c) + pinHtml(c);
+    const d = UI.dialog({ title: 'การดูแลช่วยเหลือนักเรียน', size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `<div class="pv-win">${body || `<div class="card">${empty('ยังไม่มีข้อมูลการดูแลช่วยเหลือที่แสดงได้', 'heart-handshake')}</div>`}</div>` });
+    d.form.querySelectorAll('[data-pv-pin]').forEach((b) => b.addEventListener('click', () => openPin(b.dataset.pvPin)));
+    UI.refreshIcons();
+  }
+  function openLost(gate) {
+    if (!lost) return;
+    const d = UI.dialog({ title: 'ของหายได้คืน', size: 'lg', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>', body: `<div class="pv-win">${lostCard()}</div>` });
+    bindLost(d.form, gate); UI.refreshIcons();
+  }
+
+  function childCard(c, first) {
     const name = `${c.prefix}${c.first} ${c.last}`;
     const parts = [];
     parts.push(`<div class="pv-hero">
@@ -100,8 +158,8 @@
       <div class="grow"><h2>${esc(name)}</h2>
         <div class="pv-chips"><span>${icon('school', 'i16')}ม.${c.grade}/${c.room} เลขที่ ${c.no}</span><span>${icon('hash', 'i16')}${esc(c.id)}</span></div>
         ${c.advisor ? `<div class="pv-adv">${icon('user-round', 'i16')}ครูที่ปรึกษา: ${esc(c.advisor)}</div>` : ''}</div></div>`);
-    if ('score' in c) parts.push(scoreCard(c), behaviorCard(c));
-    parts.push(careCard(c));
+    if ('score' in c) parts.push(scoreHero(c));
+    parts.push(quick(c, first));
     parts.push(leaveCard(c));
     parts.push(nurseCard(c));
     parts.push(inquiryCard(c));
@@ -190,7 +248,7 @@
   }
 
   /* ---- ขออนุญาตออกนอกโรงเรียน: the student / parent files it, the homeroom teacher then the grade head decide ---- */
-  let leaves = [], students = [];
+  let leaves = [], students = [], homePin = null;
   const L = () => window.LeaveApp;
   const STEP = { pending: 'รอครูที่ปรึกษาให้ความเห็น', advisor_ok: 'รอหัวหน้าระดับอนุญาต', approved: 'อนุญาตแล้ว · แสดงที่ป้อมยามเมื่อออก', out: 'ออกจากโรงเรียนแล้ว', returned: 'กลับเข้าโรงเรียนแล้ว', rejected: 'ไม่อนุญาต', cancelled: 'ยกเลิกแล้ว' };
   // who decided and why, in words a parent understands (user, 27 Nov 2026: "ต้องมีการแจ้งเตือนว่าอนุญาตหรือไม่อนุญาต ตามเหตุผล")
@@ -211,11 +269,10 @@
     if (!L()) return ''; // parents do not load the settings; the database refuses when the app is switched off
     const mine = leaves.filter((x) => x.student_id === c.id);
     const tone = (st) => (st === 'rejected' ? 'b-danger' : st === 'approved' || st === 'out' || st === 'returned' ? 'b-success' : st === 'cancelled' ? 'b-neutral' : 'b-warning');
-    return `<div class="card pv-leave"><div class="card-head"><h3>${icon('door-open', 'i16')} ขออนุญาตออกนอกโรงเรียน</h3>
-      <button class="btn primary sm" data-pv-leave="${esc(c.id)}">${icon('plus', 'i16')}ยื่นขออนุญาตออก</button></div>
+    return `<div class="card pv-leave"><div class="card-head"><h3>${icon('door-open', 'i16')} ขออนุญาตออกนอกโรงเรียน</h3></div>
       ${(() => { const wk = new Date(Date.now() + 7 * 36e5 - 7 * 864e5).toISOString().slice(0, 10), last = mine.find((x) => ['rejected', 'approved', 'out', 'returned'].includes(x.status) && x.leave_date >= wk), d = last && decision(last);
         return d ? `<div class="card-body" style="padding-bottom:0"><div class="notice ${d.tone === 'danger' ? 'danger' : 'success'}" role="status">${icon(d.icon, 'i16')}<span>${d.text}</span></div></div>` : ''; })()}
-      <div class="card-body muted small">ยื่นแล้ว ครูที่ปรึกษาให้ความเห็นก่อน แล้วหัวหน้าระดับ / รองหัวหน้าระดับอนุญาต · เมื่ออนุญาตแล้วผู้ปกครองมารับและแจ้งที่ป้อมยาม</div>
+      <div class="card-body muted small">ยื่นคำขอที่ปุ่มกลมตรงกลางด้านล่าง (หรือไอคอน "ขอออกนอกโรงเรียน") · ยื่นแล้ว ครูที่ปรึกษาให้ความเห็นก่อน แล้วหัวหน้าระดับ / รองหัวหน้าระดับอนุญาต · เมื่ออนุญาตแล้วผู้ปกครองมารับและแจ้งที่ป้อมยาม</div>
       ${mine.length ? `<div class="list">${mine.map((x) => `<div class="list-row" id="pv-lv-${esc(x.id)}"><div class="grow">
           <div><b>${fmtDate(x.leave_date)}</b>${x.out_plan ? ' · ออก ' + esc(String(x.out_plan).slice(0, 5)) + ' น.' : ''} · ${esc(L().REASONS[x.reason] || x.reason)}${x.doc ? ` <span class="muted small">ที่ ${esc(x.doc)}</span>` : ''}</div>
           <div class="small"><span class="badge ${tone(x.status)}">${esc(STEP[x.status] || x.status)}</span>
@@ -510,6 +567,7 @@
         const x = items[Number(b.dataset.i)];
         markSeen(x.key, x.val); box.hidden = true; draw();
         if (x.go === 'gallery') { if (lastGate) openGallery(lastGate); return; }
+        if (String(x.target).startsWith('pv-lf-')) { openLost(lastGate); return; }
         const el = document.getElementById(x.target);
         if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('pv-flash'); setTimeout(() => el.classList.remove('pv-flash'), 2000); }
       }));
@@ -524,31 +582,16 @@
   // the answer may arrive while the page is open: reload when the parent comes back to the tab, and every 2 minutes while visible
   let lastGate = null, timer = null;
   const refreshIfIdle = () => { if (lastGate && !document.hidden && !document.getElementById('dialog-root').innerHTML) render(lastGate, true); };
-  // phones only (CSS): app-style greeting, hero card (the first child's score, else the notifications) and shortcuts; bottom tab bar (11 Dec 2026)
-  function mHome(v) {
-    const kids = v.students || [], c = kids[0], h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hour12: false }));
-    const hi = h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
-    const who = kids.length === 1 ? `${c.prefix || ''}${c.first} ${c.last}` : 'ผู้ปกครอง';
-    const scored = c && 'score' in c, lv = scored && level(c.score, c.baseScore || 100);
-    const hero = scored
-      ? `<a class="m-hero" href="#pv-score-${esc(c.id)}" data-pv-go="pv-score-${esc(c.id)}"><span class="m-hero-l"><span class="m-hero-k">คะแนนความประพฤติ${kids.length > 1 ? ' · ' + esc(c.first) : ''}</span><span class="m-hero-n"><b>${Number(c.score)}</b> / ${Number(c.baseScore || 100)}</span><span class="m-hero-t">${esc(lv.label)} · กดเพื่อดูรายละเอียด</span></span><span class="m-hero-ic" aria-hidden="true">${icon(lv.ic, 'i28')}</span></a>`
-      : `<button type="button" class="m-hero" data-pv-bell><span class="m-hero-l"><span class="m-hero-k">การแจ้งเตือน</span><span class="m-hero-n"><b data-pv-n>0</b> รายการ</span><span class="m-hero-t">กดเพื่อดูการแจ้งเตือน</span></span><span class="m-hero-ic" aria-hidden="true">${icon('bell-ring', 'i28')}</span></button>`;
-    const q = [];
-    if (c && L()) q.push(`<button type="button" data-pv-leave="${esc(c.id)}"><span class="m-q-ic">${icon('door-open')}</span><span>ขอออกนอกโรงเรียน</span></button>`);
-    if (lost) q.push(`<button type="button" data-pv-lf="found"><span class="m-q-ic">${icon('hand-helping')}</span><span>เก็บของได้</span></button>`, `<button type="button" data-pv-lf="gallery"><span class="m-q-ic">${icon('package-search')}</span><span>ของหายได้คืน</span></button>`);
-    if (scored) q.push(`<a href="#pv-score-${esc(c.id)}" data-pv-go="pv-score-${esc(c.id)}"><span class="m-q-ic">${icon('award')}</span><span>คะแนน / พฤติกรรม</span></a>`);
-    return `<section class="m-home pv-mhome" aria-label="ทางลัด"><div class="m-greet"><span class="muted small">${hi}</span><h2>${esc(who)}</h2>${c ? `<span class="muted small">ม.${esc(c.grade)}/${esc(c.room)} เลขที่ ${esc(c.no)}</span>` : ''}</div>
-      ${c ? hero : ''}${q.length ? `<div class="m-sec"><h3>ทำรายการ</h3></div><div class="m-quick">${q.join('')}</div>` : ''}</section>`;
-  }
+  // bottom tab bar (phones / tablets, CSS): home, score window, round leave button, lost & found window, care window (11 Dec 2026)
   function tabBar(v) {
     const c = (v.students || [])[0];
     const it = (attr, ic, label, cls = '') => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ''}>${icon(ic)}<span>${label}</span></button>`;
     return `<nav class="tabbar pv-tabbar" aria-label="เมนูลัด">
       ${it('data-pv-go="top"', 'house', 'หน้าแรก')}
-      ${c && 'score' in c ? it(`data-pv-go="pv-score-${esc(c.id)}"`, 'award', 'คะแนน') : it('data-pv-go="top"', 'user-round', 'นักเรียน')}
+      ${c && 'score' in c ? it(`data-pv-score="${esc(c.id)}"`, 'award', 'คะแนน') : it('data-pv-go="top"', 'user-round', 'นักเรียน')}
       ${c && L() ? it(`data-pv-leave="${esc(c.id)}" aria-label="ยื่นขออนุญาตออกนอกโรงเรียน"`, 'door-open', 'ขอออก', 'tb-main') : it('data-pv-go="top"', 'layout-grid', 'ทั้งหมด', 'tb-main')}
-      ${lost ? it('data-pv-lf="gallery"', 'package-search', 'ของหาย') : it('data-pv-go="top"', 'info', 'ข้อมูล')}
-      <button type="button" class="tb-bell" data-pv-bell aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n"></b></button></nav>`;
+      ${lost ? it('data-pv-lost', 'package-search', 'ของหาย') : it('data-pv-go="top"', 'info', 'ข้อมูล')}
+      ${c ? it(`data-pv-care="${esc(c.id)}"`, 'heart-handshake', 'ดูแลช่วยเหลือ') : it('data-pv-go="top"', 'info', 'ข้อมูล')}</nav>`;
   }
   function bindTabs(root) {
     root.querySelectorAll('[data-pv-go]').forEach((b) => b.addEventListener('click', (e) => {
@@ -556,6 +599,10 @@
       const id = b.dataset.pvGo, el = id === 'top' ? null : document.getElementById(id);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
+    root.querySelectorAll('[data-pv-score]').forEach((b) => b.addEventListener('click', () => openScore(b.dataset.pvScore)));
+    root.querySelectorAll('[data-pv-care]').forEach((b) => b.addEventListener('click', () => openCare(b.dataset.pvCare)));
+    root.querySelectorAll('[data-pv-pin]').forEach((b) => b.addEventListener('click', () => openPin(b.dataset.pvPin)));
+    root.querySelectorAll('[data-pv-lost]').forEach((b) => b.addEventListener('click', () => openLost(lastGate)));
     root.querySelectorAll('[data-pv-bell]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const t = root.querySelector('.pv-top .bell-btn'); if (t) { window.scrollTo({ top: 0 }); t.click(); } }));
   }
   async function render(gate, quiet) {
@@ -570,7 +617,7 @@
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
     let v;
     let seenSrv;
-    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv] = await Promise.all([
+    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
@@ -579,6 +626,7 @@
       rpc('parent_lost_list', null), // null = app off / failed: the card is hidden
       rpc('parent_poll_list', []),
       rpc('pv_bell_seen', null),
+      rpc('parent_home_pin', null), // null = failed / old database: no home-pin shortcut
     ]);
     mergeSeen(seenSrv);
     if (v && v.error) {
@@ -598,7 +646,7 @@
     if (!v || v.error) body = `<div class="card">${empty('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'wifi-off')}</div>`;
     else if (!v.enabled) body = `<div class="card">${empty('ระบบสำหรับผู้ปกครองปิดใช้งานชั่วคราว', 'lock')}</div>`;
     else if (!v.students.length) body = `<div class="card">${empty('บัญชีนี้ยังไม่ได้เชื่อมกับนักเรียน กรุณาติดต่อครูที่ปรึกษา', 'user-x')}</div>`;
-    else body = mHome(v) + pollCard() + lostCard() + v.students.map(childCard).join('');
+    else body = pollCard() + v.students.map((c, i) => childCard(c, i === 0)).join('');
     gate(`<div class="pv">${head}<main class="pv-main">${window.Push && v && v.enabled ? Push.slot() : ''}${body}
       <p class="pv-foot">${icon('info', 'i16')}ข้อมูลจากกลุ่มบริหารกิจการนักเรียน · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา</p></main>${v && v.enabled && v.students.length ? tabBar(v) : ''}</div>`, true);
     document.getElementById('pv-out').addEventListener('click', () => Store.signOut());
@@ -615,5 +663,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, pkCard, leaveCard } };
 })();
