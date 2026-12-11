@@ -77,7 +77,8 @@
       rows = roster.map((p) => ({ u: p.u, n: p.n, s: '', note: '' }))
         .concat(((last[0] || {}).entries || []).filter((e) => !e.u).map((e) => ({ u: null, n: e.n, s: '', note: '' })));
     }
-    rows.forEach((r) => { r.head = !!(roster.find((p) => p.u && p.u === r.u) || {}).head; });
+    // homeroom (ม.x/y) from the roster (the head cannot read other teachers' rooms), else what the saved check stamped
+    rows.forEach((r) => { const p = roster.find((x) => x.u && x.u === r.u) || {}; r.head = !!p.head; r.room = p.r || ((old && old.entries.find((e) => e.u && e.u === r.u)) || {}).r || ''; });
     form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '' };
   }
   function formHtml() {
@@ -89,7 +90,7 @@
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button>
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ</span></div>`}
       ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
-        <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}</div>
+        <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
         <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((k) => `<button type="button" class="fg-b fg-${k}${r.s === k ? ' on' : ''}" data-s="${k}" aria-pressed="${r.s === k}" ${ro ? 'disabled' : ''}>${ST[k][0]}</button>`).join('')}</div>
         <input class="input fg-note" maxlength="200" placeholder="หมายเหตุ" value="${esc(r.note)}" aria-label="หมายเหตุของ ${esc(r.n)}" ${ro ? 'disabled' : ''}>
         ${!r.u && !ro ? `<button type="button" class="btn ghost sm fg-del" title="เอาชื่อนี้ออก" aria-label="เอาชื่อ ${esc(r.n)} ออก">${icon('x', 'i16')}</button>` : ''}</div>`).join('')}</div>`
@@ -169,7 +170,7 @@
     const body = !c ? empty('วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(c.entries))}
       <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
       ${c.entries.slice().sort((a, b) => RANK[a.s] - RANK[b.s])
-        .map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
+        .map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}${e.r ? `<div class="fg-room">ที่ปรึกษา ${esc(e.r)}</div>` : ''}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small">บันทึกโดย ${esc(c.by_name || '')} · ${esc(new Date(c.updated_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</p>`;
     dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
   }
@@ -203,7 +204,7 @@
       const c = find(at, g);
       body = !c ? `<div class="card">${empty('วันนี้ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
         : `<div class="card"><div class="card-body">${sumBar(counts(c.entries))}<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>
-          ${c.entries.map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
+          ${c.entries.map((e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}${e.r ? `<div class="fg-room">ที่ปรึกษา ${esc(e.r)}</div>` : ''}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`).join('')}</tbody></table></div>
           <p class="muted small">บันทึกโดย ${esc(c.by_name || '')}</p></div></div>`;
     } else if (view === 'w') {
       body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[dow(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;

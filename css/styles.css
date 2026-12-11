@@ -1435,6 +1435,7 @@ a.stat.link:hover{border-color:var(--navy-300);box-shadow:var(--shadow-2);transf
 .fg-list{display:flex;flex-direction:column;gap:8px}
 .fg-row{display:grid;grid-template-columns:minmax(160px,1.2fr) auto minmax(140px,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ink-200,#e3e7ef);border-radius:10px}
 .fg-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
+.fg-room{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:400;color:var(--ink-500,#64707e);margin-top:2px}
 .fg-seg{display:flex;gap:4px;flex-wrap:wrap}
 .fg-b{min-height:40px;min-width:64px;padding:0 10px;border:1px solid var(--ink-200,#e3e7ef);background:#fff;border-radius:8px;font:inherit;cursor:pointer;color:var(--ink-700,#374151)}
 .fg-b.on{background:var(--fg);border-color:var(--fg);color:#fff;font-weight:600}

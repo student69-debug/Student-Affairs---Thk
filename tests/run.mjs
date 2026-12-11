@@ -1019,7 +1019,7 @@ const tests = {
   },
   'กิจกรรมหน้าเสาธง (11 Dec 2026): counts / %, own status per day, calendar colours, names escaped, menu only for grade teachers': () => {
     const F = ctx.FlagApp._test;
-    const ent = [{ u: 't', n: 'ครู <b>', s: 'absent', note: 'x' }, { u: 'o', n: 'ข', s: 'present' }, { n: 'ค', s: 'leave' }, { n: 'ง', s: 'official' }];
+    const ent = [{ u: 't', n: 'ครู <b>', s: 'absent', note: 'x', r: 'ม.2/<i>3' }, { u: 'o', n: 'ข', s: 'present' }, { n: 'ค', s: 'leave' }, { n: 'ง', s: 'official' }];
     const n = F.counts(ent);
     assert.deepEqual([n.present, n.absent, n.leave, n.official], [1, 1, 1, 1]); assert.equal(F.pct(n), 25);
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }]; Store.data.teacherGrades = [];
@@ -1030,7 +1030,7 @@ const tests = {
     assert.match(h, /fg-day fg-absent[^"]*" data-fg-day="2026-12-07"/, 'own status colours the day');
     assert.match(h, /data-fg-day="2026-12-08"/); assert.match(h, /class="fg-legend"/);
     const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
-    assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/);
+    assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/); assert.match(d, /ที่ปรึกษา ม\.2\/&lt;i&gt;3/, 'homeroom shown, escaped');
     assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
     Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
     // the bell: a grade head's own grades with no check today, weekdays only, never for admins / teachers
