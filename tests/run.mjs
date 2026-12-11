@@ -1238,6 +1238,10 @@ const tests = {
     assert.match(m, /\[data-m-tasks\]'\)\.forEach\(\(x\) => \{ x\.textContent = n\.toLocaleString/, 'hero = the bell number, not every waiting task');
     assert.match(m, /data-bell-clear/); assert.match(m, /Store\.noticesClear\(before\)/, 'clears on the server (every device)'); assert.match(m, /const n = taskCount\(bellItems\(\)\) \+ shown\(\)/, 'cleared notices no longer count');
   },
+  'student / parent bell has a clear button that marks every shown item read (parent.js source)': () => {
+    const m = fs.readFileSync(new URL('../js/parent.js', import.meta.url), 'utf8');
+    assert.match(m, /data-bell-clear>ล้างการแจ้งเตือน/); assert.match(m, /items\.forEach\(\(x\) => markSeen\(x\.key, x\.val\)\)/);
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

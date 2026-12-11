@@ -496,7 +496,10 @@
       document.querySelectorAll('[data-pv-n]').forEach((x) => { x.textContent = String(items.length); });
       if (window.Push) Push.badge(items.length); // same number on the home-screen icon
       btn.setAttribute('aria-label', items.length ? `การแจ้งเตือน ${items.length} รายการ` : 'การแจ้งเตือน');
-      box.innerHTML = `<div class="bell-head">การแจ้งเตือน</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
+      box.innerHTML = `<div class="bell-head"><span>การแจ้งเตือน</span>${items.length ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : ''}</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
+      // clear = mark everything shown as read on this device (user, 11 Dec 2026); the cards on the page stay
+      const cb = box.querySelector('[data-bell-clear]');
+      if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); items.forEach((x) => markSeen(x.key, x.val)); draw(); UI.toast('ล้างการแจ้งเตือนแล้ว', 'success'); });
       box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
         const x = items[Number(b.dataset.i)];
         markSeen(x.key, x.val); box.hidden = true; draw();
