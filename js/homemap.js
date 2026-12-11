@@ -226,7 +226,10 @@
         e.features = map.queryRenderedFeatures(e.point, { layers: ['hm-blocks', 'hm-dots'] });
         const f = e.features && e.features[0]; if (!f) return;
         const sid = f.properties.sid, s = sid && Store.student(sid), h = sid && homes().get(sid);
-        new M.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(s && h ? popHtml(s, h) : '<b>โรงเรียน</b>').addTo(map);
+        // the popup is tall: put the home near the bottom of the box and open the popup above it, never wider than the map
+        const box = map.getContainer(), H = box.clientHeight, Wd = box.clientWidth;
+        map.easeTo({ center: e.lngLat, offset: [0, Math.round(H * 0.32)], duration: 300 });
+        new M.Popup({ anchor: 'bottom', maxWidth: Math.min(300, Wd - 24) + 'px', offset: 12 }).setLngLat(e.lngLat).setHTML(s && h ? popHtml(s, h) : '<b>โรงเรียน</b>').addTo(map);
         UI.refreshIcons();
       });
     });
@@ -466,5 +469,5 @@
     });
   }
 
-  window.HomeMap = { blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
+  window.HomeMap = { get3d: () => map3d, blocks, importDialog, importRows, parseCoords, followDialog, followDelete, followDue, html, mount, pinDialog, schoolDialog, status, navUrl, order, routeLinks, planDialog, planDelete };
 })();
