@@ -453,7 +453,13 @@
      finished ปค.03 the family has not opened yet on this device; tapping one scrolls to it and marks it read ---- */
   const SEEN = 'sa-pv-seen';
   const seenMap = () => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch (e) { return {}; } };
-  const markSeen = (k, v) => { const m = seenMap(); m[k] = v; try { localStorage.setItem(SEEN, JSON.stringify(m)); } catch (e) { /* private mode */ } };
+  const saveMap = (m) => { try { localStorage.setItem(SEEN, JSON.stringify(m)); } catch (e) { /* private mode */ } };
+  // read marks also go to the account (11 Dec 2026: "ทำให้ล้างได้ทุกเครื่อง"), sent together a moment later; a failed send stays on this device
+  let pending = {}, sendT = 0;
+  const flushSeen = () => { const p = pending; pending = {}; sendT = 0; if (Object.keys(p).length) Store.sb.rpc('pv_bell_mark', { p }).then(() => {}, () => {}); };
+  const markSeen = (k, v) => { const m = seenMap(); m[k] = v; saveMap(m); pending[k] = v; if (!sendT) sendT = setTimeout(flushSeen, 800); };
+  // marks from other devices: merged into this device's map when the page loads
+  const mergeSeen = (srv) => { if (!srv || typeof srv !== 'object' || Array.isArray(srv)) return; saveMap(Object.assign(seenMap(), srv)); };
   const LEAVE_NEWS = { advisor_ok: ['hourglass', 'ครูที่ปรึกษาเห็นควรอนุญาตแล้ว · รอหัวหน้าระดับ'], approved: ['circle-check', 'อนุญาตให้ออกนอกโรงเรียนแล้ว · กดดูใบอนุญาต'],
     rejected: ['circle-x', 'ไม่อนุญาตให้ออกนอกโรงเรียน · ดูเหตุผล'], out: ['door-open', 'บันทึกออกจากโรงเรียนแล้ว'], returned: ['door-closed', 'บันทึกกลับเข้าโรงเรียนแล้ว'] };
   function pvBellItems() {
@@ -499,7 +505,7 @@
       box.innerHTML = `<div class="bell-head"><span>การแจ้งเตือน</span>${items.length ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : ''}</div>${items.length ? items.map((x, i) => `<button type="button" class="bell-item" data-i="${i}">${icon(x.ic, 'i16')}<span>${esc(x.text)}</span></button>`).join('') : '<div class="bell-empty muted small">ไม่มีการแจ้งเตือนใหม่</div>'}`;
       // clear = mark everything shown as read on this device (user, 11 Dec 2026); the cards on the page stay
       const cb = box.querySelector('[data-bell-clear]');
-      if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); items.forEach((x) => markSeen(x.key, x.val)); draw(); UI.toast('ล้างการแจ้งเตือนแล้ว', 'success'); });
+      if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); items.forEach((x) => markSeen(x.key, x.val)); flushSeen(); draw(); UI.toast('ล้างการแจ้งเตือนแล้ว', 'success'); });
       box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
         const x = items[Number(b.dataset.i)];
         markSeen(x.key, x.val); box.hidden = true; draw();
@@ -563,7 +569,8 @@
     // all six reads at once (7 Dec 2026, before the 700-student test): one round trip instead of six in a row
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
     let v;
-    [v, leaves, nurse, pk, inquiries, lost, polls] = await Promise.all([
+    let seenSrv;
+    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
@@ -571,7 +578,9 @@
       rpc('parent_inquiry_list', []),
       rpc('parent_lost_list', null), // null = app off / failed: the card is hidden
       rpc('parent_poll_list', []),
+      rpc('pv_bell_seen', null),
     ]);
+    mergeSeen(seenSrv);
     if (v && v.error) {
       if (quiet) return; // a refresh that fails keeps the page as it is
       if ((render.tries = (render.tries || 0) + 1) <= 4) { // busy server: wait 2-8 s at random and load again, no message
@@ -606,5 +615,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
 })();

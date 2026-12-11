@@ -1017,6 +1017,22 @@ const tests = {
     assert.equal(T.pvBellItems().length, 0);
     T.set([], [], [], []); ctx.localStorage = keep;
   },
+  'parent bell read marks sync to the account: marks are sent, marks from another device hide items (11 Dec 2026)': () => {
+    const T = ctx.Parent._test, keep = ctx.localStorage, mem = new Map(), sbKeep = Store.sb, calls = [];
+    ctx.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    Store.sb = { rpc: (fn, args) => { calls.push([fn, args]); return Promise.resolve({ data: null }); } };
+    const now = new Date().toISOString();
+    T.set([], [], [{ id: '30001' }], [{ id: 'v', student_id: '30001', at: now, out_at: now, outcome: 'home' }, { id: 'w', student_id: '30001', at: now, out_at: now, outcome: 'hospital' }]);
+    assert.equal(T.pvBellItems().length, 2);
+    T.mergeSeen({ 'nv:v': 1 }); // read on another device
+    assert.equal(JSON.stringify(T.pvBellItems().map((x) => x.key)), '["nv:w"]');
+    T.mergeSeen([1]); T.mergeSeen(null); // junk ignored
+    T.markSeen('nv:w', 1); T.flushSeen();
+    assert.equal(calls.length, 1); assert.equal(calls[0][0], 'pv_bell_mark'); assert.equal(JSON.stringify(calls[0][1]), '{"p":{"nv:w":1}}');
+    assert.equal(T.pvBellItems().length, 0);
+    T.flushSeen(); assert.equal(calls.length, 1, 'nothing pending = no call');
+    T.set([], [], [], []); ctx.localStorage = keep; Store.sb = sbKeep;
+  },
   'home visits, whole school (11 Dec 2026): counts per grade / room in one pass, summary roles only, advisor escaped': () => {
     const H = ctx.HomeMap, y = ctx.Apps.get('care').visitYear(), [from] = ctx.Apps.get('care').yearRange(y), at = from + 'T03:00:00Z';
     Store.data.students = [
