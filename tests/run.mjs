@@ -1456,18 +1456,18 @@ const tests = {
       { ...x, id: 'f1', role: 'finder', status: 'submitted' }, { ...x, id: 'o1', role: 'owner', status: 'claimed', mine_claim: true },
       { ...x, id: 'o2', role: 'owner', status: 'returned', returned_at: new Date().toISOString() }, { ...x, id: 'f2', role: 'finder', status: 'stored', received_name: '<b>ครู</b>' }] });
     const c = P.lostCard();
-    assert.match(c, /data-g="a1"/); assert.match(c, /data-pic="lost-photos:a1\/found-1.jpg"/); assert.match(c, /data-pv-lf="gallery"[^>]*>.*ค้นหา/); // 8 Dec 2026: gallery shown on the page itself
+    assert.ok(!c.includes('data-g="') && !c.includes('data-pic=')); assert.match(c, /data-pv-lf="gallery"[^>]*>.*ดูของที่มีคนเก็บได้ \(1\)/); // 11 Dec 2026: no pictures on the page, only after the button
     assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.ok(!/data-pv-lfa="(unclaim|confirm)"/.test(c)); // 8 Dec 2026: students never claim or confirm; the teacher records the return
     { const src = read('lost.js'); assert.match(src, /submitLabel: 'ยืนยันการรับของคืน'/); assert.ok(!src.includes('name="close"') && !src.includes("['claims'")); }
     assert.ok(!c.includes('<b>ครู</b>') && !c.includes('<img src=x>'));
     const keys = Array.from(P.pvBellItems()).map((i) => i.key);
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));
     P.set([], [], [], [], { me, mine: [], gallery: Array.from({ length: 9 }, (_, i) => ({ ...x, id: 'g' + i, found_date: '2026-12-0' + (i + 1) })) });
-    const g = P.lostCard(); assert.equal((g.match(/data-g="/g) || []).length, 6); assert.match(g, /data-g="g8"/); assert.ok(!g.includes('data-g="g0"')); assert.match(g, /ดูทั้งหมด \/ ค้นหา \(9\)/);
+    const g = P.lostCard(); assert.ok(!g.includes('data-g="')); assert.match(g, /<b>9<\/b> ชิ้น/);
     P.set([], [], [], [], { me, mine: [], gallery: [] }); assert.match(P.lostCard(), /ยังไม่มีของที่มีคนเก็บได้/);
     // 8 Dec 2026: found cash = no picture, no category word, only "มีผู้เก็บเงินได้"; legal warning on the card
     P.set([], [], [], [], { me, mine: [], gallery: [{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }] });
-    const cc = P.lostCard(); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<'));
+    const cc = P.lostCard() + P.lfGrid([{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }]); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<')); // the gallery tile (dialog)
     assert.match(cc, /ประกาศสำคัญ :<\/b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี/);
     assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'lg:cash1' && /^มีผู้เก็บเงินได้/.test(i.text)));
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');

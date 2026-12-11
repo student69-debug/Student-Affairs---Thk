@@ -351,18 +351,17 @@
   const LF_WARN = `<div class="notice danger lf-warn">${icon('alert-triangle', 'i16')}<span><b>ประกาศสำคัญ :</b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี</span></div>`;
   const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${x.category === 'cash' ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
     <span class="lf-cap"><b>${esc(lfLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span></span></button>`).join('')}</div>`; // no place for students (user, 9 Dec 2026: staff only)
-  const LF_SHOW = 6; // newest tiles shown on the page itself; the rest via ดูทั้งหมด / ค้นหา
-  const galleryNewest = () => (lost && lost.gallery || []).slice().sort((a, b) => String(b.found_date + (b.found_time || '')).localeCompare(String(a.found_date + (a.found_time || ''))));
+  // no pictures on the page itself (user, 11 Dec 2026: "ยังไม่ต้องโชว์รูปในหน้าแรก ให้โชว์ก็ต่อเมื่อนักเรียนกดเมนู ของหายได้คืน"): the gallery opens from the buttons
   function lostCard() {
     if (!lost) return '';
     const mine = lost.mine || [], n = (lost.gallery || []).length;
     return `<div class="card" id="pv-lost"><div class="card-head"><h3>${icon('package-search', 'i16')} ของหายได้คืน</h3>
       <div class="actions"><button class="btn primary sm" data-pv-lf="found">${icon('plus', 'i16')}เก็บของได้</button>
-      <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}${n > LF_SHOW ? `ดูทั้งหมด / ค้นหา (${n})` : 'ค้นหา'}</button></div></div>
+      <button class="btn secondary sm" data-pv-lf="gallery">${icon('images', 'i16')}ดูของที่มีคนเก็บได้${n ? ` (${n})` : ''}</button></div></div>
       <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? ไปรับที่ห้องปกครอง หรือหัวหน้าระดับ (นำบัตรนักเรียนไปด้วย) · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
-      ${LF_WARN}${n ? lfGrid(galleryNewest().slice(0, LF_SHOW)) : '<p class="muted small" style="margin:0">ตอนนี้ยังไม่มีของที่มีคนเก็บได้</p>'}</div>
+      ${LF_WARN}<p class="small" style="margin:0">${n ? `มีของที่มีคนเก็บได้ รอเจ้าของมารับ <b>${n}</b> ชิ้น · กด "ดูของที่มีคนเก็บได้" เพื่อดูรูป` : 'ตอนนี้ยังไม่มีของที่มีคนเก็บได้'}</p></div>
       ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
-        ${UI.picImg('lost-photos', x.photo, 'class="lf-thumb" alt=""')}<div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)}${x.place ? ' · ' + esc(x.place) : ''}</div>
+        <div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)}${x.place ? ' · ' + esc(x.place) : ''}</div>
         <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
         ${x.role === 'finder' && x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-lfa="cancel" data-id="${esc(x.id)}">ยกเลิก</button>` : ''}
@@ -604,5 +603,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, lostCard, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { mHome, tabBar, pvBellItems, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, pkCard, leaveCard } };
 })();
