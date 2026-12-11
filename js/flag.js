@@ -238,49 +238,94 @@
   // ---- report (user, 11 Dec 2026: "ทำส่งออก / พิมพ์รายงานเช็คชื่อหน้าเสาธง"): the summary's range + grade, heads / admins / summary roles
   const canReport = () => writer() || Store.readsAll();
   let lastRange = null;
-  function reportData(from, to, g) {
+  // several grades (whole school) and any range (term) since 11 Dec 2026: "ทำรายงานทั้งโรงเรียนและเลือกช่วงทั้งภาคเรียนด้วย"
+  function reportData(from, to, gs) {
     const days = []; for (let d = from; d <= to && d <= today(); d = addDays(d, 1)) if (dow(d) < 5) days.push(d);
-    const rows = days.map((d) => ({ d, c: find(d, g) }));
-    const people = new Map(); // u (or typed name) → totals, in first-seen order
-    rows.forEach(({ c }) => (c ? c.entries : []).forEach((e) => {
-      const k = e.u || 'n:' + e.n;
-      if (!people.has(k)) people.set(k, { n: e.n, r: e.r || '', present: 0, absent: 0, leave: 0, official: 0 });
-      const p = people.get(k); p.n = e.n; if (e.r) p.r = e.r; if (e.s in ST) p[e.s]++;
-    }));
-    const done = rows.filter((x) => x.c), hol = rows.filter((x) => !x.c && holiday(x.d)), miss = rows.filter((x) => !x.c && !holiday(x.d) && closed(x.d));
-    const all = counts(done.flatMap((x) => x.c.entries));
-    return { days, rows, people: [...people.values()].sort((a, b) => a.n.localeCompare(b.n, 'th')), done, hol, miss, all };
+    const people = new Map(); // grade + (u or typed name) → totals
+    const grades = gs.map((g) => {
+      const rows = days.map((d) => ({ d, c: find(d, g) }));
+      rows.forEach(({ c }) => (c ? c.entries : []).forEach((e) => {
+        const k = g + ':' + (e.u || 'n:' + e.n);
+        if (!people.has(k)) people.set(k, { g, n: e.n, r: e.r || '', present: 0, absent: 0, leave: 0, official: 0 });
+        const p = people.get(k); p.n = e.n; if (e.r) p.r = e.r; if (e.s in ST) p[e.s]++;
+      }));
+      const done = rows.filter((x) => x.c);
+      return { g, rows, done, hol: rows.filter((x) => !x.c && holiday(x.d)), miss: rows.filter((x) => !x.c && !holiday(x.d) && closed(x.d)), all: counts(done.flatMap((x) => x.c.entries)) };
+    });
+    const all = counts(grades.flatMap((x) => x.done.flatMap((y) => y.c.entries)));
+    const hol = days.filter((d) => holiday(d));
+    return { days, grades, hol, all, people: [...people.values()].sort((a, b) => a.g - b.g || a.n.localeCompare(b.n, 'th')) };
   }
+  // back-compat for one grade (tests)
+  const reportOne = (from, to, g) => { const R = reportData(from, to, [g]), x = R.grades[0]; return { ...x, days: R.days, people: R.people }; };
   const pctOf = (p) => pct({ present: p.present, absent: p.absent, leave: p.leave, official: p.official });
-  function reportHtml(from, to, g) {
-    const R = reportData(from, to, g), td = (v) => `<td class="num">${v}</td>`;
+  const gLabel = (gs) => (gs.length === 6 ? 'ทั้งโรงเรียน (ม.1–ม.6)' : gs.length > 1 ? 'ระดับชั้น ' + gs.map((g) => 'ม.' + g).join(', ') : 'ระดับชั้น ม.' + gs[0]);
+  function reportHtml(from, to, gs) {
+    if (!Array.isArray(gs)) gs = [gs];
+    const R = reportData(from, to, gs), td = (v) => `<td class="num">${v}</td>`, many = gs.length > 1;
     const who = (c, k) => c.entries.filter((e) => e.s === k).map((e) => esc(e.n)).join(', ');
+    const dayCell = (x) => (holiday(x.d) ? 'วันหยุด' : closed(x.d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก');
+    let sec = 1;
+    const overview = `<section class="rp-sec"><h3>${sec++}. สรุปภาพรวม</h3>
+      <p>วันจันทร์–ศุกร์ในช่วงนี้ ${R.days.length} วัน · วันหยุด (ไม่มีระดับใดเช็คชื่อ) ${R.hol.length} วัน ·
+      รวมการมา ${R.all.present} ครั้ง ไม่มา ${R.all.absent} ลา ${R.all.leave} ไปราชการ ${R.all.official} (มา ${pct(R.all)}%)</p>
+      <table class="rp-tbl"><thead><tr><th>ระดับชั้น</th><th class="num">เช็คชื่อแล้ว (วัน)</th><th class="num">ไม่ได้บันทึก (วัน)</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+      ${R.grades.map((x) => `<tr><td>ม.${x.g}</td>${td(x.done.length)}${td(x.miss.length)}${td(x.all.present)}${td(x.all.absent)}${td(x.all.leave)}${td(x.all.official)}${td(pct(x.all) + '%')}</tr>`).join('')}
+      ${many ? `<tr class="rp-sum"><td>รวม</td>${td(R.grades.reduce((n, x) => n + x.done.length, 0))}${td(R.grades.reduce((n, x) => n + x.miss.length, 0))}${td(R.all.present)}${td(R.all.absent)}${td(R.all.leave)}${td(R.all.official)}${td(pct(R.all) + '%')}</tr>` : ''}</tbody></table></section>`;
+    const persons = `<section class="rp-sec"><h3>${sec++}. สรุปรายบุคคล</h3>
+      ${R.people.length ? `<table class="rp-tbl"><thead><tr><th>ที่</th>${many ? '<th>ระดับ</th>' : ''}<th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+      ${R.people.map((p, i) => `<tr><td class="num">${i + 1}</td>${many ? `<td>ม.${p.g}</td>` : ''}<td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>` : '<p class="muted">ยังไม่มีการบันทึกในช่วงนี้</p>'}</section>`;
+    // per day: one grade = counts + names; several grades = % มา per grade (names would run for pages)
+    const daily = `<section class="rp-sec"><h3>${sec++}. รายวัน</h3>${!many ? `<table class="rp-tbl"><thead><tr><th>วันที่</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th>ไม่มา / ลา / ไปราชการ</th></tr></thead><tbody>
+      ${R.grades[0].rows.map((x) => { if (!x.c) return `<tr><td>${esc(thDate(x.d))}</td><td colspan="5">${dayCell(x)}</td></tr>`;
+        const n = counts(x.c.entries), parts = [['absent', 'ไม่มา'], ['leave', 'ลา'], ['official', 'ไปราชการ']].map(([k, l]) => (n[k] ? `${l}: ${who(x.c, k)}` : '')).filter(Boolean);
+        return `<tr><td>${esc(thDate(x.d))}</td>${td(n.present)}${td(n.absent)}${td(n.leave)}${td(n.official)}<td>${parts.join(' · ') || '-'}</td></tr>`; }).join('')}</tbody></table>`
+      : `<p>ตัวเลขคือ % ครูที่มา ของแต่ละระดับ · รายชื่อคนที่ไม่มาดูในไฟล์ Excel แผ่น "รายวัน"</p><table class="rp-tbl"><thead><tr><th>วันที่</th>${gs.map((g) => `<th class="num">ม.${g}</th>`).join('')}</tr></thead><tbody>
+      ${R.days.map((d, i) => (R.hol.includes(d) ? `<tr><td>${esc(thDate(d))}</td><td colspan="${gs.length}">วันหยุด</td></tr>`
+        : `<tr><td>${esc(thDate(d))}</td>${R.grades.map((x) => { const r = x.rows[i]; return r.c ? td(pct(counts(r.c.entries)) + '%') : `<td class="num">${closed(d) ? '—' : ''}</td>`; }).join('')}</tr>`)).join('')}</tbody></table>
+      <p class="muted">— = ระดับนั้นไม่ได้บันทึก</p>`}</section>`;
     return `<div class="rp ir">
       <div class="rp-head"><img src="img/logo.png" alt=""><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><div>กลุ่มบริหารกิจการนักเรียน</div></div></div>
       <h2>รายงานการเข้าร่วมกิจกรรมหน้าเสาธงของครู</h2>
-      <p class="ir-sub">ระดับชั้น ม.${g} · ระหว่างวันที่ ${esc(thDate(from))} ถึง ${esc(thDate(to))}</p>
-      <section class="rp-sec"><h3>1. สรุปภาพรวม</h3>
-        <p>วันจันทร์–ศุกร์ในช่วงนี้ ${R.days.length} วัน · เช็คชื่อแล้ว ${R.done.length} วัน · วันหยุด ${R.hol.length} วัน${R.miss.length ? ` · ไม่ได้บันทึก ${R.miss.length} วัน` : ''} ·
-        รวมการมา ${R.all.present} ครั้ง ไม่มา ${R.all.absent} ลา ${R.all.leave} ไปราชการ ${R.all.official} (มา ${pct(R.all)}%)</p></section>
-      <section class="rp-sec"><h3>2. สรุปรายบุคคล</h3>
-        ${R.people.length ? `<table class="rp-tbl"><thead><tr><th>ที่</th><th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
-        ${R.people.map((p, i) => `<tr><td class="num">${i + 1}</td><td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>` : '<p class="muted">ยังไม่มีการบันทึกในช่วงนี้</p>'}</section>
-      <section class="rp-sec"><h3>3. รายวัน</h3>
-        <table class="rp-tbl"><thead><tr><th>วันที่</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th>ไม่มา / ลา / ไปราชการ</th></tr></thead><tbody>
-        ${R.rows.map(({ d, c }) => { if (!c) return `<tr><td>${esc(thDate(d))}</td><td colspan="5">${holiday(d) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก'}</td></tr>`;
-          const n = counts(c.entries), parts = [['absent', 'ไม่มา'], ['leave', 'ลา'], ['official', 'ไปราชการ']].map(([k, l]) => (n[k] ? `${l}: ${who(c, k)}` : '')).filter(Boolean);
-          return `<tr><td>${esc(thDate(d))}</td>${td(n.present)}${td(n.absent)}${td(n.leave)}${td(n.official)}<td>${parts.join(' · ') || '-'}</td></tr>`; }).join('')}</tbody></table></section>
+      <p class="ir-sub">${esc(gLabel(gs))} · ระหว่างวันที่ ${esc(thDate(from))} ถึง ${esc(thDate(to))}</p>
+      ${overview}${persons}${daily}
       <div class="rp-sign">${[[Store.user().name, 'ผู้รายงาน'], ['', 'หัวหน้ากลุ่มบริหารกิจการนักเรียน'], ['', 'ผู้อำนวยการโรงเรียน']].map(([nm, r]) => `<div>ลงชื่อ ..........................................<br>( ${nm ? esc(nm) : '..........................................'} )<br>${esc(r)}</div>`).join('')}</div>
       <p class="rp-foot">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))} โดย ${esc(Store.user().name)} · ข้อมูลจากระบบ Student Life</p></div>`;
   }
-  async function exportXlsx(from, to, g) {
-    const R = reportData(from, to, g), X = await UI.loadXlsx(), wb = X.utils.book_new(), add = (rows, name) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name);
-    add([['ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.people.map((p) => [p.n, p.r, p.present, p.absent, p.leave, p.official, pctOf(p)])), 'สรุปรายคน');
+  async function exportXlsx(from, to, gs) {
+    const R = reportData(from, to, gs), X = await UI.loadXlsx(), wb = X.utils.book_new(), add = (rows, name) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name);
+    add([['ระดับชั้น', 'เช็คชื่อแล้ว (วัน)', 'ไม่ได้บันทึก (วัน)', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.grades.map((x) => ['ม.' + x.g, x.done.length, x.miss.length, x.all.present, x.all.absent, x.all.leave, x.all.official, pct(x.all)])), 'สรุประดับ');
+    add([['ระดับชั้น', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.people.map((p) => ['ม.' + p.g, p.n, p.r, p.present, p.absent, p.leave, p.official, pctOf(p)])), 'สรุปรายคน');
     const day = [['วันที่', 'ระดับชั้น', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'สถานะ', 'หมายเหตุ', 'ผู้บันทึก']];
-    R.rows.forEach(({ d, c }) => { if (!c) day.push([d, 'ม.' + g, '', '', holiday(d) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก', '', '']);
-      else c.entries.forEach((e) => day.push([d, 'ม.' + g, e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', c.by_name || ''])); });
+    R.days.forEach((d, i) => R.grades.forEach((x) => { const c = x.rows[i].c;
+      if (!c) day.push([d, 'ม.' + x.g, '', '', holiday(d) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก', '', '']);
+      else c.entries.forEach((e) => day.push([d, 'ม.' + x.g, e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', c.by_name || ''])); }));
     add(day, 'รายวัน');
-    X.writeFile(wb, `หน้าเสาธง-ม${g}-${from}-${to}.xlsx`);
+    X.writeFile(wb, `หน้าเสาธง-${gs.length > 1 ? 'ทั้งโรงเรียน' : 'ม' + gs[0]}-${from}-${to}.xlsx`);
+  }
+  // months between two dates (load each before building the report)
+  const monthsIn = (from, to) => { const out = []; for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = addDays(m + '-28', 5).slice(0, 7)) out.push(m); return out; };
+  function termRange() { const t = (Store.s.terms || {})[Store.termKey()]; return t && t.start && t.end ? [t.start, t.end] : null; }
+  function reportDialog(kind) {
+    const r = lastRange, gs = viewGrades(), tr = termRange(), m0 = today().slice(0, 7) + '-01';
+    const quick = [['ช่วงที่ดูอยู่', r.from, r.to], ['เดือนนี้', m0, today()], ...(tr ? [['ภาคเรียนนี้ (' + Store.termKey() + ')', tr[0], tr[1]]] : [])];
+    const d = dialog({ title: kind === 'xlsx' ? 'ส่งออก Excel · หน้าเสาธง' : 'พิมพ์รายงาน · หน้าเสาธง', submitLabel: kind === 'xlsx' ? 'ส่งออก Excel' : 'ดูตัวอย่างรายงาน', cancelLabel: 'ยกเลิก',
+      body: `<div class="field"><label>ระดับชั้น</label><select class="input" name="g">${gs.length > 1 ? `<option value="all">${gs.length === 6 ? 'ทั้งโรงเรียน (ม.1–ม.6)' : 'ทุกระดับที่ดูแล'}</option>` : ''}${gs.map((g) => `<option value="${g}" ${g === r.g ? 'selected' : ''}>ม.${g}</option>`).join('')}</select></div>
+        <div class="field"><label>ช่วงด่วน</label><div class="fg-rep">${quick.map(([l, f, t]) => `<button type="button" class="btn ghost sm" data-q="${f}|${t}">${esc(l)}</button>`).join('')}</div></div>
+        <div class="form-grid"><div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" name="from" value="${r.from}" max="${today()}"></div>
+        <div class="field"><label>ถึงวันที่</label><input class="input" type="date" name="to" value="${r.to > today() ? today() : r.to}" max="${today()}"></div></div>
+        <p class="muted small">ช่วงยาวสุด 1 ปี · วันหยุด = วันจันทร์–ศุกร์ที่ไม่มีระดับใดเช็คชื่อ</p>`,
+      onSubmit: async (v) => {
+        const from = v.from, to = v.to > today() ? today() : v.to;
+        if (!from || !to || from > to) { toast('เลือกช่วงวันที่ให้ถูกต้อง', 'error'); return false; }
+        if (addDays(from, 366) < to) { toast('ช่วงยาวเกิน 1 ปี', 'error'); return false; }
+        const sel = v.g === 'all' ? gs : [Number(v.g)];
+        await Promise.all(monthsIn(from, to).map((m) => loadMonth(m)));
+        if (kind === 'xlsx') { await exportXlsx(from, to, sel); d.close(); toast('ส่งออก Excel แล้ว', 'success'); return false; }
+        d.close(); Apps.showReport({ title: 'หน้าเสาธง ' + gLabel(sel), html: reportHtml(from, to, sel) });
+        return false; // closed by hand: no "…เรียบร้อยแล้ว" toast
+      } });
+    d.form.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { const [f, t] = b.dataset.q.split('|'); d.form.elements.from.value = f; d.form.elements.to.value = t > today() ? today() : t; }));
   }
   const monthsOf = (q) => {
     const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
@@ -320,12 +365,12 @@
           const root = document.getElementById('content');
           const sel = root.querySelector('#fg-g'); if (sel) sel.addEventListener('change', () => { location.hash = Apps.hashOf(base, { ...q, tab: 'summary', g: sel.value }); });
           root.querySelectorAll('[data-fg-day]').forEach((b) => b.addEventListener('click', () => dayDialog(b.dataset.fgDay, g)));
-          const r = lastRange, pr = root.querySelector('[data-fg-print]'), xl = root.querySelector('[data-fg-xlsx]');
-          if (pr) pr.addEventListener('click', () => Apps.showReport({ title: `หน้าเสาธง ม.${r.g}`, html: reportHtml(r.from, r.to, r.g) }));
-          if (xl) xl.addEventListener('click', async () => { xl.disabled = true; try { await exportXlsx(r.from, r.to, r.g); } catch (e) { toast(e.message, 'error'); } xl.disabled = false; });
+          const pr = root.querySelector('[data-fg-print]'), xl = root.querySelector('[data-fg-xlsx]');
+          if (pr) pr.addEventListener('click', () => reportDialog('print'));
+          if (xl) xl.addEventListener('click', () => reportDialog('xlsx'));
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, holiday, reportData, reportHtml, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  window.FlagApp = { show, forMe, loadToday, _test: { counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
   Apps.all.push(app);
 })();

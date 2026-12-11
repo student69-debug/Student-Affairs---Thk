@@ -1055,6 +1055,11 @@ const tests = {
     assert.equal(R.done.length, 1); assert.equal(R.people.length, 4); assert.equal(R.people.find((p) => p.n === 'ครู <b>').absent, 1);
     const rh = F.reportHtml('2026-12-07', '2026-12-08', 2);
     assert.doesNotMatch(rh, /ครู <b>/); assert.match(rh, /ไม่มา: ครู &lt;b&gt;/); assert.match(rh, /ม\.2\/&lt;i&gt;3/);
+    const all = F.reportAll('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
+    assert.equal(all.grades.length, 6); assert.equal(all.people.length, 4); assert.equal(all.grades[1].done.length, 1); assert.equal(all.grades[0].miss.length, 1, 'ม.1 not recorded on a day ม.2 checked');
+    const wh = F.reportHtml('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
+    assert.match(wh, /ทั้งโรงเรียน/); assert.doesNotMatch(wh, /ครู <b>/); assert.match(wh, /<td class="num">25%<\/td>/);
+    assert.deepEqual([...F.monthsIn('2026-11-01', '2027-02-15')], ['2026-11', '2026-12', '2027-01', '2027-02']);
     // a past weekday no grade checked = school holiday; one another grade checked = not recorded (11 Dec 2026)
     F.openDays.add('2026-12-09');
     assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
