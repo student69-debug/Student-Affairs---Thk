@@ -813,7 +813,10 @@ const tests = {
     await Store.refresh('users', 'history');
     assert.ok(!calls.some((c) => c.table === 'registry_history'), 'refresh skips history until loaded');
     await Store.ensureHistory(true);
-    assert.ok(calls.some((c) => c.table === 'registry_history'));
+    const hq = calls.find((c) => c.table === 'registry_history'), nx = op(hq, 'not');
+    assert.ok(nx && nx[1] === 'action' && nx[2] === 'match', 'other sites\' lines left out by the query');
+    for (const a of ['สิทธิ์ผู้ดูแล THK-Academic', 'ผู้ตรวจแผนการสอน', 'ตารางสอน · จับคู่ชื่อครู', 'สิทธิ์ระบบแจ้งซ่อม']) assert.ok(new RegExp(nx[3]).test(a), a);
+    for (const a of ['เปลี่ยนสิทธิ์แอป', 'อนุมัติผู้ใช้', 'กำหนดห้องที่ปรึกษา', 'จับคู่จอทีวี', 'ตั้งรหัสผ่านชั่วคราว', 'แก้ไขข้อมูล', 'เชื่อมกลุ่ม LINE']) assert.ok(!new RegExp(nx[3]).test(a), a);
     assert.equal(Store.ensureHistory(false), null, 'loaded once: no second fetch on redraw');
     assert.equal(Store.ensureHistory(true), null, 'tab entered again within a minute: kept');
     calls = [];
@@ -1581,7 +1584,7 @@ const tests = {
     const g = P.lostCard(); assert.ok(!g.includes('data-g="')); assert.match(g, /<b>9<\/b> ชิ้น/);
     P.set([], [], [], [], { me, mine: [], gallery: [] }); assert.match(P.lostCard(), /ยังไม่มีของที่มีคนเก็บได้/);
     // 8 Dec 2026: found cash = no picture, no category word, only "มีผู้เก็บเงินได้"; legal warning on the card
-    P.set([], [], [], [], { me, mine: [], gallery: [{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }] });
+    P.set([], [], [], [], { me, mine: [], gallery: [{ ...x, found_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }), id: 'cash1', category: 'cash', photo: null, detail: null }] });
     const cc = P.lostCard() + P.lfGrid([{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }]); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<')); // the gallery tile (dialog)
     assert.match(cc, /ประกาศสำคัญ :<\/b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี/);
     assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'lg:cash1' && /^มีผู้เก็บเงินได้/.test(i.text)));

@@ -192,6 +192,7 @@
     return out;
   }
   const forgetUrl = (bucket, path) => urlCache.delete(bucket + ':' + path);
+  const OTHER_SITES = 'THK-|แจ้งซ่อม|แผนการสอน|ตารางสอน|นิเทศ|สอนแทน';
   async function fetchAll(kind) {
     if (CUSTOM[kind]) return CUSTOM[kind]();
     const m = MAPS[kind];
@@ -201,6 +202,7 @@
       let q = sb.from(m.table).select(m.cols.map((c) => c[1]).join(',')).range(a, b);
       if (m.order) q = q.order(m.order, { ascending: !m.desc });
       if (m.order !== 'id' && m.cols.some((c) => c[1] === 'id')) q = q.order('id');
+      if (kind === 'history') q = q.not('action', 'match', OTHER_SITES); // lines written by THK-Academic / THK-Repair stay in the DB for those sites, not shown here (user, 12 Dec 2026)
       if (kind === 'users') q = q.neq('role', 'parent'); // parent accounts are counted separately, not listed
       if (kind === 'discipline') q = q.or(`day.gte.${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(0, 7)}-01,status.eq.submitted`); // like app_bundle: this month + waiting for a head
       return q;
