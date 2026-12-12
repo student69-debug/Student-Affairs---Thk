@@ -412,6 +412,8 @@
     }
     // home: the homeroom cards show each student's accident insurance (4 Dec 2026); loaded once, the page draws first
     if (path === '' && Store.myRooms().length) { const w = Store.ensureInsurance(false); if (w) w.then(render); }
+    // home: warning signs from the database (ผู้ช่วยเฝ้าระวัง); the page draws first, then once more when they arrive
+    if (path === '') { const w = Store.ensureWatch(); if (w) w.then(render); }
     // accident insurance list: fetched when the nurse app is entered (fresh each time it is entered, not on redraws)
     if (path !== 'apps/nurse') insIn = false;
     else {

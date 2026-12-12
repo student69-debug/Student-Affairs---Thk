@@ -1374,6 +1374,20 @@ const tests = {
     assert.match(src, /s\.nick \? ` <span class="muted small">\(\$\{esc\(s\.nick\)\}\)/);
     assert.match(css, /\.sr-row \.sr-link::after\{content:"";position:absolute;inset:0\}/); assert.match(css, /\.sr-row \.tel-link\{position:relative;z-index:1\}/);
   },
+  'ผู้ช่วยเฝ้าระวัง: database signs join the home watch list with a tip, escaped, score not doubled; no signs = nothing extra (12 Dec 2026)': () => {
+    Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
+    Store.data.students = [{ id: '40001', prefix: 'นาย', first: 'ก', last: 'ค', grade: 4, room: 1, no: 1, status: 'studying', mine: true }];
+    Store.data.settings.apps = {}; Store.data.care = { screenings: [] };
+    Store.watch = new Map([['40001', [{ k: 'nurse', n: 4 }, { k: 'score', n: 70 }, { k: 'bogus<b>', n: 1 }]]]);
+    const w = Pages.watchRows(Store.data.students);
+    assert.equal(w.length, 1); assert.deepEqual(w[0].reasons.length, 1, 'nurse only: score comes from the page itself, unknown kinds dropped');
+    assert.match(w[0].reasons[0], /ห้องพยาบาล 4 ครั้ง \/ 14 วัน/); assert.match(w[0].tips[0], /โทรคุยกับผู้ปกครอง/);
+    Store.watch = null; assert.equal(Pages.watchRows(Store.data.students).length, 0);
+    const src = read('../js/pages.js'); assert.match(src, /tips\.map\(esc\)/); assert.match(src, /ผู้ช่วยเฝ้าระวังตรวจสัญญาณเตือน/);
+    const sql = read('../../db/migrations/20261212060000_watch_agent.sql');
+    assert.match(sql, /revoke all on function public\.watch_mine\(\) from public, anon/); assert.match(sql, /set search_path to ''/);
+    assert.doesNotMatch(sql, /push_notify\([^;]*fullName|first_name/);
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

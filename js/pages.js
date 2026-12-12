@@ -115,18 +115,31 @@
         ${list.length ? `<div class="stu-grid">${list.map(stuCard).join('')}</div>` : empty('ยังไม่มีนักเรียนในห้องนี้', 'users')}</div>`;
     }).join('');
   }
+  // ผู้ช่วยเฝ้าระวัง (12 Dec 2026): signs the database checks every morning → label (n = the count) + what to do next
+  const WATCH = {
+    score: ['คะแนนต่ำ', 'คุยกับนักเรียน และแจ้งผู้ปกครองเมื่อหักครบ 20 คะแนน (ข้อ 51)'],
+    nurse: ['ห้องพยาบาล n ครั้ง / 14 วัน', 'สอบถามสุขภาพ และโทรคุยกับผู้ปกครอง'],
+    leave: ['ขอออก n ครั้ง / 30 วัน', 'ตรวจสอบเหตุผลการออกบ่อยกับผู้ปกครอง'],
+    discipline: ['ไม่ผ่านระเบียบ n ครั้ง / 30 วัน', 'ตักเตือน และนัดพบนักเรียน'],
+  };
+  function watchRows(act) {
+    return act.map((s) => {
+      const reasons = [];
+      let sc = null;
+      if (on('behavior')) { sc = B().score(s.id); const lv = scoreLevel(sc); if (lv.key !== 'ok') reasons.push(`<span class="badge ${lv.cls}">คะแนน ${sc}</span>`); }
+      if (on('care')) { const scr = Apps.get('care').latestScreen(s.id); if (scr && scr.result === 'problem') reasons.push(screenBadge('problem')); }
+      const tips = [];
+      if (sc != null && sc < Store.s.warnBelow) tips.push(WATCH.score[1]);
+      ((Store.watch && Store.watch.get(s.id)) || []).forEach((w) => { const d = WATCH[w.k]; if (!d || w.k.startsWith('score')) return; reasons.push(`<span class="badge b-warning">${esc(d[0].replace('n', w.n))}</span>`); tips.push(d[1]); });
+      return { s, sc: sc ?? 999, reasons, tips };
+    }).filter((x) => x.reasons.length).sort((a, b) => a.sc - b.sc);
+  }
   function home(q = {}) {
     const showToday = q.show === 'today', showWatch = q.show === 'watch';
     const ev = Apps.events();
     const today = ev.filter((e) => isToday(e.at));
     const act = Store.myStudents();
-    const watch = act.map((s) => {
-      const reasons = [];
-      let sc = null;
-      if (on('behavior')) { sc = B().score(s.id); const lv = scoreLevel(sc); if (lv.key !== 'ok') reasons.push(`<span class="badge ${lv.cls}">คะแนน ${sc}</span>`); }
-      if (on('care')) { const scr = Apps.get('care').latestScreen(s.id); if (scr && scr.result === 'problem') reasons.push(screenBadge('problem')); }
-      return { s, sc: sc ?? 999, reasons };
-    }).filter((x) => x.reasons.length).sort((a, b) => a.sc - b.sc);
+    const watch = watchRows(act);
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     // counselling progress (counsellors see every case; others only students in their own scope)
     const prog = on('counsel') ? (D().progress || []) : [];
@@ -145,7 +158,7 @@
       ${!Store.seesAll() && !Store.myScopeText() && Store.user().role !== 'inspector' ? `<div class="notice warn">${icon('info', 'i16')}<span>บัญชีของคุณยังไม่ได้กำหนด${Store.user().role === 'grade_head' ? 'ระดับชั้นที่ดูแล' : 'ห้องที่ปรึกษา'} — ค้นหาและบันทึกพฤติกรรมได้ แต่จะยังไม่เห็นรายละเอียดนักเรียน กรุณาแจ้งผู้ดูแลระบบ</span></div>` : ''}
       <div class="grid ${Store.isAdmin() ? 'g8' : 'g5'}">
         ${stat('file-plus', 'บันทึกใหม่วันนี้', today.length, 'รายการ', '', 'จากทุกแอป', '#/?show=today&go=recent-list')}
-        ${stat('triangle-alert', 'นักเรียนเฝ้าระวัง', watch.length, 'คน', 'amber', 'คะแนนต่ำ / คัดกรองมีปัญหา', '#/?show=watch&go=watch-list')}
+        ${stat('triangle-alert', 'นักเรียนเฝ้าระวัง', watch.length, 'คน', 'amber', 'คะแนนต่ำ / คัดกรอง / ผู้ช่วยเฝ้าระวัง', '#/?show=watch&go=watch-list')}
         ${stat('messages-square', 'ให้คำปรึกษาเดือนนี้', cMonth, 'ครั้ง', 'green', '', on('counsel') ? (Store.seesAll() ? '#/apps/counsel?tab=cases&sfrom=' + monthIso : '#/apps/counsel?tab=overview&go=appts') : '')}
         ${stat('calendar-clock', 'นัดติดตาม 7 วัน', fu, 'นัด', 'red', '', on('counsel') ? '#/apps/counsel?tab=overview&go=appts' : '')}
         ${Store.isAdmin() ? stat('wifi', 'ครูออนไลน์ตอนนี้', Store.online ? Store.online.size : '…', 'คน', 'green', 'ใช้งานอยู่ใน 5 นาทีล่าสุด', '#/teachers?role=online') : ''}
@@ -158,7 +171,8 @@
       <div class="grid g-main">
         <div class="card" id="recent-list"><div class="card-head"><h3>${showToday ? 'บันทึกวันนี้ (ทุกรายการ)' : 'บันทึกล่าสุด'}</h3><span class="muted small">วันนี้ ${today.length} รายการ · ${showToday ? '<a href="#/?go=recent-list">แสดงล่าสุด 10 รายการ</a>' : '<a href="#/?show=today&go=recent-list">ดูทั้งหมดของวันนี้</a>'}</span></div>${showToday ? (today.length ? timeline(today, true) : empty('วันนี้ยังไม่มีบันทึก', 'calendar')) : timeline(ev.slice(0, 10), true)}</div>
         <div class="card" id="watch-list"><div class="card-head"><h3>นักเรียนที่ต้องเฝ้าระวัง${showWatch ? ` (${watch.length.toLocaleString()} คน)` : ''}</h3>${showWatch ? '<a class="small" href="#/?go=watch-list">ย่อ</a>' : watch.length > 8 ? `<a class="small" href="#/?show=watch&go=watch-list">ดูทั้งหมด ${watch.length.toLocaleString()} คน</a>` : ''}</div>
-          ${watch.length ? `<div class="list">${watch.slice(0, showWatch ? 300 : 8).map(({ s, reasons }) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a></div><div class="s">${klass(s)}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div>${UI.phoneLine(s)}</div><div class="chips">${reasons.join('')}</div></div>`).join('')}</div>` : empty('ไม่มีนักเรียนที่ต้องเฝ้าระวัง', 'smile')}</div>
+          <div class="wt-note muted small">${icon('bot', 'i16')} ผู้ช่วยเฝ้าระวังตรวจสัญญาณเตือนทุกเช้าวันทำการ 07:30 น. (คะแนนต่ำ เข้าห้องพยาบาลบ่อย ขอออกบ่อย ไม่ผ่านระเบียบบ่อย) และแจ้งเตือนครูที่ปรึกษา</div>
+          ${watch.length ? `<div class="list">${watch.slice(0, showWatch ? 300 : 8).map(({ s, reasons, tips }) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a></div><div class="s">${klass(s)}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div><div class="chips wt-chips">${reasons.join('')}</div>${UI.phoneLine(s)}${tips.length ? `<div class="s wt-tip">${icon('lightbulb', 'i16')} ${tips.map(esc).join(' · ')}</div>` : ''}</div></div>`).join('')}</div>` : empty('ไม่มีนักเรียนที่ต้องเฝ้าระวัง', 'smile')}</div>
       </div>
       ${window.Feedback ? Feedback.homeCard() : ''}
       <div><h3 style="font-size:17px;font-weight:500;margin-bottom:12px">ทางลัดไปแต่ละแอป</h3>
@@ -1528,5 +1542,5 @@
     });
   }
 
-  window.Pages = { mHomeHtml, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

@@ -844,6 +844,17 @@
       this.studentsOnline = st.error ? null : st.data; // { total, grades: { '1': n } } — a count, never who
       return this.online;
     },
+    /* ---- ผู้ช่วยเฝ้าระวัง (12 Dec 2026): warning signs the database computes for the person's own students (home page) ---- */
+    watch: null, // Map student id → [{ k, n }]
+    ensureWatch() {
+      if (this.watch && Date.now() - this.watchAt < 600000) return null;
+      return share('watch', false, () => sb.rpc('watch_mine').then(({ data, error }) => {
+        this.watchAt = Date.now();
+        const m = new Map();
+        if (!error) (data || []).forEach((x) => { if (!m.has(x.s)) m.set(x.s, []); m.get(x.s).push({ k: x.k, n: Number(x.n) }); });
+        this.watch = m; // missing function / error = no extra signs (home keeps its own score / screening list)
+      }));
+    },
     activity: null, // Map user id → { last, d7, d30 } (admin, loaded when ทะเบียนครู opens)
     ensureActivity(fresh) {
       if (!this.isAdmin() || (this.activity && !stale('activity', fresh))) return null;

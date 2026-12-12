@@ -1573,3 +1573,9 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
 .sr-tel{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
 td>.sr-tel{margin-top:0}
 .sr-row .tel-link{position:relative;z-index:1}
+
+/* ผู้ช่วยเฝ้าระวัง (12 Dec 2026) */
+.wt-note{display:flex;gap:6px;align-items:flex-start;padding:8px 16px 0}
+.wt-tip{display:flex;gap:4px;align-items:flex-start;margin-top:4px;color:var(--amber-700,#b45309)}
+.wt-tip svg{flex:none;margin-top:2px}
+.wt-chips{flex-wrap:wrap;gap:4px;margin-top:4px}
