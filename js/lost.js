@@ -86,7 +86,7 @@
 
   /* ---------- details + the teacher's steps ---------- */
   const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
-    hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
+    hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', category: 'ครูแก้หมวด', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
   function details(x) {
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
     return `<div class="lf-detail">${UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของที่เก็บได้"')}
@@ -99,7 +99,7 @@
       ${row('นักเรียนยืนยันรับของ', x.returned_at ? fmtDate(x.returned_at, true) : '')}
       ${row('เหตุผลที่ยกเลิก', esc(x.cancel_note || ''))}</div></div>
       ${x.return_photo ? `<div class="lf-ret"><b>รูปตอนส่งของคืน</b>${UI.picImg('lost-photos', x.return_photo, 'class="lf-big" alt="รูปตอนส่งของคืน"')}</div>` : ''}
-      <details class="small"><summary>ประวัติการดำเนินการ</summary><ul>${(x.log || []).map((l) => `<li>${fmtDate(l.at, true)} · ${esc(logTh[l.action] || l.action)}${l.by ? ' · ' + esc(l.by) : ''}${l.note ? ' · ' + esc(l.note) : ''}</li>`).join('')}</ul></details>`;
+      <details class="small"><summary>ประวัติการดำเนินการ</summary><ul>${(x.log || []).map((l) => `<li>${fmtDate(l.at, true)} · ${esc(logTh[l.action] || l.action)}${l.by ? ' · ' + esc(l.by) : ''}${l.note ? ' · ' + esc(l.action === 'category' ? l.note.split(' → ').map((k) => CATS[k] || k).join(' → ') : l.note) : ''}</li>`).join('')}</ul></details>`;
   }
   const act = async (id, action, p) => { check(await Store.sb.rpc('lost_action', { p_id: id, p_action: action, p: p || {} })); await load(); if (window.Bell) Bell.update(); App.render(); };
 
@@ -112,6 +112,7 @@
     if (st && (x.status === 'stored' || x.status === 'claimed' || x.status === 'handed')) foot.push(`<button type="button" class="btn accent" data-lfa="hand">${icon('hand-helping', 'i16')}บันทึกการรับคืน</button>`);
     // a teacher's own filing still waiting for ห้องปกครอง: cancel (the database checks it is theirs)
     if (!st && x.status === 'submitted' && x.by_user === (Store.profile && Store.profile.id)) foot.push(`<button type="button" class="btn ghost" data-lfa="cancel">ยกเลิกรายการ</button>`);
+    if (st && x.status !== 'cancelled' && !Store.readOnly()) foot.push(`<button type="button" class="btn blue" data-lfa="category">${icon('tag', 'i16')}แก้หมวด</button>`);
     if (st) foot.unshift(`<button type="button" class="icon-btn" title="ลบ" aria-label="ลบรายการ" data-action="lost-delete" data-id="${esc(x.id)}" style="margin-right:auto">${icon('trash-2', 'i16')}</button>`);
     const d = dialog({ title: `${CATS[x.category] || 'สิ่งของ'} · ${x.place}`, size: 'lg', body: details(x), footer: foot.join('') });
     const root = d.form.closest('.dialog') || d.form;
@@ -126,6 +127,12 @@
         dialog({ title: 'ไม่ได้รับของ', size: 'sm', submitLabel: 'ยืนยัน · แจ้งนักเรียน', submitClass: 'accent',
           body: `<div class="field"><label>เหตุผล <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required minlength="3" placeholder="เช่น นักเรียนไม่ได้นำของมาส่งภายในวันนี้ / แจ้งซ้ำ"></textarea></div>`,
           onSubmit: async (v) => { if ((v.note || '').trim().length < 3) { toast('พิมพ์เหตุผล'); return false; } await act(x.id, 'reject', { note: v.note.trim() }); toast('บันทึกแล้ว · แจ้งนักเรียนแล้ว'); } });
+      } else if (a === 'category') {
+        d.close();
+        dialog({ title: 'แก้หมวดสิ่งของ', size: 'sm', submitLabel: 'บันทึกหมวด',
+          body: `<p class="muted small">หมวดเดิม: ${esc(CATS[x.category] || '')}${x.category === 'cash' ? '' : ' · ถ้าเปลี่ยนเป็นเงินสด นักเรียนจะไม่เห็นรูปและรายละเอียด'}</p>
+            <div class="field"><label>หมวดที่ถูกต้อง <span class="req">*</span></label><select class="select" name="category" required>${catOpts(x.category, false)}</select></div>`,
+          onSubmit: async (v) => { if (v.category === x.category) { toast('หมวดเหมือนเดิม'); return false; } check(await Store.sb.rpc('lost_set_category', { p_id: x.id, p_category: v.category })); await load(); App.render(); toast('แก้หมวดแล้ว'); } });
       } else if (a === 'hand') { d.close(); handBack(x); }
       else if (a === 'cancel') {
         if (await UI.confirm('ยกเลิกรายการที่แจ้งเก็บของได้นี้?', { title: 'ยกเลิกรายการ', ok: 'ยกเลิกรายการ', tone: 'warn', run: () => act(x.id, 'cancel') })) { d.close(); toast('ยกเลิกแล้ว'); }
@@ -143,7 +150,7 @@
       body: `<div class="form-grid">
         <div class="field"><label>วันที่เก็บได้ <span class="req">*</span></label><input class="input" type="date" name="found_date" value="${today}" min="${min}" max="${today}" required></div>
         <div class="field"><label>เวลา</label><input class="input" type="time" name="found_time" value="${now}"></div>
-        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${catOpts('', false)}</select></div>
+        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required><option value="" selected disabled>— เลือกหมวดที่เก็บได้ —</option>${catOpts('', false)}</select></div>
         <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ เคสลายการ์ตูน"></div>
         <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น ห้อง 2305 ใต้โต๊ะ"></div>
         <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div>

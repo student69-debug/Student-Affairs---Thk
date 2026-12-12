@@ -826,6 +826,12 @@ const tests = {
     await Store.refresh('history');
     assert.equal(calls.filter((c) => c.table === 'registry_history').length, 1);
   },
+  'lost & found: the category box starts empty (no accidental เงินสด) and staff fix a wrong category (12 Dec 2026)': () => {
+    for (const f of ['../js/lost.js', '../js/parent.js']) assert.match(read(f), /name="category" required><option value="" selected disabled>— เลือกหมวดที่เก็บได้ —<\/option>/, f);
+    const src = read('../js/lost.js');
+    assert.match(src, /if \(st && x\.status !== 'cancelled' && !Store\.readOnly\(\)\)[^\n]*data-lfa="category"/);
+    assert.match(src, /rpc\('lost_set_category', \{ p_id: x\.id, p_category: v\.category \}\)/);
+  },
   'ทะเบียนครู room cover: a room counts only with an approved homeroom account, studying students only': () => {
     const d = Store.data, keep = [d.users, d.teacherRooms, d.students];
     d.students = [{ id: '1', grade: 1, room: 1, status: 'studying', advisor: 'ก' }, { id: '2', grade: 1, room: 2, status: 'studying', advisor: 'ข' }, { id: '3', grade: 1, room: 3, status: 'moved' }, { id: '4', grade: 2, room: 1, status: 'studying' }];

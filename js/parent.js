@@ -436,7 +436,7 @@
         <div class="field full"><label>นักเรียนที่เก็บของได้</label>${me.length > 1 ? `<select class="select" name="student_id">${me.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select>` : ''}<div class="lf-me">${meRow(me[0])}</div></div>
         <div class="field"><label>วันที่เก็บได้ <span class="req">*</span></label><input class="input" type="date" name="found_date" value="${today}" min="${min}" max="${today}" required></div>
         <div class="field"><label>เวลา</label><input class="input" type="time" name="found_time" value="${now}"></div>
-        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required>${Object.entries(LC()).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+        <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required><option value="" selected disabled>— เลือกหมวดที่เก็บได้ —</option>${Object.entries(LC()).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
         <div class="field"><label>รายละเอียด (สี ยี่ห้อ)</label><input class="input" name="detail" maxlength="300" placeholder="เช่น สีดำ มีพวงกุญแจ"></div>
         <div class="field full"><label>สถานที่ที่พบของ <span class="req">*</span></label><input class="input" name="place" maxlength="200" required placeholder="เช่น โรงอาหาร โต๊ะริมหน้าต่าง"></div>
         <div class="field full"><label>รูปสิ่งของที่เก็บได้ <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div>
