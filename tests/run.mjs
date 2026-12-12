@@ -829,6 +829,10 @@ const tests = {
   'lost & found: the category box starts empty (no accidental เงินสด) and staff fix a wrong category (12 Dec 2026)': () => {
     for (const f of ['../js/lost.js', '../js/parent.js']) assert.match(read(f), /name="category" required><option value="" selected disabled>— เลือกหมวดที่เก็บได้ —<\/option>/, f);
     const src = read('../js/lost.js');
+    // 12 Dec 2026: เครื่องสำอาง — every key in the page list must be allowed by the database check
+    const keys = [...src.match(/const CATS = \{([^}]*)\}/)[1].matchAll(/(\w+): '/g)].map((m) => m[1]);
+    assert.ok(keys.includes('cosmetics')); const mig = read('../../db/migrations/20261212070000_lost_cosmetics.sql');
+    keys.forEach((k) => assert.match(mig, new RegExp("'" + k + "'"), k));
     assert.match(src, /if \(st && x\.status !== 'cancelled' && !Store\.readOnly\(\)\)[^\n]*data-lfa="category"/);
     assert.match(src, /rpc\('lost_set_category', \{ p_id: x\.id, p_category: v\.category \}\)/);
   },

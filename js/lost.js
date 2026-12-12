@@ -6,7 +6,7 @@
   const { esc, fmtDate, icon, empty, toast, dialog } = UI;
   const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   const CATS = { cash: 'เงินสด', wallet: 'กระเป๋าเงิน', earphones: 'หูฟัง', phone: 'โทรศัพท์มือถือ', tablet: 'ไอแพด / แท็บเล็ต', keys: 'กุญแจรถ / บ้าน', necklace: 'สร้อย',
-    glasses: 'แว่นตา', shoes: 'รองเท้า', schoolbag: 'กระเป๋านักเรียน', fan: 'พัดลมมือถือ', powerbank: 'แบตเตอรี่สำรอง', shirt: 'เสื้อ', watch: 'นาฬิกา', folder: 'แฟ้มเอกสาร', belt: 'เข็มขัด', other: 'อื่น ๆ' };
+    glasses: 'แว่นตา', shoes: 'รองเท้า', schoolbag: 'กระเป๋านักเรียน', fan: 'พัดลมมือถือ', powerbank: 'แบตเตอรี่สำรอง', shirt: 'เสื้อ', watch: 'นาฬิกา', folder: 'แฟ้มเอกสาร', belt: 'เข็มขัด', cosmetics: 'เครื่องสำอาง', other: 'อื่น ๆ' };
   const STATUS = { submitted: ['รอครูรับของ', 'b-warning'], stored: ['อยู่ที่ห้องปกครอง · รอเจ้าของ', 'b-info'], claimed: ['มีผู้ขอรับคืน', 'b-danger'],
     handed: ['ส่งคืนแล้ว · รอนักเรียนยืนยัน', 'b-navy'], returned: ['คืนเจ้าของแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'] };
   let list = [], gallery = [], loaded = false, loading = null, waiting = null; // waiting = [{id, status}] from the light check
