@@ -1570,5 +1570,6 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
 .sr-row:hover{background:var(--navy-50)}
 .sr-row .sr-link{color:inherit;text-decoration:none}
 .sr-row .sr-link::after{content:"";position:absolute;inset:0}
-.sr-row .sr-tel{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.sr-tel{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+td>.sr-tel{margin-top:0}
 .sr-row .tel-link{position:relative;z-index:1}

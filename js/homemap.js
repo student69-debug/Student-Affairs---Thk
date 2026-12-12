@@ -165,7 +165,7 @@
         <p class="muted small">สีบ้านตามการเยี่ยมครั้งล่าสุดในปีการศึกษานี้ · แตะบ้านเพื่อดูชื่อ นำทาง หรือบันทึกเยี่ยมบ้าน · พิกัดบ้านเห็นเฉพาะครูที่ดูแลนักเรียนคนนั้น</p>
         ${followHtml(st)}
         ${plansHtml(pick, st)}
-        ${noPin.length ? `<details class="hm-nopin" id="hm-nopin"${q.hm === 'nopin' ? ' open' : ''}><summary>นักเรียนที่ยังไม่มีพิกัดบ้าน (${noPin.length})</summary><div class="list">${noPin.map((s) => `<div class="list-row"><div class="grow">${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}</div>
+        ${noPin.length ? `<details class="hm-nopin" id="hm-nopin"${q.hm === 'nopin' ? ' open' : ''}><summary>นักเรียนที่ยังไม่มีพิกัดบ้าน (${noPin.length})</summary><div class="list">${noPin.map((s) => `<div class="list-row"><div class="grow">${s.no ? esc(s.no) + '. ' : ''}${esc(UI.fullName(s))}${UI.phoneLine(s)}</div>
           ${Store.canPhoto(s) ? `<button class="btn amber sm" data-action="home-pin" data-student="${esc(s.id)}">${icon('crosshair', 'i16')}ปักหมุดบ้าน</button>` : ''}</div>`).join('')}</div></details>` : ''}
       </div></div>`;
   }

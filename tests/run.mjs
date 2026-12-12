@@ -1365,7 +1365,12 @@ const tests = {
   'search results: a tappable phone (guardian, else mother / father / student), no link inside a link, no empty () (12 Dec 2026)': () => {
     const src = read('../js/pages.js'), css = read('../css/styles.css');
     assert.match(src, /<div class="list-row sr-row">/);
-    assert.match(src, /class="sr-tel"[^`]*UI\.telLinks\(n\)/); assert.match(src, /\.\.\.phoneOf\(s\)/);
+    const st = { guardianPhone: '', motherPhone: '089-111-2222', id: '1' };
+    assert.match(UI.phoneLine(st), /มารดา:<\/span> <a class="tel-link mono" href="tel:0891112222"/); assert.equal(UI.phoneLine({ id: '2' }), '');
+    assert.match(UI.phoneLine({ guardianPhone: '081-000-0000<b>' }), /&lt;b&gt;|tel:0810000000/); assert.doesNotMatch(UI.phoneLine({ guardianPhone: '081-000-0000<b>' }), /<b>/);
+    // 12 Dec 2026 (second request): the same line in the home watch list, the registry list and the home-map "no pin" list
+    assert.equal((src.match(/UI\.phoneLine\(s\)/g) || []).length, 3, 'search, watch list, registry');
+    assert.match(read('../js/homemap.js'), /UI\.fullName\(s\)\)\}\$\{UI\.phoneLine\(s\)\}/); assert.match(src, /<th>เบอร์ติดต่อ<\/th>/);
     assert.match(src, /s\.nick \? ` <span class="muted small">\(\$\{esc\(s\.nick\)\}\)/);
     assert.match(css, /\.sr-row \.sr-link::after\{content:"";position:absolute;inset:0\}/); assert.match(css, /\.sr-row \.tel-link\{position:relative;z-index:1\}/);
   },

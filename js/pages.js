@@ -71,13 +71,11 @@
   }
 
   // user, 4 Dec 2026: one card per student (round photo, status badge, info lines, footer) like a patient-card list
-  // first number the person may see: guardian, else mother / father / student (masked fields arrive empty from the database)
-  const phoneOf = (s) => [['ผู้ปกครอง', s.guardianPhone], ['มารดา', s.motherPhone], ['บิดา', s.fatherPhone], ['นักเรียน', s.studentPhone]].find((x) => x[1]) || ['ผู้ปกครอง', ''];
   function stuCard(s) {
     const beh = on('behavior') ? B() : null;
     const sc = beh ? beh.score(s.id) : null, lv = sc == null ? null : scoreLevel(sc), last = beh ? beh.records(s.id)[0] : null;
     // no guardian number (28 rooms, 9 Dec 2026) → the mother's / father's / student's number, labelled
-    const [telWho, telNum] = phoneOf(s);
+    const [telWho, telNum] = UI.phoneOf(s);
     const tel = UI.telLinks(telNum || '');
     // user, 4 Dec 2026: edit from the card: photo = homeroom / own-grade head / admin, data = own-grade head / admin (the database checks both again)
     const pic = Store.canPhoto(s), edit = Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade)));
@@ -160,7 +158,7 @@
       <div class="grid g-main">
         <div class="card" id="recent-list"><div class="card-head"><h3>${showToday ? 'บันทึกวันนี้ (ทุกรายการ)' : 'บันทึกล่าสุด'}</h3><span class="muted small">วันนี้ ${today.length} รายการ · ${showToday ? '<a href="#/?go=recent-list">แสดงล่าสุด 10 รายการ</a>' : '<a href="#/?show=today&go=recent-list">ดูทั้งหมดของวันนี้</a>'}</span></div>${showToday ? (today.length ? timeline(today, true) : empty('วันนี้ยังไม่มีบันทึก', 'calendar')) : timeline(ev.slice(0, 10), true)}</div>
         <div class="card" id="watch-list"><div class="card-head"><h3>นักเรียนที่ต้องเฝ้าระวัง${showWatch ? ` (${watch.length.toLocaleString()} คน)` : ''}</h3>${showWatch ? '<a class="small" href="#/?go=watch-list">ย่อ</a>' : watch.length > 8 ? `<a class="small" href="#/?show=watch&go=watch-list">ดูทั้งหมด ${watch.length.toLocaleString()} คน</a>` : ''}</div>
-          ${watch.length ? `<div class="list">${watch.slice(0, showWatch ? 300 : 8).map(({ s, reasons }) => `<a class="list-row" href="#/student/${esc(s.id)}">${avatar(s)}<div class="grow"><div class="t">${esc(fullName(s))}</div><div class="s">${klass(s)} · ${esc(s.advisor)}</div></div><div class="chips">${reasons.join('')}</div></a>`).join('')}</div>` : empty('ไม่มีนักเรียนที่ต้องเฝ้าระวัง', 'smile')}</div>
+          ${watch.length ? `<div class="list">${watch.slice(0, showWatch ? 300 : 8).map(({ s, reasons }) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a></div><div class="s">${klass(s)}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div>${UI.phoneLine(s)}</div><div class="chips">${reasons.join('')}</div></div>`).join('')}</div>` : empty('ไม่มีนักเรียนที่ต้องเฝ้าระวัง', 'smile')}</div>
       </div>
       ${window.Feedback ? Feedback.homeCard() : ''}
       <div><h3 style="font-size:17px;font-weight:500;margin-bottom:12px">ทางลัดไปแต่ละแอป</h3>
@@ -196,7 +194,7 @@
             && (!t || [s.id, s.first, s.last, s.nick, fullName(s), klass(s)].some((x) => String(x).toLowerCase().includes(t))))
             .sort((a, b) => a.grade - b.grade || a.room - b.room || (a.no || 0) - (b.no || 0));
           const max = r ? 200 : 60;
-          out.innerHTML = `<div class="card-head"><h3>${r ? `รายชื่อนักเรียน ม.${esc(g)}/${esc(r)}` : 'ผลการค้นหา'}</h3><span class="muted small">${list.length} คน${list.length > max ? ` · แสดง ${max} คนแรก เลือกห้องหรือพิมพ์ชื่อเพื่อแคบลง` : ''}</span></div>` + (list.length ? `<div class="list">${list.slice(0, max).map((s) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? ` <span class="muted small">(${esc(s.nick)})</span>` : ''}</div><div class="s"><span class="mono">${esc(s.id)}</span> · ${klass(s)} เลขที่ ${s.no}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div>${((w, n) => n ? `<div class="sr-tel"><span class="muted small">${w}:</span> ${UI.telLinks(n)}</div>` : '')(...phoneOf(s))}</div>${s.status !== 'studying' ? statusBadge(s.status) : ''}${on('behavior') && s.status === 'studying' && s.mine ? meter(B().score(s.id)) : ''}</div>`).join('')}</div>` : empty('ไม่พบนักเรียนที่ตรงกับคำค้น', 'search-x'));
+          out.innerHTML = `<div class="card-head"><h3>${r ? `รายชื่อนักเรียน ม.${esc(g)}/${esc(r)}` : 'ผลการค้นหา'}</h3><span class="muted small">${list.length} คน${list.length > max ? ` · แสดง ${max} คนแรก เลือกห้องหรือพิมพ์ชื่อเพื่อแคบลง` : ''}</span></div>` + (list.length ? `<div class="list">${list.slice(0, max).map((s) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? ` <span class="muted small">(${esc(s.nick)})</span>` : ''}</div><div class="s"><span class="mono">${esc(s.id)}</span> · ${klass(s)} เลขที่ ${s.no}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div>${UI.phoneLine(s)}</div>${s.status !== 'studying' ? statusBadge(s.status) : ''}${on('behavior') && s.status === 'studying' && s.mine ? meter(B().score(s.id)) : ''}</div>`).join('')}</div>` : empty('ไม่พบนักเรียนที่ตรงกับคำค้น', 'search-x'));
           UI.refreshIcons();
           UI.hydratePhotos(out);
         };
@@ -581,8 +579,8 @@
           if (drawn++) Apps.markStats(Apps.hashOf('#/registry', { status: st, grade: g, sex: sx }));
           const list = D().students.filter((s) => grades.includes(Number(s.grade)) && (!g || String(s.grade) === g) && (!r || String(s.room) === r) && (!st || s.status === st) && (!sx || sexOf(s) === sx) && (!t || [s.id, fullName(s), s.nick].some((x) => x.toLowerCase().includes(t))))
             .sort((a, b) => a.grade - b.grade || a.room - b.room || a.no - b.no);
-          document.getElementById('rg-table').innerHTML = `<table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ – นามสกุล</th><th>ชื่อเล่น</th><th>ชั้น</th><th class="num">เลขที่</th><th>ครูที่ปรึกษา</th><th>สถานะ</th><th></th></tr></thead><tbody>
-            ${list.slice(0, 300).map((s) => `<tr><td class="mono">${esc(s.id)}</td><td><a href="#/student/${esc(s.id)}">${esc(fullName(s))}</a></td><td>${esc(s.nick)}</td><td>${klass(s)}</td><td class="num">${s.no}</td><td>${esc(s.advisor)}</td><td>${statusBadge(s.status)}</td>
+          document.getElementById('rg-table').innerHTML = `<table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ – นามสกุล</th><th>ชื่อเล่น</th><th>ชั้น</th><th class="num">เลขที่</th><th>ครูที่ปรึกษา</th><th>เบอร์ติดต่อ</th><th>สถานะ</th><th></th></tr></thead><tbody>
+            ${list.slice(0, 300).map((s) => `<tr><td class="mono">${esc(s.id)}</td><td><a href="#/student/${esc(s.id)}">${esc(fullName(s))}</a></td><td>${esc(s.nick)}</td><td>${klass(s)}</td><td class="num">${s.no}</td><td>${esc(s.advisor)}</td><td>${UI.phoneLine(s) || '<span class="muted">—</span>'}</td><td>${statusBadge(s.status)}</td>
             <td style="text-align:right;white-space:nowrap">${mineG.includes(Number(s.grade)) ? `<button class="icon-btn" title="แก้ไข" data-action="registry-edit" data-id="${esc(s.id)}">${icon('pencil', 'i16')}</button><button class="icon-btn" title="เปลี่ยนสถานะ" data-action="registry-status" data-id="${esc(s.id)}">${icon('user-cog', 'i16')}</button><button class="icon-btn" title="ลบ (เก็บไว้ 30 วันก่อนลบถาวร)" data-action="registry-delete" data-id="${esc(s.id)}">${icon('trash-2', 'i16')}</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="8">${empty('ไม่พบข้อมูล')}</td></tr>`}</tbody></table>${list.length > 300 ? `<div class="card-body muted small" style="border-top:1px solid var(--ink-200)">แสดง 300 จาก ${list.length.toLocaleString()} คน — พิมพ์ค้นหาหรือเลือกชั้น/สถานะเพื่อกรอง</div>` : `<div class="card-body muted small" style="border-top:1px solid var(--ink-200)">ทั้งหมด ${list.length.toLocaleString()} คน</div>`}`;
           UI.refreshIcons();
         };

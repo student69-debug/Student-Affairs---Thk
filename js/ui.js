@@ -68,6 +68,9 @@
   // the numbers in a stored phone field ("081-234-5678", several split by , / ;), each ≥ 9 digits
   const telNums = (p) => String(p || '').split(/[,/;]|\s{2,}/).map((t) => t.trim()).filter((t) => t.replace(/\D/g, '').length >= 9);
   // a phone field as tap-to-call links (user, 27 Nov 2026); text that holds no number stays plain text
+  // first number the person may see: guardian, else mother / father / student (masked fields arrive empty) — room lists, search, cards (12 Dec 2026)
+  const phoneOf = (s) => [['ผู้ปกครอง', s.guardianPhone], ['มารดา', s.motherPhone], ['บิดา', s.fatherPhone], ['นักเรียน', s.studentPhone]].find((x) => x[1]) || ['ผู้ปกครอง', ''];
+  const phoneLine = (s) => { const [w, n] = phoneOf(s); return n ? `<div class="sr-tel"><span class="muted small">${w}:</span> ${telLinks(n)}</div>` : ''; };
   const telLinks = (p) => { const n = telNums(p); return n.length ? n.map((t) => `<a class="tel-link mono" href="tel:${t.replace(/[^\d+]/g, '')}">${icon('phone', 'i16')}${esc(t)}</a>`).join(' ') : `<span class="mono">${esc(p)}</span>`; };
   // "what is this class studying now" (ตารางสอน, 8 Dec 2026): filled after render by hydratePhotos through Store.ttNow
   const ttNow = (s) => (s && s.grade && s.room ? `<div class="tt-now muted small no-print" data-ttnow="${Number(s.grade)}/${Number(s.room)}"></div>` : '');
@@ -490,5 +493,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, phoneOf, phoneLine, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();
