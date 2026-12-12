@@ -1362,6 +1362,13 @@ const tests = {
     const m = fs.readFileSync(new URL('../js/parent.js', import.meta.url), 'utf8');
     assert.match(m, /data-bell-clear>ล้างการแจ้งเตือน/); assert.match(m, /items\.forEach\(\(x\) => markSeen\(x\.key, x\.val\)\)/);
   },
+  'search results: a tappable phone (guardian, else mother / father / student), no link inside a link, no empty () (12 Dec 2026)': () => {
+    const src = read('../js/pages.js'), css = read('../css/styles.css');
+    assert.match(src, /<div class="list-row sr-row">/);
+    assert.match(src, /class="sr-tel"[^`]*UI\.telLinks\(n\)/); assert.match(src, /\.\.\.phoneOf\(s\)/);
+    assert.match(src, /s\.nick \? ` <span class="muted small">\(\$\{esc\(s\.nick\)\}\)/);
+    assert.match(css, /\.sr-row \.sr-link::after\{content:"";position:absolute;inset:0\}/); assert.match(css, /\.sr-row \.tel-link\{position:relative;z-index:1\}/);
+  },
   'home: my homeroom shows only studying students of my room, in number order, names escaped': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 4, room: 1 }];
     Store.data.students = [

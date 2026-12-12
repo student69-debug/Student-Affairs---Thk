@@ -71,11 +71,13 @@
   }
 
   // user, 4 Dec 2026: one card per student (round photo, status badge, info lines, footer) like a patient-card list
+  // first number the person may see: guardian, else mother / father / student (masked fields arrive empty from the database)
+  const phoneOf = (s) => [['ผู้ปกครอง', s.guardianPhone], ['มารดา', s.motherPhone], ['บิดา', s.fatherPhone], ['นักเรียน', s.studentPhone]].find((x) => x[1]) || ['ผู้ปกครอง', ''];
   function stuCard(s) {
     const beh = on('behavior') ? B() : null;
     const sc = beh ? beh.score(s.id) : null, lv = sc == null ? null : scoreLevel(sc), last = beh ? beh.records(s.id)[0] : null;
     // no guardian number (28 rooms, 9 Dec 2026) → the mother's / father's / student's number, labelled
-    const [telWho, telNum] = [['ผู้ปกครอง', s.guardianPhone], ['มารดา', s.motherPhone], ['บิดา', s.fatherPhone], ['นักเรียน', s.studentPhone]].find((x) => x[1]) || ['ผู้ปกครอง', ''];
+    const [telWho, telNum] = phoneOf(s);
     const tel = UI.telLinks(telNum || '');
     // user, 4 Dec 2026: edit from the card: photo = homeroom / own-grade head / admin, data = own-grade head / admin (the database checks both again)
     const pic = Store.canPhoto(s), edit = Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade)));
@@ -194,7 +196,7 @@
             && (!t || [s.id, s.first, s.last, s.nick, fullName(s), klass(s)].some((x) => String(x).toLowerCase().includes(t))))
             .sort((a, b) => a.grade - b.grade || a.room - b.room || (a.no || 0) - (b.no || 0));
           const max = r ? 200 : 60;
-          out.innerHTML = `<div class="card-head"><h3>${r ? `รายชื่อนักเรียน ม.${esc(g)}/${esc(r)}` : 'ผลการค้นหา'}</h3><span class="muted small">${list.length} คน${list.length > max ? ` · แสดง ${max} คนแรก เลือกห้องหรือพิมพ์ชื่อเพื่อแคบลง` : ''}</span></div>` + (list.length ? `<div class="list">${list.slice(0, max).map((s) => `<a class="list-row" href="#/student/${esc(s.id)}">${avatar(s)}<div class="grow"><div class="t">${esc(fullName(s))} <span class="muted small">(${esc(s.nick)})</span></div><div class="s"><span class="mono">${esc(s.id)}</span> · ${klass(s)} เลขที่ ${s.no} · ${esc(s.advisor)}</div></div>${s.status !== 'studying' ? statusBadge(s.status) : ''}${on('behavior') && s.status === 'studying' && s.mine ? meter(B().score(s.id)) : ''}</a>`).join('')}</div>` : empty('ไม่พบนักเรียนที่ตรงกับคำค้น', 'search-x'));
+          out.innerHTML = `<div class="card-head"><h3>${r ? `รายชื่อนักเรียน ม.${esc(g)}/${esc(r)}` : 'ผลการค้นหา'}</h3><span class="muted small">${list.length} คน${list.length > max ? ` · แสดง ${max} คนแรก เลือกห้องหรือพิมพ์ชื่อเพื่อแคบลง` : ''}</span></div>` + (list.length ? `<div class="list">${list.slice(0, max).map((s) => `<div class="list-row sr-row">${avatar(s)}<div class="grow"><div class="t"><a class="sr-link" href="#/student/${esc(s.id)}">${esc(fullName(s))}</a>${s.nick ? ` <span class="muted small">(${esc(s.nick)})</span>` : ''}</div><div class="s"><span class="mono">${esc(s.id)}</span> · ${klass(s)} เลขที่ ${s.no}${s.advisor ? ' · ' + esc(s.advisor) : ''}</div>${((w, n) => n ? `<div class="sr-tel"><span class="muted small">${w}:</span> ${UI.telLinks(n)}</div>` : '')(...phoneOf(s))}</div>${s.status !== 'studying' ? statusBadge(s.status) : ''}${on('behavior') && s.status === 'studying' && s.mine ? meter(B().score(s.id)) : ''}</div>`).join('')}</div>` : empty('ไม่พบนักเรียนที่ตรงกับคำค้น', 'search-x'));
           UI.refreshIcons();
           UI.hydratePhotos(out);
         };

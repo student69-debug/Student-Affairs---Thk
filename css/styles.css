@@ -1564,3 +1564,11 @@ tr.fg-me td{background:#eef2ff;font-weight:600}
 .vg-tile figcaption{display:flex;flex-direction:column;gap:2px;padding:8px 10px}
 .vg-name{border:0;background:none;padding:0;text-align:left;font:600 14px var(--font-display);color:var(--navy-700);cursor:pointer;min-height:24px;overflow-wrap:anywhere}
 @media (max-width:640px){.vg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* search results (12 Dec 2026): the whole row opens the student, the phone pill sits above that link and calls */
+.sr-row{position:relative}
+.sr-row:hover{background:var(--navy-50)}
+.sr-row .sr-link{color:inherit;text-decoration:none}
+.sr-row .sr-link::after{content:"";position:absolute;inset:0}
+.sr-row .sr-tel{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.sr-row .tel-link{position:relative;z-index:1}
