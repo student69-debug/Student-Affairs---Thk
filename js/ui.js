@@ -434,12 +434,15 @@
     const body = t.tBodies[0];
     if (!body) return;
     const rows = [...body.rows];
+    // a list that redraws only inside its .tbl-wrap leaves the old table's pager behind it: drop that one (user, 12 Dec 2026: "ขึ้นซ้อนกัน")
+    const anchor = t.closest('.tbl-wrap') || t, stale = anchor.nextElementSibling;
+    if (stale && stale.classList.contains('pager') && stale !== t.__pager) stale.remove();
     const old = t.__pager;
     if (rows.length <= 5) { if (old) old.remove(); t.__pager = null; rows.forEach((r) => r.classList.remove('pg-hide')); shown(t); return; }
     const size = pageSize(), pages = Math.ceil(rows.length / size);
     let page = Math.min(t.__page || 1, pages);
     const bar = old || document.createElement('div');
-    if (!old) { bar.className = 'pager no-print'; (t.closest('.tbl-wrap') || t).after(bar); t.__pager = bar; }
+    if (!old) { bar.className = 'pager no-print'; anchor.after(bar); t.__pager = bar; }
     const draw = () => {
       rows.forEach((r, i) => r.classList.toggle('pg-hide', i < (page - 1) * size || i >= page * size));
       t.__page = page;

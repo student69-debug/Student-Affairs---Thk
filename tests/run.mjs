@@ -1732,6 +1732,20 @@ const tests = {
       assert.doesNotMatch(all, new RegExp('class="btn (secondary|ghost)" data-action="' + act + '"'), act);
     assert.ok(read('leave.js').includes('<a class="btn green" href="#/gate"'));
   },
+  'table pager: a table redrawn inside its .tbl-wrap gets ONE pager, the old one is removed (12 Dec 2026 "ขึ้นซ้อนกัน")': () => {
+    const sibs = []; // elements placed after the wrap, in order
+    const wrap = { get nextElementSibling() { return sibs[0] || null; }, after(el) { sibs.unshift(el); el.remove = () => sibs.splice(sibs.indexOf(el), 1); } };
+    const mkEl = () => ({ classList: { _c: new Set(), contains(c) { return this._c.has(c); }, toggle() {}, remove() {}, add() {} }, set className(v) { v.split(' ').forEach((c) => this.classList._c.add(c)); } });
+    const mkTable = () => { const rows = Array.from({ length: 12 }, () => ({ classList: { toggle() {}, remove() {} }, cells: [{ querySelector: () => null, textContent: 'x', childNodes: [] }] }));
+      return { tBodies: [{ rows }], tHead: null, closest: (s) => (s === '.tbl-wrap' ? wrap : null), hasAttribute: () => false, querySelector: () => null }; };
+    const doc = ctx.document, oldCreate = doc.createElement, oldQsa = doc.querySelectorAll;
+    doc.createElement = mkEl; doc.querySelectorAll = () => [];
+    try {
+      const run = (t) => UI.paginate({ querySelectorAll: () => [t] });
+      run(mkTable()); assert.equal(sibs.length, 1);
+      run(mkTable()); assert.equal(sibs.length, 1, 'second draw of the list must not stack a second pager');
+    } finally { doc.createElement = oldCreate; doc.querySelectorAll = oldQsa; }
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;
