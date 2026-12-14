@@ -102,7 +102,7 @@
   const pinOpen = (c) => !!(homePin && homePin.care !== false && (homePin.grades || []).map(Number).includes(Number(c.grade)));
   function quick(c, first) {
     const q = [], b = (attr, ic, label) => `<button type="button" ${attr}><span class="m-q-ic">${icon(ic)}</span><span>${label}</span></button>`;
-    if (L()) q.push(b(`data-pv-leave="${esc(c.id)}"`, 'door-open', 'ขอออกนอกโรงเรียน'));
+    if (L() && can('leave', c)) q.push(b(`data-pv-leave="${esc(c.id)}"`, 'door-open', 'ขอออกนอกโรงเรียน'));
     if ('score' in c) q.push(b(`data-pv-score="${esc(c.id)}"`, 'award', 'คะแนน / พฤติกรรม'));
     q.push(b(`data-pv-care="${esc(c.id)}"`, 'heart-handshake', 'ดูแลช่วยเหลือ'));
     if (pinOpen(c)) q.push(b(`data-pv-pin="${esc(c.id)}"`, 'map-pin', 'พิกัดบ้าน'));
@@ -116,7 +116,7 @@
     bindFilters(d.form); UI.refreshIcons();
   }
   // พิกัดบ้าน (user, 11 Dec 2026): the student pins their own home on a map (road / satellite) when the admin opened their grade
-  // (Settings → ผู้ปกครอง); parent_home_pin_set writes the same row the teachers' home map shows
+  // (Settings → จัดการแอป); parent_home_pin_set writes the same row the teachers' home map shows
   function pinHtml(c) {
     if (!pinOpen(c)) return '';
     const p = (homePin.pins || []).find((x) => x.student_id === c.id);
@@ -250,6 +250,9 @@
   /* ---- ขออนุญาตออกนอกโรงเรียน: the student / parent files it, the homeroom teacher then the grade head decide ---- */
   let leaves = [], students = [], homePin = null;
   const L = () => window.LeaveApp;
+  // which parts the admin opened for each child's grade (Settings → จัดการแอป, 14 Dec 2026); null = old database / failed: show, the database decides
+  let pvApps = null;
+  const can = (app, c) => !pvApps || !pvApps[c.id] || pvApps[c.id][app] !== false;
   const STEP = { pending: 'รอครูที่ปรึกษาให้ความเห็น', advisor_ok: 'รอหัวหน้าระดับอนุญาต', approved: 'อนุญาตแล้ว · แสดงที่ป้อมยามเมื่อออก', out: 'ออกจากโรงเรียนแล้ว', returned: 'กลับเข้าโรงเรียนแล้ว', rejected: 'ไม่อนุญาต', cancelled: 'ยกเลิกแล้ว' };
   // who decided and why, in words a parent understands (user, 27 Nov 2026: "ต้องมีการแจ้งเตือนว่าอนุญาตหรือไม่อนุญาต ตามเหตุผล")
   function decision(x) {
@@ -266,7 +269,7 @@
     return null;
   }
   function leaveCard(c) {
-    if (!L()) return ''; // parents do not load the settings; the database refuses when the app is switched off
+    if (!L() || !can('leave', c)) return ''; // parents do not load the settings; the database refuses when the app is switched off
     const mine = leaves.filter((x) => x.student_id === c.id);
     const tone = (st) => (st === 'rejected' ? 'b-danger' : st === 'approved' || st === 'out' || st === 'returned' ? 'b-success' : st === 'cancelled' ? 'b-neutral' : 'b-warning');
     return `<div class="card pv-leave"><div class="card-head"><h3>${icon('door-open', 'i16')} ขออนุญาตออกนอกโรงเรียน</h3></div>
@@ -589,7 +592,7 @@
     return `<nav class="tabbar pv-tabbar" aria-label="เมนูลัด">
       ${it('data-pv-go="top"', 'house', 'หน้าแรก')}
       ${c && 'score' in c ? it(`data-pv-score="${esc(c.id)}"`, 'award', 'คะแนน') : it('data-pv-go="top"', 'user-round', 'นักเรียน')}
-      ${c && L() ? it(`data-pv-leave="${esc(c.id)}" aria-label="ยื่นขออนุญาตออกนอกโรงเรียน"`, 'door-open', 'ขอออก', 'tb-main') : it('data-pv-go="top"', 'layout-grid', 'ทั้งหมด', 'tb-main')}
+      ${c && L() && can('leave', c) ? it(`data-pv-leave="${esc(c.id)}" aria-label="ยื่นขออนุญาตออกนอกโรงเรียน"`, 'door-open', 'ขอออก', 'tb-main') : it('data-pv-go="top"', 'layout-grid', 'ทั้งหมด', 'tb-main')}
       ${lost ? it('data-pv-lost', 'package-search', 'ของหาย') : it('data-pv-go="top"', 'info', 'ข้อมูล')}
       ${c ? it(`data-pv-care="${esc(c.id)}"`, 'heart-handshake', 'ดูแลช่วยเหลือ') : it('data-pv-go="top"', 'info', 'ข้อมูล')}</nav>`;
   }
@@ -617,7 +620,7 @@
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
     let v;
     let seenSrv;
-    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin] = await Promise.all([
+    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
@@ -627,6 +630,7 @@
       rpc('parent_poll_list', []),
       rpc('pv_bell_seen', null),
       rpc('parent_home_pin', null), // null = failed / old database: no home-pin shortcut
+      rpc('parent_apps', null),
     ]);
     mergeSeen(seenSrv);
     if (v && v.error) {
@@ -663,5 +667,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, setApps: (a) => { pvApps = a; }, pkCard, leaveCard } };
 })();

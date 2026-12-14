@@ -1337,6 +1337,24 @@ const tests = {
     assert.equal((bar.match(/<button /g) || []).length, 5); assert.match(bar, /class="tb-main"/); assert.match(bar, /data-pv-leave="69101"/);
     assert.match(bar, /data-pv-care="69101"/); assert.doesNotMatch(bar, /data-pv-bell|แจ้งเตือน/);
   },
+  'student app access (14 Dec 2026): a closed grade hides the leave button / card / round tab; the admin card sets grades; the database checks every parent function': () => {
+    const P = ctx.Parent._test;
+    ctx.LeaveApp = ctx.LeaveApp || {};
+    const kid = { id: '69101', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 1, room: 1, no: 1, score: 92, baseScore: 100, term: '2/2569', behavior: [] };
+    P.set([], [], [kid], [], null, [], []);
+    P.setApps({ '69101': { leave: false, lost: true, behavior: true, nurse: true, care: true } });
+    assert.doesNotMatch(P.childCard(kid, true), /data-pv-leave/); assert.doesNotMatch(P.tabBar({ students: [kid] }), /data-pv-leave/);
+    P.setApps(null);
+    assert.match(P.childCard(kid, true), /data-pv-leave="69101"/, 'no answer = show, the database decides');
+    Store.profile = { id: 'u', role: 'admin', name: 'x' };
+    Store.data.settings.studentApps = { leave: [4, 5, 6], lost: [] };
+    const h = Pages.studentAppsCard(true);
+    assert.match(h, /เฉพาะ ม\.4, ม\.5, ม\.6/); assert.match(h, /ครูใช้อย่างเดียว · นักเรียนไม่เห็น/);
+    assert.equal((h.match(/data-sa-app="behavior" data-sa-g="\d" checked/g) || []).length, 6, 'missing key = every grade');
+    const sql = fs.readFileSync(new URL('../../db/migrations/20261214100000_student_app_access.sql', import.meta.url), 'utf8');
+    for (const f of ['parent_leave_save', 'parent_leave_photo', 'pk04_task_submit', 'lost_found_save', 'parent_leave_list', 'parent_nurse_list', 'parent_inquiry_list', 'parent_pk04_list', 'parent_lost_list']) assert.ok(sql.includes(f), f);
+    delete Store.data.settings.studentApps;
+  },
   'iPhone photo attach (11 Dec 2026): found-item / hand-back / ปค.04 photo inputs do not force the camera; an unreadable photo falls back before failing': () => {
     for (const f of ['parent.js', 'lost.js']) assert.doesNotMatch(read(f), /capture="environment"/, f);
     const ui = read('ui.js'); assert.match(ui, /createImageBitmap\(file\)/); assert.match(ui, /file\.size <= 5 \* 1024 \* 1024\) resolve\(file\)/);

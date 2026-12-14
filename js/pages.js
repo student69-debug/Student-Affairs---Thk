@@ -1049,6 +1049,39 @@
       </tbody></table></div>
       <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">แต่ละคนเห็นเฉพาะรายการในขอบเขตของตัวเอง: ครูแนะแนวเห็นทั้งโรงเรียน · หัวหน้าระดับเห็นระดับชั้นที่ดูแล · ครูที่ปรึกษาเห็นห้องที่ปรึกษา · สารวัตรเห็นพฤติกรรมทั้งโรงเรียน · ทุกคนเห็นรายการที่ตัวเองบันทึกหรือลบ · แอปที่เพิ่มใหม่จะขึ้นในตารางนี้และมีแท็บ "ที่ลบไว้" เอง</div></div>`;
   }
+  /* ---- นักเรียนใช้ได้ไหม · ระดับชั้นไหน (user, 14 Dec 2026): app_settings.student_apps = { app: [grades] }, key missing = every grade,
+     [] = students off. The database checks it in every parent_* function (private.student_app_ok); this card only edits the setting ---- */
+  const STUDENT_APPS = [['leave', 'door-open', 'ขออนุญาตออกนอกโรงเรียน', 'ยื่นคำขอ ดูสถานะ และใบ ปค.22'], ['lost', 'package-search', 'ของหายได้คืน', 'แจ้งเก็บของได้ และดูของที่มีคนเก็บได้'],
+    ['behavior', 'award', 'พฤติกรรม (ปค.04 / ปค.03)', 'ส่งรูปรายงานตัว / บำเพ็ญประโยชน์ และดูใบ ปค.03 · คะแนนพฤติกรรมตั้งที่แท็บ ผู้ปกครอง'],
+    ['nurse', 'heart-pulse', 'ห้องพยาบาล', 'ครั้งที่ห้องพยาบาลให้กลับบ้าน / ส่งโรงพยาบาล'], ['care', 'map-pin', 'พิกัดบ้าน (ดูแลช่วยเหลือ)', 'นักเรียนปักหมุดบ้านของตัวเอง']];
+  const ALL_G = [1, 2, 3, 4, 5, 6];
+  const saGrades = (app) => { const v = (Store.s.studentApps || {})[app]; return Array.isArray(v) ? v.map(Number).filter((g) => g >= 1 && g <= 6) : ALL_G.slice(); };
+  function studentAppsCard(admin) {
+    const dis = admin ? '' : 'disabled';
+    const row = ([id, ic, name, note]) => {
+      const g = saGrades(id), off = Store.s.apps && Store.s.apps[id] === false;
+      const btn = (set, label) => `<button type="button" class="btn ghost sm" data-action="student-apps" data-app="${id}" data-set="${set}" ${dis}>${label}</button>`;
+      return `<div class="list-row sa-row" style="flex-wrap:wrap;row-gap:8px"><span class="app-ic">${icon(ic)}</span>
+        <div class="grow" style="min-width:180px"><div class="t">${esc(name)}</div><div class="s">${esc(note)}${off ? ' · <b>แอปนี้ปิดอยู่ (ครูและนักเรียนใช้ไม่ได้)</b>' : ''}</div></div>
+        <label class="switch" title="นักเรียนใช้ได้"><input type="checkbox" data-sa-app="${id}" aria-label="นักเรียนใช้ ${esc(name)} ได้" ${g.length ? 'checked' : ''} ${dis}><span></span></label>
+        <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <div class="chips">${ALL_G.map((n) => `<label class="chip-check"><input type="checkbox" data-sa-app="${id}" data-sa-g="${n}" ${g.includes(n) ? 'checked' : ''} ${dis}> ม.${n}</label>`).join('')}</div>
+          ${btn('all', 'ทุกระดับ')}${btn('low', 'ม.ต้น')}${btn('high', 'ม.ปลาย')}
+          <span class="muted small">${g.length === 6 ? 'นักเรียนทุกระดับ' : g.length ? 'เฉพาะ ' + g.map((n) => 'ม.' + n).join(', ') : 'ครูใช้อย่างเดียว · นักเรียนไม่เห็น'}</span></div></div>`;
+    };
+    return `<div class="card" id="sa-card"><div class="card-head"><h3>นักเรียนใช้ได้ไหม · ระดับชั้นไหน</h3><span class="muted small">ครูใช้ตามสวิตช์ "แอปที่ติดตั้ง" ด้านบน · ตรงนี้เลือกส่วนของนักเรียน</span></div>
+      <div class="list">${STUDENT_APPS.map(row).join('')}</div>
+      <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">ปิด = ครูใช้อย่างเดียว นักเรียนไม่เห็นเมนู และระบบไม่รับคำขอจากนักเรียน · แบบสำรวจเลือกผู้ตอบในตัวแบบสำรวจเอง</div></div>`;
+  }
+  function studentAppsSet(app, set) {
+    if (!Store.isAdmin() || !STUDENT_APPS.some((a) => a[0] === app)) return;
+    let g = saGrades(app);
+    if (set === 'all') g = ALL_G.slice(); else if (set === 'off') g = []; else if (set === 'low') g = [1, 2, 3]; else if (set === 'high') g = [4, 5, 6];
+    else { const m = /^g([1-6])([+-])$/.exec(set || ''); if (!m) return; const n = Number(m[1]); g = m[2] === '+' ? [...new Set([...g, n])] : g.filter((x) => x !== n); }
+    g.sort();
+    Store.saveSettings({ studentApps: { ...(Store.s.studentApps || {}), [app]: g } })
+      .then(() => { UI.toast('บันทึกแล้ว: ' + (g.length ? (g.length === 6 ? 'นักเรียนทุกระดับ' : g.map((n) => 'ม.' + n).join(', ')) : 'ครูใช้อย่างเดียว')); App.render(); }, (e) => UI.toast('บันทึกไม่สำเร็จ: ' + e.message, 'error'));
+  }
   const FUTURE = [['calendar-check', 'เช็กชื่อเข้าแถว / มาสาย'], ['graduation-cap', 'ทุนการศึกษา'], ['door-open', 'ขออนุญาตออกนอกโรงเรียน'], ['heart-handshake', 'กิจกรรม / จิตอาสา']];
   /* ---- Per-person app access ---- */
   function appsCell(u, admin) {
@@ -1507,9 +1540,7 @@
         <div class="field"><label>การเยี่ยมบ้าน</label>${sel('visits', [['hidden', 'ไม่แสดง'], ['dates', 'แสดงเฉพาะวันที่เยี่ยม'], ['full', 'แสดงวันที่และบันทึก']])}</div>
         <div class="field"><label>การให้คำปรึกษา</label>${sel('counsel', [['hidden', 'ไม่แสดง (แนะนำ)'], ['count', 'แสดงเฉพาะวันที่พบครูแนะแนว (ไม่แสดงเนื้อหา)']])}<span class="help">ประเภทปัญหา ความรุนแรง และบันทึกการพูดคุย ไม่แสดงต่อผู้ปกครองในทุกกรณี — บางเคส (เช่น ครอบครัว ความรุนแรง) แม้แต่วันที่ก็อาจทำให้เด็กเดือดร้อน</span></div>
         <div class="field"><label>บันทึกสุขภาพ</label>${sel('health', [['hidden', 'ไม่แสดง'], ['symptoms', 'แสดงวันที่ อาการ และการส่งต่อ']])}</div>
-        <div class="field"><label>พิกัดบ้าน: เปิดให้นักเรียนปักหมุดบ้านของตัวเอง (เลือกระดับชั้น)</label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px 16px">${[1, 2, 3, 4, 5, 6].map((g) => `<label style="display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px"><input type="checkbox" name="home_pin_${g}" ${(Array.isArray(pv.home_pin) ? pv.home_pin.map(Number) : []).includes(g) ? 'checked' : ''} ${dis}> ม.${g}</label>`).join('')}</div>
-          <span class="help">ระดับที่เลือก นักเรียนเห็นปุ่ม "พิกัดบ้าน" ในหน้านักเรียน (ใช้ GPS / แตะบนแผนที่ / ภาพดาวเทียม) พิกัดขึ้นในแผนที่บ้านนักเรียนของครู (ดูแลช่วยเหลือ → เยี่ยมบ้าน) ทันที · ไม่เลือก = ปิด</span></div>
+        <div class="notice">${icon('info', 'i16')}<span>นักเรียนใช้แอปไหนได้ (ขอออก ของหาย ปค.04 ห้องพยาบาล พิกัดบ้าน) และระดับชั้นไหน ตั้งที่ ตั้งค่า → จัดการแอป</span></div>
         </div>${admin ? '<div class="dialog-foot"><button class="btn primary" type="submit">บันทึก</button></div>' : ''}</form>
         <div class="card"><div class="card-head"><h3>การเข้าใช้งานของผู้ปกครอง</h3></div><div class="card-body" style="display:flex;flex-direction:column;gap:10px;font-size:14px">
           <div class="stat" style="padding:0"><div class="val">${(D().parentCount || 0).toLocaleString()}<small> บัญชี</small></div><div class="hint">ผู้ปกครองที่เคยเข้าใช้งาน</div></div>
@@ -1521,6 +1552,7 @@
       body = `<div class="card"><div class="card-head"><h3>แอปที่ติดตั้ง</h3><span class="muted small">แอปที่เปิดจะขึ้นในเมนูและหน้านักเรียนรายคนเอง</span></div><div class="list">
         ${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div><div class="s">ใช้รหัสนักเรียน · มีการ์ดสรุป · ส่งเหตุการณ์ลงไทม์ไลน์</div></div>
           <label class="switch" title="เปิด/ปิดแอป"><input type="checkbox" data-app-toggle="${a.id}" ${on(a.id) ? 'checked' : ''} ${admin ? '' : 'disabled'}><span></span></label></div>`).join('')}</div></div>
+        ${studentAppsCard(admin)}
         ${restoreRolesCard(admin)}
         <div class="card"><div class="card-head"><h3>แอปที่อาจเพิ่มภายหลัง</h3></div><div class="list">
         ${FUTURE.map(([ic, n]) => `<div class="list-row"><span class="app-ic off">${icon(ic)}</span><div class="grow"><div class="t">${n}</div></div><span class="badge b-neutral">ยังไม่ติดตั้ง</span></div>`).join('')}</div>
@@ -1542,5 +1574,5 @@
     });
   }
 
-  window.Pages = { mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

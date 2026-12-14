@@ -694,6 +694,7 @@
     'users-bulk-push': () => Pages.bulkPushDialog(),
     'users-bulk-delete': () => Pages.bulkDeleteDialog(),
     'apps-edit': (el) => Pages.appsDialog(el.dataset.id),
+    'student-apps': (el) => Pages.studentAppsSet(el.dataset.app, el.dataset.set),
     'api-issue': () => ApiKeys.issueDialog(),
     'api-revoke': (el) => ApiKeys.revoke(el.dataset.id, el.dataset.name),
     'grade-edit': (el) => Pages.gradeDialog(el.dataset.id),
@@ -720,6 +721,7 @@
 
   document.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.saApp) Pages.studentAppsSet(t.dataset.saApp, t.dataset.saG ? 'g' + t.dataset.saG + (t.checked ? '+' : '-') : (t.checked ? 'all' : 'off'));
     if (t.dataset.restoreRole) {
       const [app, role] = t.dataset.restoreRole.split('|');
       const rr = { ...(Store.s.restoreRoles || {}) };
@@ -769,7 +771,7 @@
       saving = Store.saveSettings({ terms });
     }
     if (f.dataset.form === 'term') saving = Store.saveSettings({ year: Number(v.year), term: Number(v.term) });
-    if (f.dataset.form === 'parent-view') saving = Store.saveSettings({ parentView: { enabled: !!v.enabled, registry: !!v.registry, behavior: !!v.behavior, screening: v.screening, visits: v.visits, counsel: v.counsel, health: v.health, home_pin: [1, 2, 3, 4, 5, 6].filter((g) => v['home_pin_' + g]) } });
+    if (f.dataset.form === 'parent-view') saving = Store.saveSettings({ parentView: { enabled: !!v.enabled, registry: !!v.registry, behavior: !!v.behavior, screening: v.screening, visits: v.visits, counsel: v.counsel, health: v.health, home_pin: (Store.s.parentView || {}).home_pin } });
     saving.then(() => { UI.toast('บันทึกการตั้งค่าแล้ว'); render(); }, fail);
   });
 
