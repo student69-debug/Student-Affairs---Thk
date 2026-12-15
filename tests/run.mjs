@@ -1772,6 +1772,13 @@ const tests = {
     assert.ok(src.includes("hist: [] }"), 'new form (another day / grade / after a save) starts with no history');
     assert.ok(src.includes('b.disabled = !n') && src.includes("${n ? '' : 'disabled'}"), 'disabled at 0');
   },
+  'discipline review undo (15 Dec 2026): a step only when the choices changed, read from the state before the tap, capped, untick still works': () => {
+    const src = read('discipline.js');
+    assert.ok(src.includes('data-rv-undo disabled'), 'starts disabled');
+    assert.ok(src.includes('const step = (change) => { const before = pick(true); change(); if (pick(false) !== before)'), 'no-op taps are not steps');
+    assert.ok(src.includes("if (r) { step(() => { if (r.dataset.was === '1') r.checked = false; }); return; }"), 'untick kept');
+    assert.ok(src.includes('UNDO_MAX = 20, hist = [];') && src.includes('if (hist.length > UNDO_MAX) hist.shift(); } mark(); undoUi();'));
+  },
   'ปค.04: print escapes the form, blank pen-signature lines with the new deputy name; check-in sheet numbers approved days; review buttons only for the own-grade head; student card + bell': () => {
     const K = ctx.Pk04._test; Store.data.behavior.rules = [{ id: 'r1', code: '50.1.1', name: 'ทะเลาะวิวาท', points: -20 }];
     const x = { id: 'p1', student_id: '30001', day: '2026-12-04', term: '2/2569', house: '<i>แดง</i>', offense: 'ต่อย <script>', rule_id: 'r1', points: -20, warn: false, probation: true,

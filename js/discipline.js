@@ -280,7 +280,7 @@
           ${ab.length ? `<div class="field full"><label>${icon('user-x', 'i16')} ไม่มาเรียน / ขาดเรียน <span class="badge b-danger">${ab.length} คน</span> <span class="muted small">ครูที่ปรึกษาไม่ได้ตรวจ</span></label>
             <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>หมายเหตุจากครู</th></tr></thead><tbody>
             ${ab.map((a) => `<tr><td class="num">${esc(a.s.no)}</td><td>${Apps.sLink(a.s.id)}</td><td>${esc(a.note)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${fs.length ? `<div class="field full"><label>ไม่ผ่านระเบียบ <span class="badge b-warning">${fs.length} คน</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button><button type="button" class="btn sm ghost" data-all="clear">${icon('rotate-ccw', 'i16')}ล้างที่เลือก</button></div>
+          ${fs.length ? `<div class="field full"><label>ไม่ผ่านระเบียบ <span class="badge b-warning">${fs.length} คน</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-all="warn">ตักเตือนทั้งหมด</button><button type="button" class="btn sm" data-all="deduct">ตัดคะแนนทั้งหมด</button><button type="button" class="btn sm ghost" data-all="clear">${icon('rotate-ccw', 'i16')}ล้างที่เลือก</button><button type="button" class="btn sm ghost" data-rv-undo disabled title="ไม่มีขั้นให้ย้อนกลับ">${icon('undo-2', 'i16')}ย้อนกลับ <span class="rv-undo-n">(0)</span></button></div>
             <div class="muted small" style="text-align:right;margin-top:4px">กดตัวเลือกที่ติ๊กไว้ซ้ำเพื่อยกเลิก</div>
             <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ไม่ผ่าน</th><th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
             ${fs.map((f) => { const s = Store.student(f.studentId);
@@ -297,12 +297,22 @@
       // tap a ticked choice again to untick it (user, 3 Dec 2026); data-was = ticked before this tap
       const radios = () => rf.querySelectorAll('input[type=radio][data-s]');
       const mark = () => radios().forEach((x) => { x.dataset.was = x.checked ? '1' : ''; });
+      // undo (user, 15 Dec 2026): a step = { student: choice } before a tap / ทั้งหมด / ล้าง (read from data-was, the state before this
+      // click), only when something changed; max 20; nothing is saved until ยืนยัน, so undo only changes the form
+      const UNDO_MAX = 20, hist = [];
+      const pick = (attr) => { const o = {}; radios().forEach((x) => { if (attr ? x.dataset.was === '1' : x.checked) o[x.dataset.s] = x.value; }); return JSON.stringify(o); };
+      const undoUi = () => { const u = rf.querySelector('[data-rv-undo]'); if (!u) return; u.disabled = !hist.length; u.title = hist.length ? `ย้อนกลับได้อีก ${hist.length} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'; u.querySelector('.rv-undo-n').textContent = `(${hist.length})`; };
+      const step = (change) => { const before = pick(true); change(); if (pick(false) !== before) { hist.push(before); if (hist.length > UNDO_MAX) hist.shift(); } mark(); undoUi(); };
       mark();
       rf.addEventListener('click', (e) => {
         const r = e.target.closest('input[type=radio][data-s]');
-        if (r) { if (r.dataset.was === '1') r.checked = false; mark(); return; }
+        if (r) { step(() => { if (r.dataset.was === '1') r.checked = false; }); return; }
+        if (e.target.closest('[data-rv-undo]')) {
+          const o = JSON.parse(hist.pop() || 'null'); if (!o) return;
+          radios().forEach((x) => { x.checked = o[x.dataset.s] === x.value; }); mark(); undoUi(); return;
+        }
         const b = e.target.closest('[data-all]');
-        if (b) { radios().forEach((x) => { x.checked = b.dataset.all !== 'clear' && x.value === b.dataset.all; }); mark(); }
+        if (b) step(() => radios().forEach((x) => { x.checked = b.dataset.all !== 'clear' && x.value === b.dataset.all; }));
       });
     },
 
