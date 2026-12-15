@@ -1764,6 +1764,14 @@ const tests = {
     assert.ok(src.includes('u.disabled = locked || !hist.length') && src.includes('#dc-clear, #dc-undo,'), 'disabled at 0 and when sent from the other device');
     assert.ok(src.includes('if (live) sendCells(back)'), 'undo saved like a tap');
   },
+  'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {
+    const src = read('flag.js');
+    assert.ok(src.includes('UNDO_MAX = 20') && src.includes('if (form.hist.length > UNDO_MAX) form.hist.shift()'));
+    assert.equal((src.match(/remember\(\);/g) || []).length, 5, 'tap, all, clear, add, remove');
+    assert.ok(src.includes('const notes = new Map(form.rows.map((r) => [keyOf(r), r.note]))'), 'notes typed after the step stay');
+    assert.ok(src.includes("hist: [] }"), 'new form (another day / grade / after a save) starts with no history');
+    assert.ok(src.includes('b.disabled = !n') && src.includes("${n ? '' : 'disabled'}"), 'disabled at 0');
+  },
   'ปค.04: print escapes the form, blank pen-signature lines with the new deputy name; check-in sheet numbers approved days; review buttons only for the own-grade head; student card + bell': () => {
     const K = ctx.Pk04._test; Store.data.behavior.rules = [{ id: 'r1', code: '50.1.1', name: 'ทะเลาะวิวาท', points: -20 }];
     const x = { id: 'p1', student_id: '30001', day: '2026-12-04', term: '2/2569', house: '<i>แดง</i>', offense: 'ต่อย <script>', rule_id: 'r1', points: -20, warn: false, probation: true,

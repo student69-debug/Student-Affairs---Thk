@@ -88,7 +88,18 @@
     }
     // homeroom (ม.x/y) from the roster (the head cannot read other teachers' rooms), else what the saved check stamped
     rows.forEach((r) => { const p = roster.find((x) => x.u && x.u === r.u) || {}; r.head = !!p.head; r.room = p.r || ((old && old.entries.find((e) => e.u && e.u === r.u)) || {}).r || ''; });
-    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '' };
+    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '', hist: [] }; // hist: undo steps, gone with the form (new day / grade / after a save)
+  }
+  // undo (user, 15 Dec 2026): a step = copy of the rows (plain fields) before a tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove a name; max 20
+  const UNDO_MAX = 20;
+  const undoBtn = () => { const n = form.hist.length; return `<button type="button" class="btn ghost" data-fg-undo ${n ? '' : 'disabled'} title="${n ? `ย้อนกลับได้อีก ${n} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'}">${icon('undo-2', 'i16')}ย้อนกลับ <span class="fg-undo-n">(${n})</span></button>`; };
+  const undoUi = (card) => { const b = card.querySelector('[data-fg-undo]'), n = form.hist.length; if (!b) return; b.disabled = !n; b.title = n ? `ย้อนกลับได้อีก ${n} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'; b.querySelector('.fg-undo-n').textContent = `(${n})`; };
+  const remember = () => { form.hist.push(form.rows.map((r) => ({ ...r }))); if (form.hist.length > UNDO_MAX) form.hist.shift(); };
+  const keyOf = (r) => (r.u ? 'u:' + r.u : 'n:' + r.n);
+  function undo() {
+    const prev = form.hist.pop(); if (!prev) return;
+    const notes = new Map(form.rows.map((r) => [keyOf(r), r.note])); // notes typed after the step stay
+    form.rows = prev.map((r) => (notes.has(keyOf(r)) ? { ...r, note: notes.get(keyOf(r)) } : r));
   }
   function formHtml() {
     // heads / admins add or edit any day back to 60 days (user, 11 Dec 2026); the usual time is today 08:00–08:55
@@ -98,7 +109,7 @@
       <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
       <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${f.old ? 'แก้ไขย้อนหลัง · ครูในระดับไม่ได้รับแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${holiday(f.day) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ครูในระดับได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
       ${sumBar(n, 'fg-live')}
-      ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>
+      ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>${undoBtn()}
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
       ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
         <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
@@ -116,18 +127,20 @@
       const b = e.target.closest('.fg-b');
       if (b) {
         const row = b.closest('.fg-row'), r = form.rows[Number(row.dataset.i)];
+        remember(); undoUi(card); // in place: a replaced button would lose its icon
         r.s = r.s === b.dataset.s ? '' : b.dataset.s; // tap the chosen one again = cancel (user, 11 Dec 2026: "จะกดยกเลิกได้ยังไง")
         row.querySelectorAll('.fg-b').forEach((x) => { const on = x.dataset.s === r.s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
         live(); return;
       }
-      if (e.target.closest('.fg-del')) { form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
-      if (e.target.closest('[data-fg-all]')) { form.rows.forEach((r) => { r.s = 'present'; }); App.render(); return; }
-      if (e.target.closest('[data-fg-clear]')) { form.rows.forEach((r) => { r.s = ''; }); App.render(); return; } // notes kept
+      if (e.target.closest('[data-fg-undo]')) { undo(); App.render(); return; }
+      if (e.target.closest('.fg-del')) { remember(); form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
+      if (e.target.closest('[data-fg-all]')) { remember(); form.rows.forEach((r) => { r.s = 'present'; }); App.render(); return; }
+      if (e.target.closest('[data-fg-clear]')) { remember(); form.rows.forEach((r) => { r.s = ''; }); App.render(); return; } // notes kept
       if (e.target.closest('[data-fg-add]')) {
         const inp = card.querySelector('#fg-new'), v = inp.value.trim();
         if (!v) { inp.focus(); return; }
         if (form.rows.some((r) => r.n === v)) { toast('มีชื่อนี้ในรายการแล้ว', 'error'); return; }
-        form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '' }); App.render(); return;
+        remember(); form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '' }); App.render(); return;
       }
       if (e.target.closest('[data-fg-save]')) save(e.target.closest('[data-fg-save]'));
     });
