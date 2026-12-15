@@ -219,15 +219,15 @@
     }));
   }
 
-  /* ---- คำร้องขอใบรับรองความประพฤติ ปค.13 (15 Dec 2026): file with a photo, follow the status until collected ---- */
+  /* ---- คำร้องขอใบรับรองความประพฤติ ปค.13 (15 Dec 2026): the student signs and files; the real photo is handed to the grade head / ฝ่ายปกครอง ---- */
   let cert = null; // { me: [{id, father, mother, phone}], list: [...] } from parent_cert_list; null = app off / failed
-  const CERT_ST = { submitted: ['b-warning', 'ส่งแล้ว · รอครูรับคำร้อง'], accepted: ['b-info', 'ส่งคำร้องสำเร็จ · รอดำเนินการ'], issued: ['b-info', 'รอผู้อำนวยการลงนาม'],
+  const CERT_ST = { submitted: ['b-warning', 'ส่งแล้ว · นำรูปถ่ายไปให้หัวหน้าระดับ / ห้องปกครอง'], accepted: ['b-info', 'ส่งคำร้องสำเร็จ · รอหัวหน้าระดับลงนาม'], affairs: ['b-info', 'รอหัวหน้ากลุ่มบริหารกิจการนักเรียนลงนาม'], deputy: ['b-info', 'รอรองผู้อำนวยการลงนาม'], issued: ['b-info', 'อนุญาตแล้ว · รอผู้อำนวยการลงนาม'],
     ready: ['b-success', 'หนังสือรับรองพร้อมแล้ว · มาติดต่อรับที่ห้องปกครอง'], done: ['b-neutral', 'รับแล้ว · เสร็จสิ้น'], rejected: ['b-danger', 'ไม่ผ่าน'], cancelled: ['b-neutral', 'ยกเลิกแล้ว'] };
   const certMe = (c) => (cert && can('cert', c) ? (cert.me || []).find((m) => m.id === c.id) : null);
   function certCard(c) {
     const me = certMe(c), l = ((cert && cert.list) || []).filter((x) => x.student_id === c.id);
     if (!me && !l.length) return '';
-    const open = l.some((x) => ['submitted', 'accepted', 'issued'].includes(x.status));
+    const open = l.some((x) => ['submitted', 'accepted', 'affairs', 'deputy', 'issued'].includes(x.status));
     return `<div class="card" id="pv-cert-${esc(c.id)}"><div class="card-head"><h3>${icon('file-badge', 'i16')} ใบรับรองความประพฤติ (ปค.13)</h3>
       ${me && !open ? `<button class="btn primary sm" data-pv-cert="${esc(c.id)}">${icon('plus', 'i16')}ยื่นคำร้อง</button>` : ''}</div>
       ${l.length ? `<div class="list">${l.slice(0, 5).map((x) => { const st = CERT_ST[x.status] || CERT_ST.submitted;
@@ -235,13 +235,13 @@
           <div class="s">ยื่นเมื่อ ${fmtDate(x.at, true)}${x.need_date ? ' · ต้องใช้ ' + fmtDate(x.need_date) : ''}</div>
           <div class="small"><span class="badge ${st[0]}">${st[1]}</span></div>${x.status === 'rejected' && x.reject_note ? `<div class="small">เหตุผล: ${esc(x.reject_note)}</div>` : ''}</div>
           ${x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-certx="${esc(x.id)}">ยกเลิก</button>` : ''}</div>`; }).join('')}</div>`
-        : `<div class="card-body muted small">ต้องการใบรับรองความประพฤติ กด "ยื่นคำร้อง" แนบรูปถ่ายชุดนักเรียน แล้วรอครูรับคำร้อง</div>`}</div>`;
+        : `<div class="card-body muted small">ต้องการใบรับรองความประพฤติ กด "ยื่นคำร้อง" เซ็นชื่อ แล้วนำรูปถ่ายชุดนักเรียนไปให้หัวหน้าระดับหรือห้องปกครอง</div>`}</div>`;
   }
   function openCert(id, gate) {
     const c = kid(id), me = c && certMe(c); if (!me) return;
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     const d = UI.dialog({ title: 'คำร้องขอใบรับรองความประพฤติ (ปค.13)', size: 'lg', submitLabel: 'ส่งคำร้อง',
-      body: `<div class="form-grid"><div class="field full"><div class="notice">${icon('info', 'i16')}<span>${esc(c.prefix + c.first + ' ' + c.last)} · ม.${esc(c.grade)}/${esc(c.room)} · กรอกแล้วกดส่ง ครูตรวจรูปและกด "รับคำร้อง" จึงถือว่าส่งสำเร็จ</span></div></div>
+      body: `<div class="form-grid"><div class="field full"><div class="notice">${icon('info', 'i16')}<span>${esc(c.prefix + c.first + ' ' + c.last)} · ม.${esc(c.grade)}/${esc(c.room)} · กรอก เซ็นชื่อ แล้วกดส่ง จากนั้น<b>นำรูปถ่ายจริง (ชุดนักเรียน หน้าตรง) ไปให้หัวหน้าระดับหรือห้องปกครอง</b> ครูรับรูปและกด "รับคำร้อง" จึงถือว่าส่งสำเร็จ</span></div></div>
         <div class="field full"><label>ขอใบรับรองเพื่อ <span class="req">*</span></label><input class="input" name="purpose" list="pv-cert-why" maxlength="300" required placeholder="เช่น สมัครเรียนต่อ ม.4 / สมัครทุนการศึกษา">
           <datalist id="pv-cert-why"><option value="สมัครเรียนต่อ"><option value="สมัครทุนการศึกษา"><option value="สมัครงาน"><option value="ย้ายสถานศึกษา"><option value="ประกอบการขอรับรางวัล"></datalist></div>
         <div class="field"><label>วันเกิดนักเรียน <span class="req">*</span></label><input class="input" type="date" name="birth_date" max="${today}" required></div>
@@ -249,23 +249,20 @@
         <div class="field"><label>ชื่อ-นามสกุลบิดา</label><input class="input" name="father" maxlength="120" value="${esc(me.father || '')}"></div>
         <div class="field"><label>ชื่อ-นามสกุลมารดา</label><input class="input" name="mother" maxlength="120" value="${esc(me.mother || '')}"></div>
         <div class="field"><label>เบอร์โทรศัพท์ที่ติดต่อได้ <span class="req">*</span></label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', me.phone || ''))}" required></div>
-        <div class="field full"><label>รูปถ่ายนักเรียน (ชุดนักเรียน หน้าตรง) <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required>
-          <div class="muted small">ใช้ติดหนังสือรับรอง · ถ่ายใหม่หรือเลือกจากคลังรูปภาพก็ได้</div><img id="pv-cert-prev" class="lf-big" alt="รูปที่จะส่ง" hidden></div></div>`,
-      onSubmit: async (v, form) => {
-        const f = form.querySelector('[name=photo]').files[0];
-        if (!f) { UI.toast('แนบรูปถ่ายก่อนส่ง'); return false; }
-        const rid = crypto.randomUUID(), path = `${rid}/photo-${Date.now().toString(36)}.jpg`;
-        const up = await Store.sb.storage.from('cert-photos').upload(path, await UI.shrinkImage(f, 900, 0.85), { contentType: 'image/jpeg' });
-        if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+        ${L().signField('นักเรียน')}</div>`,
+      onSubmit: async (v) => {
+        if (pad.empty()) { UI.toast('ลงลายมือชื่อนักเรียนก่อนส่ง'); return false; }
+        const rid = crypto.randomUUID(), path = `${rid}/sign-student-${Date.now().toString(36)}.jpg`;
+        const up = await Store.sb.storage.from('cert-photos').upload(path, await pad.blob(), { contentType: 'image/jpeg' });
+        if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
         const r = await Store.sb.rpc('parent_cert_save', { p: { id: rid, student_id: id, purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
-          father: v.father.trim(), mother: v.mother.trim(), phone: UI.numValue('phone', v.phone), photo: path } });
+          father: v.father.trim(), mother: v.mother.trim(), phone: UI.numValue('phone', v.phone), sign: path } });
         if (r.error) throw new Error(r.error.message);
         Store.driveSync('cert-photos', path); // Drive copy, like every picture
-        UI.toast('ส่งคำร้องแล้ว · รอครูรับคำร้อง');
+        UI.toast('ส่งคำร้องแล้ว · นำรูปถ่ายไปให้หัวหน้าระดับ / ห้องปกครอง');
         setTimeout(() => render(gate, true), 50);
       } });
-    const inp = d.form.querySelector('[name=photo]'), prev = d.form.querySelector('#pv-cert-prev');
-    inp.addEventListener('change', () => { const f = inp.files[0]; if (prev.src) URL.revokeObjectURL(prev.src); prev.hidden = !f; if (f) prev.src = URL.createObjectURL(f); });
+    const pad = L().signPad(d.form);
   }
   function bindCert(root, gate) {
     root.querySelectorAll('[data-pv-cert]').forEach((b) => b.addEventListener('click', () => openCert(b.dataset.pvCert, gate)));

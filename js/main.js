@@ -88,10 +88,12 @@
       if (s) out.push(['inbox', `นักเรียนนำของที่เก็บได้มาส่ง รอคุณรับของ ${s} ชิ้น`, '#/apps/lost?tab=receive', s]);
       if (c) out.push(['hand', `นักเรียนขอรับของคืน ${c} ชิ้น`, '#/apps/lost?tab=claims', c]);
     }
-    if (certOn()) { // ใบรับรองความประพฤติ ปค.13 (15 Dec 2026): requests to receive, and received ones waiting for the certificate
-      const s = CertApp.forMe().filter((x) => x.status === 'submitted').length, a = CertApp.forMe().filter((x) => x.status === 'accepted').length;
-      if (s) out.push(['file-badge', `คำร้องขอใบรับรองความประพฤติรอรับ ${s} คำร้อง`, '#/apps/cert?tab=new', s]);
-      if (a) out.push(['file-pen-line', `คำร้องขอใบรับรองรอสร้างหนังสือ ${a} คำร้อง`, '#/apps/cert?tab=work', a]);
+    if (certOn()) { // ใบรับรองความประพฤติ ปค.13 (15 Dec 2026): photos to take in, signatures waiting on me, certificates to print
+      const m = CertApp.forMe(), n = (...st) => m.filter((x) => st.includes(x.status)).length;
+      const s = n('submitted'), g = n('accepted', 'affairs', 'deputy'), p = n('issued');
+      if (s) out.push(['file-badge', `คำร้องขอใบรับรองความประพฤติรอรับรูป / รับคำร้อง ${s} คำร้อง`, '#/apps/cert?tab=new', s]);
+      if (g) out.push(['signature', `ปค.13 รอคุณลงนาม ${g} คำร้อง`, '#/apps/cert?tab=work', g]);
+      if (p) out.push(['printer', `ปค.13 อนุญาตแล้ว รอพิมพ์เสนอ ผอ. ${p} คำร้อง`, '#/apps/cert?tab=work', p]);
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (window.DisciplineApp && Store.s.apps.discipline !== false && Store.appOk('discipline')) { const n = DisciplineApp.forMe().length; if (n) out.push(['shirt', `ผลตรวจระเบียบวินัยรอคุณตรวจสอบ ${n} ห้อง`, '#/apps/discipline?tab=review', n]); }

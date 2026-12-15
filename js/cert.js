@@ -1,17 +1,28 @@
-/* แอป "คำร้องขอใบรับรองความประพฤติ (ปค.13)" (user, 15 Dec 2026)
+/* แอป "คำร้องขอใบรับรองความประพฤติ (ปค.13)" (user, 15 Dec 2026; round 2 the same day: every line signed on screen, the student brings a real photo)
+   นักเรียนยื่นและเซ็น → หัวหน้าระดับ / ห้องปกครอง รับรูปจริง กดรับคำร้อง → หัวหน้าระดับของระดับนั้นเซ็นความเห็นครูผู้ดำเนินการ (นับคะแนนในฐานข้อมูล)
+   → หัวหน้ากลุ่มบริหารกิจการนักเรียน (คนใดก็ได้) เซ็น → รองผู้อำนวยการเซ็น อนุญาต / ไม่อนุญาต → พิมพ์เสนอ ผอ. → เสร็จสิ้น → จบงาน
+   (ข้อความเดิมรอบแรก:)
    นักเรียนยื่นคำร้องพร้อมรูปถ่ายจากหน้านักเรียน → เจ้าหน้าที่ใบรับรอง (สวิตช์ที่ทะเบียนครู หรือผู้ดูแล) กด "รับคำร้อง" = ส่งคำร้องสำเร็จ (รอดำเนินการ)
    → "สร้างหนังสือรับรองจากคำร้อง" (คะแนนพฤติกรรมนับในฐานข้อมูล) → พิมพ์ ปค.13 + หนังสือรับรอง เสนอ ผอ. → ลงนามแล้วกด "เสร็จสิ้น" (รอมารับ)
    → นักเรียนมารับ กด "จบงาน" · ทุกขั้นตรวจสิทธิ์ในฐานข้อมูล (parent_cert_save / cert_action) · รูปเก็บใน cert-photos + สำเนา Google Drive */
 (function () {
   const { esc, fmtDate, icon, empty, toast, dialog } = UI;
   const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
-  const STATUS = { submitted: ['รอรับคำร้อง', 'b-warning'], accepted: ['รอดำเนินการ', 'b-info'], issued: ['สร้างหนังสือแล้ว · รอ ผอ. ลงนาม', 'b-navy'],
+  const STATUS = { submitted: ['รอรับรูป / รับคำร้อง', 'b-warning'], accepted: ['รอหัวหน้าระดับลงนาม', 'b-info'], affairs: ['รอหัวหน้ากลุ่มฯ ลงนาม', 'b-info'],
+    deputy: ['รอรองผู้อำนวยการลงนาม', 'b-info'], issued: ['อนุญาตแล้ว · พิมพ์เสนอ ผอ.', 'b-navy'],
     ready: ['รอมารับ', 'b-success'], done: ['รับแล้ว · จบงาน', 'b-neutral'], rejected: ['ไม่ผ่าน', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'] };
-  const STEP = { submit: 'นักเรียนยื่นคำร้อง', receive: 'รับคำร้อง', issue: 'สร้างหนังสือรับรอง', ready: 'ผอ. ลงนามแล้ว · รอมารับ', done: 'นักเรียนมารับ · จบงาน', reject: 'ไม่ผ่าน', cancel: 'นักเรียนยกเลิก' };
+  const STEP = { submit: 'นักเรียนยื่นคำร้อง (เซ็นแล้ว)', receive: 'รับรูปถ่าย · รับคำร้อง', opinion: 'ครูผู้ดำเนินการลงนาม', affairs: 'หัวหน้ากลุ่มบริหารกิจการนักเรียนลงนาม', deputy: 'รองผู้อำนวยการลงนาม', issue: 'สร้างหนังสือรับรอง', ready: 'ผอ. ลงนามแล้ว · รอมารับ', done: 'นักเรียนมารับ · จบงาน', reject: 'ไม่ผ่าน', cancel: 'นักเรียนยกเลิก' };
   // names printed on the forms (ปค.13 + หนังสือรับรอง); deputy = the ปค.04 decision of 4 Dec 2026
   const NAMES = { head: 'นายเอกชัย ศรีอุดมศักดิ์', deputy: 'นายชาญณรงค์ รุ่งแสง', director: 'นางสาวชนัญชิดา ม่วงทอง', registrar: 'นายชาญณรงค์ รุ่งแสง' };
   let list = [], loaded = false, loading = null;
-  const staff = () => Store.isAdmin() || !!(Store.profile && Store.profile.apps && Store.profile.apps.cert_staff === true);
+  const post = (k) => !!(Store.profile && Store.profile.apps && Store.profile.apps[k] === true);
+  const role = () => (Store.user() || {}).role;
+  // mirrors the database (buttons only; cert_action decides): handler = switch / admin, inspector (ฝ่ายปกครอง), grade head of that grade
+  const certStaff = () => Store.isAdmin() || post('cert_staff');
+  const ownHead = (x) => role() === 'grade_head' && Store.myGrades().includes(Number((x.info || {}).grade));
+  const handler = (x) => certStaff() || role() === 'inspector' || ownHead(x);
+  const canHead = (x) => Store.isAdmin() || ownHead(x);
+  const staff = () => certStaff() || ['inspector', 'grade_head'].includes(role()) || post('affairs_head') || post('deputy_director');
   const badge = (s) => { const [l, c] = STATUS[s] || STATUS.submitted; return `<span class="badge ${c}">${esc(l)}</span>`; };
   const nameOf = (x) => { const i = x.info || {}; return `${i.prefix || ''}${i.first || ''} ${i.last || ''}`.trim(); };
   const klass = (x) => { const i = x.info || {}; return `ม.${i.grade || ''}/${i.room || ''}${i.no ? ' เลขที่ ' + i.no : ''}`; };
@@ -24,7 +35,9 @@
     })();
     return loading;
   }
-  const forMe = () => (staff() ? list.filter((x) => x.status === 'submitted' || x.status === 'accepted') : []);
+  const waitsOnMe = (x) => (x.status === 'submitted' && handler(x)) || (x.status === 'accepted' && canHead(x))
+    || (x.status === 'affairs' && post('affairs_head')) || (x.status === 'deputy' && post('deputy_director')) || (x.status === 'issued' && handler(x));
+  const forMe = () => (staff() ? list.filter(waitsOnMe) : []);
 
   /* ---------- the forms (A4): ปค.13 = two identical halves (landscape), then the certificate (portrait) ---------- */
   const TH_DIGIT = (s) => String(s).replace(/[0-9]/g, (d) => '๐๑๒๓๔๕๖๗๘๙'[d]);
@@ -32,6 +45,7 @@
   const parts = (d) => { if (!d) return null; const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return { d: t.getUTCDate(), m: MONTHS[t.getUTCMonth()], y: t.getUTCFullYear() + 543 }; };
   const u = (v, w = '') => `<span class="u ${w}">${v ? esc(v) : '&nbsp;'}</span>`;
   const ck = (on) => `<b>${on ? '☑' : '☐'}</b>`;
+  const sig = (path) => (path ? `<span class="u w">${UI.picImg('cert-photos', path, 'class="pk-sign" alt="ลายมือชื่อ"')}</span>` : u('', 'w'));
   function pk13Half(x) {
     const i = x.info || {}, a = parts((x.at || '').slice(0, 10)) || {}, b = parts(x.birth_date) || {}, fs = (x.father || '').split(/\s+/), ms = (x.mother || '').split(/\s+/);
     const pass = x.score_pass === true, fail = x.score_pass === false;
@@ -45,14 +59,14 @@
       <p>มารดาชื่อ ${u(ms[0])} นามสกุล ${u(ms.slice(1).join(' '))}</p>
       <p>มีความประสงค์ขอใบรับรองความประพฤตินักเรียน เพื่อ ${u(x.purpose, 'w')}</p>
       <p class="i">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>
-      <p class="sg">ลงชื่อ ${u('', 'w')} นักเรียน<br>( ${u(nameOf(x), 'w')} )<br>เบอร์โทรศัพท์ ${u(x.phone, 'w')}<br>ต้องใช้ใบรับรองวันที่ ${u(x.need_date ? fmtDate(x.need_date) : '', 'w')}</p>
+      <p class="sg">ลงชื่อ ${sig(x.student_sign)} นักเรียน<br>( ${u(nameOf(x), 'w')} )<br>เบอร์โทรศัพท์ ${u(x.phone, 'w')}<br>ต้องใช้ใบรับรองวันที่ ${u(x.need_date ? fmtDate(x.need_date) : '', 'w')}</p>
       <p><b>ความเห็นของครูผู้ดำเนินการ</b></p>
       <p class="ck">${ck(pass)} ตรวจสอบแล้วนักเรียนมีคะแนนพฤติกรรมผ่านเกณฑ์</p>
       <p class="ck">${ck(fail)} ตรวจสอบแล้วนักเรียนมีคะแนนพฤติกรรม<u>ไม่ผ่านเกณฑ์</u> เนื่องจาก มีคะแนนพฤติกรรมเท่ากับ ${u(fail ? x.score : '')} คะแนน</p>
-      <p class="sg">ลงชื่อ ${u('', 'w')}<br>( ${u(x.issued_name || '', 'w')} )</p>
+      <p class="sg">ลงชื่อ ${sig(x.head_sign)}<br>( ${u(x.head_name || '', 'w')} )</p>
       <table class="pk13-t"><tr><th>ความเห็นของ<br>หัวหน้ากลุ่มบริหารกิจการนักเรียน</th><th>ความเห็นของครูปฏิบัติหน้าที่<br>รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</th></tr>
-        <tr><td>${ck(false)} เห็นควรอนุญาตให้ดำเนินการ<br>${ck(false)} ไม่เห็นควรอนุญาตให้ดำเนินการ<br>เนื่องจาก ${u('', 'w')}<br><br>ลงชื่อ ${u('', 'w')}<br>( ${esc(NAMES.head)} )</td>
-          <td>${ck(false)} อนุญาตให้ดำเนินการ<br>${ck(false)} ไม่อนุญาตให้ดำเนินการ เนื่องจาก<br>${u('', 'w')}<br><br>ลงชื่อ ${u('', 'w')}<br>( ${esc(NAMES.deputy)} )</td></tr></table></div>`;
+        <tr><td>${ck(x.affairs_ok === true)} เห็นควรอนุญาตให้ดำเนินการ<br>${ck(x.affairs_ok === false)} ไม่เห็นควรอนุญาตให้ดำเนินการ<br>เนื่องจาก ${u(x.affairs_ok === false ? x.affairs_note : '', 'w')}<br><br>ลงชื่อ ${sig(x.affairs_sign)}<br>( ${esc(x.affairs_name || NAMES.head)} )</td>
+          <td>${ck(x.deputy_ok === true)} อนุญาตให้ดำเนินการ<br>${ck(x.deputy_ok === false)} ไม่อนุญาตให้ดำเนินการ เนื่องจาก<br>${u(x.deputy_ok === false ? x.deputy_note : '', 'w')}<br><br>ลงชื่อ ${sig(x.deputy_sign)}<br>( ${esc(x.deputy_name || NAMES.deputy)} )</td></tr></table></div>`;
   }
   function certPage(x) {
     const i = x.info || {}, b = parts(x.birth_date) || {}, d = parts(x.issue_date) || parts(new Date(Date.now() + 7 * 36e5).toISOString()) || {};
@@ -71,23 +85,26 @@
       <p class="ctf-note">(ใบรับรองฉบับนี้มีอายุ ${TH_DIGIT(120)} วัน นับแต่วันที่ออกให้)</p></div>`;
   }
   const docs = (x) => ({ title: 'ปค.13 + หนังสือรับรองความประพฤติ · ' + nameOf(x),
-    html: `<div class="pk22 pk13">${pk13Half(x)}${pk13Half(x)}</div>${x.score_pass ? certPage(x) : ''}` });
+    html: `<div class="pk22 pk13">${pk13Half(x)}${pk13Half(x)}</div>${['issued', 'ready', 'done'].includes(x.status) ? certPage(x) : ''}` });
 
   /* ---------- one request: details + the next step ---------- */
   function view(id) {
     const x = list.find((y) => y.id === id); if (!x) return;
     const ro = Store.readOnly();
     const btn = (a, label, cls, ic) => `<button type="button" class="btn ${cls}" data-cert="${a}">${icon(ic, 'i16')}${label}</button>`;
+    const h = handler(x), rej = h ? [btn('reject', 'ไม่ผ่าน', 'ghost', 'circle-x')] : [], pr = (l) => btn('print', l, 'ghost', 'printer');
     const acts = ro ? [] : {
-      submitted: [btn('receive', 'รับคำร้อง', 'primary', 'inbox'), btn('reject', 'ไม่ผ่าน', 'ghost', 'circle-x')],
-      accepted: [btn('issue', 'สร้างหนังสือรับรองจากคำร้อง', 'primary', 'file-badge'), btn('reject', 'ไม่ผ่าน', 'ghost', 'circle-x')],
-      issued: [btn('print', 'พิมพ์ ปค.13 + หนังสือรับรอง', 'blue', 'printer'), ...(x.score_pass ? [btn('ready', 'เสร็จสิ้น (ผอ. ลงนามแล้ว)', 'green', 'circle-check')] : []), btn('issue', 'ตรวจคะแนนใหม่', 'ghost', 'refresh-cw'), btn('reject', 'ไม่ผ่าน', 'ghost', 'circle-x')],
-      ready: [btn('print', 'พิมพ์อีกครั้ง', 'ghost', 'printer'), btn('done', 'จบงาน (นักเรียนมารับแล้ว)', 'green', 'flag')],
-      done: [btn('print', 'พิมพ์อีกครั้ง', 'ghost', 'printer')],
+      submitted: h ? [btn('receive', 'รับรูปถ่าย · รับคำร้อง', 'primary', 'inbox'), ...rej] : [],
+      accepted: [...(canHead(x) ? [btn('opinion', 'ลงนามความเห็นครูผู้ดำเนินการ', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
+      affairs: [...(post('affairs_head') ? [btn('affairs', 'ลงนาม (หัวหน้ากลุ่มบริหารกิจการนักเรียน)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
+      deputy: [...(post('deputy_director') ? [btn('deputy', 'ลงนาม (รองผู้อำนวยการ)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
+      issued: [btn('print', 'พิมพ์ ปค.13 + หนังสือรับรอง', 'blue', 'printer'), ...(h ? [btn('ready', 'เสร็จสิ้น (ผอ. ลงนามแล้ว)', 'green', 'circle-check')] : []), ...rej],
+      ready: [pr('พิมพ์อีกครั้ง'), ...(h ? [btn('done', 'จบงาน (นักเรียนมารับแล้ว)', 'green', 'flag')] : [])],
+      done: [pr('พิมพ์อีกครั้ง')], rejected: [pr('ดู ปค.13')],
     }[x.status] || [];
     const log = (x.log || []).map((l) => `<div class="small">${fmtDate(l.at, true)} · ${esc(STEP[l.action] || l.action)}${l.by ? ' · ' + esc(l.by) : ''}${l.note ? ' · ' + esc(l.note) : ''}</div>`).join('');
-    const d = dialog({ title: 'คำร้องขอใบรับรองความประพฤติ (ปค.13)', size: 'lg', footer: `<button type="button" class="btn ghost" data-close>ปิด</button>${staff() && !ro ? `<button type="button" class="btn ghost" data-action="cert-delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}ลบ</button>` : ''}`,
-      body: `<div class="cert-view">${UI.picImg('cert-photos', x.photo, 'class="cert-photo" alt="รูปถ่ายนักเรียน"')}
+    const d = dialog({ title: 'คำร้องขอใบรับรองความประพฤติ (ปค.13)', size: 'lg', footer: `<button type="button" class="btn ghost" data-close>ปิด</button>${(certStaff() || role() === 'inspector') && !ro ? `<button type="button" class="btn ghost" data-action="cert-delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}ลบ</button>` : ''}`,
+      body: `<div class="cert-view">${x.photo ? UI.picImg('cert-photos', x.photo, 'class="cert-photo" alt="รูปถ่ายนักเรียน"') : '<div class="cert-photo cert-nophoto muted small">ยังไม่มีรูป<br>นักเรียนนำรูปจริงมาให้</div>'}
         <div class="grow"><h3 style="margin:0">${esc(nameOf(x))} ${badge(x.status)}</h3>
           <div class="muted">${esc(x.student_id)} · ${esc(klass(x))}</div>
           <dl class="kv"><dt>ยื่นเมื่อ</dt><dd>${fmtDate(x.at, true)}</dd><dt>วันเกิด</dt><dd>${fmtDate(x.birth_date)}</dd>
@@ -95,11 +112,20 @@
             <dt>ใช้เพื่อ</dt><dd>${esc(x.purpose)}</dd><dt>ต้องใช้วันที่</dt><dd>${x.need_date ? fmtDate(x.need_date) : '-'}</dd>
             <dt>เบอร์โทร</dt><dd>${UI.telLinks(x.phone)}</dd>
             ${x.score != null ? `<dt>คะแนนพฤติกรรม</dt><dd>${Number(x.score)} · ${x.score_pass ? '<span class="badge b-success">ผ่านเกณฑ์</span>' : '<span class="badge b-danger">ไม่ผ่านเกณฑ์</span>'}</dd>` : ''}
-            ${x.reject_note ? `<dt>เหตุผล</dt><dd>${esc(x.reject_note)}</dd>` : ''}</dl></div></div>
+            ${x.reject_note ? `<dt>เหตุผล</dt><dd>${esc(x.reject_note)}</dd>` : ''}
+            ${x.student_sign ? `<dt>ลายมือชื่อนักเรียน</dt><dd>${UI.picImg('cert-photos', x.student_sign, 'class="pk-sign" alt="ลายมือชื่อนักเรียน"')}</dd>` : ''}</dl></div></div>
         ${acts.length ? `<div class="actions" style="margin-top:12px;flex-wrap:wrap">${acts.join('')}</div>` : ''}
         <details style="margin-top:12px"><summary class="muted small">ขั้นตอนที่ผ่านมา</summary>${log}</details>` });
     UI.hydratePhotos(d.form);
     d.form.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => step(x, b.dataset.cert)));
+  }
+  // a file of this request (photo or a signature), copied to Drive like every picture
+  async function upload(x, kind, blob) {
+    const path = x.id + '/' + kind + '-' + Date.now().toString(36) + '.jpg'; // storage path, not HTML
+    const up = await Store.sb.storage.from('cert-photos').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw new Error('ส่งไฟล์ไม่สำเร็จ: ' + up.error.message);
+    Store.driveSync('cert-photos', path);
+    return path;
   }
   async function act(x, action, p = {}) {
     check(await Store.sb.rpc('cert_action', { p_id: x.id, p_action: action, p }));
@@ -111,18 +137,51 @@
     if (a === 'reject') return dialog({ title: 'คำร้องไม่ผ่าน', size: 'sm', submitLabel: 'บันทึกไม่ผ่าน', submitClass: 'accent',
       body: '<div class="field"><label>เหตุผล (นักเรียนเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required placeholder="เช่น รูปถ่ายไม่ใช่รูปนักเรียน แต่งกายไม่ถูกระเบียบ"></textarea></div>',
       onSubmit: async (v) => { await act(x, 'reject', { note: v.note.trim() }); toast('บันทึกแล้ว · นักเรียนเห็นเหตุผล'); } });
-    if (a === 'receive') {
-      if (!(await UI.confirm('ตรวจรูปถ่ายและข้อมูลแล้ว รับคำร้องนี้?', { title: 'รับคำร้อง', ok: 'รับคำร้อง', tone: 'info', html: `<p>${esc(nameOf(x))} · ${esc(klass(x))}</p><p class="muted small">นักเรียนได้แจ้งเตือน "ส่งคำร้องสำเร็จ" สถานะเป็นรอดำเนินการ</p>` }))) return;
-      await act(x, 'receive'); return toast('รับคำร้องแล้ว · รอดำเนินการ');
+    if (a === 'receive') { // the student brought a real photo: take / choose it here, then receive
+      const d = dialog({ title: 'รับรูปถ่าย · รับคำร้อง', submitLabel: 'รับคำร้อง', undo: false,
+        body: `<p style="margin-top:0"><b>${esc(nameOf(x))}</b> · ${esc(klass(x))}</p>
+          <div class="field full"><label>รูปถ่ายจริงที่นักเรียนนำมา (ชุดนักเรียน หน้าตรง) <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required>
+            <div class="muted small">ถ่ายรูปจากรูปที่นักเรียนนำมา หรือสแกนแล้วเลือกไฟล์ · ใช้ติดหนังสือรับรอง</div><img id="ct-prev" class="lf-big" alt="รูปที่จะใช้" hidden></div>`,
+        onSubmit: async (v, form) => {
+          const f = form.querySelector('[name=photo]').files[0];
+          if (!f) { toast('เพิ่มรูปถ่ายก่อน'); return false; }
+          const path = await upload(x, 'photo', await UI.shrinkImage(f, 900, 0.85));
+          await act(x, 'receive', { photo: path }); toast('รับคำร้องแล้ว · แจ้งหัวหน้าระดับให้ลงนาม');
+        } });
+      const inp = d.form.querySelector('[name=photo]'), prev = d.form.querySelector('#ct-prev');
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (prev.src) URL.revokeObjectURL(prev.src); prev.hidden = !f; if (f) prev.src = URL.createObjectURL(f); });
+      return;
     }
-    if (a === 'issue') {
-      const sc = check(await Store.sb.rpc('cert_score', { p_id: x.id })) || {};
+    if (a === 'opinion' || a === 'affairs' || a === 'deputy') {
+      const sc = a === 'opinion' ? (check(await Store.sb.rpc('cert_score', { p_id: x.id })) || {}) : null;
       const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-      return dialog({ title: 'สร้างหนังสือรับรองจากคำร้อง', submitLabel: 'สร้างและพิมพ์', undo: false,
-        body: `<div class="notice ${sc.pass ? 'success' : 'warn'}">${icon(sc.pass ? 'circle-check' : 'triangle-alert', 'i16')}<span>คะแนนพฤติกรรมภาคเรียน ${esc(sc.term || '')}: <b>${Number(sc.score)}</b> / ${Number(sc.base)} ·
-          ${sc.pass ? 'ผ่านเกณฑ์' : `<b>ไม่ผ่านเกณฑ์</b> (ต่ำกว่า ${Number(sc.alert)}) — พิมพ์ได้เฉพาะ ปค.13 เพื่อเสนอพิจารณา ไม่มีหนังสือรับรอง`}<br><span class="muted small">ระบบนับคะแนนจากบันทึกพฤติกรรมในฐานข้อมูล ไม่ต้องกรอกเอง</span></span></div>
-          <div class="field"><label>วันที่ออกหนังสือ</label><input class="input" type="date" name="issue_date" value="${today}" required></div>`,
-        onSubmit: async (v) => { const y = await act(x, 'issue', { issue_date: v.issue_date }); setTimeout(() => Apps.showReport(docs(y)), 60); } });
+      const who = { opinion: 'ครูผู้ดำเนินการ (หัวหน้าระดับ / รองหัวหน้าระดับ)', affairs: 'หัวหน้ากลุ่มบริหารกิจการนักเรียน', deputy: 'รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน' }[a];
+      const yes = a === 'deputy' ? 'อนุญาตให้ดำเนินการ' : 'เห็นควรอนุญาตให้ดำเนินการ', no = a === 'deputy' ? 'ไม่อนุญาตให้ดำเนินการ' : 'ไม่เห็นควรอนุญาตให้ดำเนินการ';
+      const before = [x.head_name && `ครูผู้ดำเนินการ: ${esc(x.head_name)} · คะแนน ${Number(x.score)} ${x.score_pass ? '(ผ่านเกณฑ์)' : '(<b>ไม่ผ่านเกณฑ์</b>)'}`,
+        x.affairs_name && `หัวหน้ากลุ่มฯ: ${esc(x.affairs_name)} · ${x.affairs_ok ? 'เห็นควรอนุญาต' : 'ไม่เห็นควร · ' + esc(x.affairs_note || '')}`].filter(Boolean).join('<br>');
+      let pad;
+      const d = dialog({ title: 'ลงนาม · ' + who, submitLabel: 'ลงนาม', undo: false,
+        body: `<p style="margin-top:0"><b>${esc(nameOf(x))}</b> · ${esc(klass(x))} · ใช้เพื่อ ${esc(x.purpose)}</p>
+          ${sc ? `<div class="notice ${sc.pass ? 'success' : 'warn'}">${icon(sc.pass ? 'circle-check' : 'triangle-alert', 'i16')}<span>คะแนนพฤติกรรมภาคเรียน ${esc(sc.term || '')}: <b>${Number(sc.score)}</b> / ${Number(sc.base)} ·
+            ${sc.pass ? 'ผ่านเกณฑ์' : `<b>ไม่ผ่านเกณฑ์</b> (ต่ำกว่า ${Number(sc.alert)})`}<br><span class="muted small">ระบบนับจากบันทึกพฤติกรรมและพิมพ์ลง ปค.13 ให้เอง</span></span></div>` : ''}
+          ${before ? `<div class="notice">${icon('info', 'i16')}<span>${before}</span></div>` : ''}
+          ${a !== 'opinion' ? `<div class="field full"><label>ความเห็น <span class="req">*</span></label>
+            <label class="check"><input type="radio" name="ok" value="1" required> ${yes}</label><label class="check"><input type="radio" name="ok" value="0"> ${no}</label></div>
+            <div class="field full"><label>เนื่องจาก (ต้องระบุเมื่อไม่อนุญาต)</label><input class="input" name="note" maxlength="300"></div>` : ''}
+          ${a === 'deputy' ? `<div class="field"><label>วันที่ออกหนังสือรับรอง</label><input class="input" type="date" name="issue_date" value="${today}"></div>` : ''}
+          ${LeaveApp.signField(' ' + who)}`,
+        onSubmit: async (v) => {
+          if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
+          const ok = a === 'opinion' ? null : v.ok === '1';
+          if (ok === false && (v.note || '').trim().length < 3) { toast('ระบุเหตุผลที่ไม่อนุญาต'); return false; }
+          const path = await upload(x, 'sign-' + (a === 'opinion' ? 'head' : a), await pad.blob());
+          const y = await act(x, a, { sign: path, ok, note: (v.note || '').trim(), issue_date: v.issue_date });
+          toast(a === 'opinion' ? 'ลงนามแล้ว · ส่งต่อหัวหน้ากลุ่มบริหารกิจการนักเรียน' : a === 'affairs' ? 'ลงนามแล้ว · ส่งต่อรองผู้อำนวยการ'
+            : ok ? 'อนุญาตแล้ว · พิมพ์ ปค.13 + หนังสือรับรองเสนอผู้อำนวยการ' : 'ไม่อนุญาต · แจ้งนักเรียนแล้ว');
+          if (a === 'deputy' && ok) setTimeout(() => Apps.showReport(docs(y)), 60);
+        } });
+      pad = LeaveApp.signPad(d.form);
+      return;
     }
     if (a === 'ready') {
       if (!(await UI.confirm('ผู้อำนวยการลงนามหนังสือรับรองแล้ว?', { title: 'เสร็จสิ้น', ok: 'เสร็จสิ้น · แจ้งนักเรียนมารับ', tone: 'info' }))) return;
@@ -150,21 +209,21 @@
       const base = '#/apps/cert', by = (...s) => list.filter((x) => s.includes(x.status));
       const tab = q.tab || (by('submitted').length ? 'new' : 'work');
       const cards = `<div class="grid g4">
-        ${Apps.stat('inbox', 'รอรับคำร้อง', by('submitted').length, 'คำร้อง', 'amber', 'นักเรียนส่งแล้ว', `${base}?tab=new`)}
-        ${Apps.stat('hourglass', 'รอดำเนินการ', by('accepted', 'issued').length, 'คำร้อง', '', 'สร้างหนังสือ / รอ ผอ. ลงนาม', `${base}?tab=work`)}
+        ${Apps.stat('inbox', 'รอรับรูป / รับคำร้อง', by('submitted').length, 'คำร้อง', 'amber', 'นักเรียนยื่นแล้ว', `${base}?tab=new`)}
+        ${Apps.stat('hourglass', 'รอลงนาม / พิมพ์', by('accepted', 'affairs', 'deputy', 'issued').length, 'คำร้อง', '', `รอคุณ ${forMe().filter((x) => x.status !== 'submitted').length}`, `${base}?tab=work`)}
         ${Apps.stat('package-check', 'รอมารับ', by('ready').length, 'ฉบับ', 'green', 'แจ้งนักเรียนแล้ว', `${base}?tab=ready`)}
         ${Apps.stat('flag', 'จบงานแล้ว', by('done').length, 'ฉบับ', '', 'ภายใน 500 คำร้องล่าสุด', `${base}?tab=done`)}</div>`;
-      const tabs = Apps.tabsBar([['new', `รอรับคำร้อง (${by('submitted').length})`], ['work', 'รอดำเนินการ'], ['ready', 'รอมารับ'], ['done', 'ประวัติ']], tab, base);
+      const tabs = Apps.tabsBar([['new', `รอรับคำร้อง (${by('submitted').length})`], ['work', 'รอลงนาม / พิมพ์'], ['ready', 'รอมารับ'], ['done', 'ประวัติ']], tab, base);
       let html;
       if (tab === 'trash') html = Apps.trashView('cert', 'คำร้องขอใบรับรองความประพฤติ');
-      else if (tab === 'new') html = `<div class="notice">${icon('info', 'i16')}<span>ตรวจรูปถ่ายและข้อมูลที่นักเรียนส่ง แล้วกด <b>รับคำร้อง</b> (นักเรียนได้แจ้งเตือนว่าส่งสำเร็จ) หรือ <b>ไม่ผ่าน</b> พร้อมเหตุผล</span></div>` + rowsHtml(by('submitted'), 'ไม่มีคำร้องรอรับ');
-      else if (tab === 'work') html = `<div class="notice">${icon('info', 'i16')}<span>กด <b>สร้างหนังสือรับรองจากคำร้อง</b> ระบบตรวจคะแนนพฤติกรรมให้ แล้วพิมพ์ ปค.13 + หนังสือรับรองเสนอ ผอ. · ลงนามแล้วกด <b>เสร็จสิ้น</b> นักเรียนจะได้แจ้งเตือนให้มารับ</span></div>` + rowsHtml(by('accepted', 'issued'), 'ไม่มีคำร้องรอดำเนินการ');
+      else if (tab === 'new') html = `<div class="notice">${icon('info', 'i16')}<span>นักเรียนยื่นและเซ็นแล้ว นำรูปถ่ายจริงมาให้ · กด <b>เปิด</b> → <b>รับรูปถ่าย · รับคำร้อง</b> (ถ่าย / เลือกรูป) แล้วหัวหน้าระดับของนักเรียนจะได้แจ้งเตือนให้ลงนาม</span></div>` + rowsHtml(by('submitted'), 'ไม่มีคำร้องรอรับ');
+      else if (tab === 'work') html = `<div class="notice">${icon('info', 'i16')}<span>ลงนามบนจอตามลำดับ: หัวหน้าระดับ / รอง (ครูผู้ดำเนินการ) → หัวหน้ากลุ่มบริหารกิจการนักเรียน → รองผู้อำนวยการ · อนุญาตแล้วพิมพ์ ปค.13 + หนังสือรับรองเสนอ ผอ. · ลงนามแล้วกด <b>เสร็จสิ้น</b> นักเรียนจะได้แจ้งเตือนให้มารับ</span></div>` + rowsHtml(by('accepted', 'affairs', 'deputy', 'issued'), 'ไม่มีคำร้องรอลงนาม');
       else if (tab === 'ready') html = `<div class="notice">${icon('info', 'i16')}<span>นักเรียนมารับแล้ว กด <b>จบงาน</b></span></div>` + rowsHtml(by('ready'), 'ไม่มีหนังสือรอมารับ');
       else html = rowsHtml(by('done', 'rejected', 'cancelled'), 'ยังไม่มีประวัติ');
       return { title: this.name, html: cards + tabs + html,
         after: () => { document.querySelectorAll('#content [data-cert-open]').forEach((b) => b.addEventListener('click', () => view(b.dataset.certOpen))); } };
     },
   };
-  window.CertApp = { STATUS, load, forMe, staff, view, loaded: () => loaded, _test: { pk13Half, certPage, docs, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
+  window.CertApp = { STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
   Apps.all.push(app);
 })();

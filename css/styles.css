@@ -1604,3 +1604,4 @@ td>.sr-tel{margin-top:0}
 .ctf .ctf-note{text-align:center;margin-top:12mm}
 .rp-preview:has(.ctf){overflow:auto}
 @media (max-width:900px){.rp-preview .ctf{width:auto;min-height:0;padding:16px;font-size:14px}.rp-preview .ctf .ctf-date,.rp-preview .ctf .ctf-dir{margin-left:0}}
+.cert-nophoto{display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed var(--line);border-radius:8px}

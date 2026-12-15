@@ -1040,7 +1040,13 @@ const tests = {
     assert.ok(!/<script>|<b>ก<\/b>|<i>พ่อ|ครู<b>/.test(d.html), 'escaped');
     assert.match(d.html, /class="pk22 pk13"/); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
     assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.match(d.html, /data-pic="cert-photos:c1\/photo-a\.jpg"/);
-    assert.ok(!/class="ctf"/.test(C.docs({ ...x, score_pass: false, score: 55 }).html), 'no certificate when the score failed');
+    assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'deputy', score_pass: false, score: 55 }).html), 'no certificate before the deputy director allows');
+    assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'rejected' }).html), 'no certificate when not allowed');
+    // round 2: every line signed on screen; signatures are files (data-pic), names of who signed, ticks from the decisions
+    const sg = C.docs({ ...x, student_sign: 'c1/sign-student-a.jpg', head_sign: 'c1/sign-head-a.jpg', head_name: 'หัวหน้า<b>', affairs_ok: false, affairs_note: 'เหตุ<i>', affairs_sign: 'c1/sign-affairs-a.jpg', affairs_name: 'ก', deputy_ok: true, deputy_sign: 'c1/sign-deputy-a.jpg' }).html;
+    for (const k of ['student', 'head', 'affairs', 'deputy']) assert.match(sg, new RegExp('data-pic="cert-photos:c1/sign-' + k + '-a\\.jpg"'), k);
+    assert.ok(!/หัวหน้า<b>|เหตุ<i>/.test(sg), 'signer names / notes escaped');
+    assert.match(sg, /☑<\/b> ไม่เห็นควรอนุญาตให้ดำเนินการ/); assert.match(sg, /☑<\/b> อนุญาตให้ดำเนินการ/);
     assert.match(C.docs({ ...x, score_pass: false, score: 55 }).html, /เท่ากับ <span class="u ">55<\/span>/);
     const P = ctx.Parent._test;
     P.set([], [], [{ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 3, room: 2 }], [], null, [], []);
