@@ -43,7 +43,7 @@
 
   // one item as a picture tile; tap = details + the next step
   const tile = (x) => `<button type="button" class="lf-tile" data-lf="${esc(x.id)}">
-      ${UI.picImg('lost-photos', x.photo, `alt="${esc(CATS[x.category] || '')}" loading="lazy"`)}
+      ${UI.thumbImg('lost-photos', x.photo, `alt="${esc(CATS[x.category] || '')}" loading="lazy"`)}
       <span class="lf-cap"><b>${esc(CATS[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span>
       <span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span>${badge(x.status)}</span></button>`;
   const grid = (l, msg) => (l.length ? `<div class="lf-grid">${l.map(tile).join('')}</div>` : empty(msg, 'package-search'));
@@ -70,7 +70,7 @@
   // the gallery for teachers outside ห้องปกครอง = the student view (no place, cash hidden)
   const gLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : CATS[x.category] || '');
   const gGrid = (l) => (l.length ? `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-lg="${esc(x.id)}">${x.category === 'cash'
-    ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+    ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.thumbImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
     <span class="lf-cap"><b>${esc(gLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span></span></button>`).join('')}</div>`
     : empty('ยังไม่มีของที่รอเจ้าของ', 'package-search'));
   function bindGallery(root) {
@@ -162,6 +162,7 @@
         if (!(v.place || '').trim()) { toast('ระบุสถานที่ที่พบของ'); return false; }
         const id = crypto.randomUUID(), path = `${id}/found-${Date.now().toString(36)}.jpg`;
         check(await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
+        await Store.sb.storage.from('lost-photos').upload(UI.thumbPath(path), await UI.shrinkImage(f, 400, 0.8), { contentType: 'image/jpeg' }); // small copy for the tiles; a failure keeps the full photo
         check(await Store.sb.rpc('lost_staff_found', { p: { id, photo: path, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } }));
         Store.driveSync('lost-photos', path); // Drive copy, like every picture
         await load(); if (window.Bell) Bell.update(); App.render();
@@ -175,7 +176,7 @@
   function handBack(x) {
     let who = null;
     const dlg = dialog({ title: 'บันทึกการรับสิ่งของคืน', submitLabel: 'ยืนยันการรับของคืน', submitClass: 'accent',
-      body: `<div class="lf-mini">${UI.picImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(CATS[x.category] || '')}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
+      body: `<div class="lf-mini">${UI.thumbImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(CATS[x.category] || '')}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
         <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
         <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
         <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div></div>

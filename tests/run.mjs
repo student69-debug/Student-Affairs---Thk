@@ -1032,6 +1032,18 @@ const tests = {
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
   },
+  'lost & found small copies (15 Dec 2026): tiles ask for the 400 px copy and fall back to the full photo; big views and return photos stay full': () => {
+    assert.equal(UI.thumbPath('a1/found-kz9.jpg'), 'a1/found-kz9-t.jpg');
+    assert.equal(UI.thumbPath('a1/return-kz9.jpg'), 'a1/return-kz9.jpg', 'return photos have no small copy');
+    const h = UI.thumbImg('lost-photos', 'a1/found-kz9.jpg', 'alt=""');
+    assert.match(h, /data-pic="lost-photos:a1\/found-kz9-t\.jpg"/); assert.match(h, /data-pic-alt="a1\/found-kz9\.jpg"/);
+    assert.ok(!UI.thumbImg('lost-photos', 'x/"><b>.jpg').includes('<b>'), 'escaped');
+    assert.equal(UI.thumbImg('lost-photos', ''), '');
+    for (const f of ['lost.js', 'parent.js']) assert.match(read(f), /upload\(UI\.thumbPath\(path\), await UI\.shrinkImage\(f, 400/, f + ' uploads the small copy');
+    assert.match(read('lost.js'), /lf-big" alt="รูปสิ่งของที่เก็บได้"/, 'the item window keeps the full photo');
+    const sql = fs.readFileSync(new URL('../../db/migrations/20261215120000_lost_thumbs.sql', import.meta.url), 'utf8');
+    assert.match(sql, /\(-t\)\?/); assert.match(sql, /not copied to Drive/);
+  },
   'parent bell: decided requests of the last 7 days and finished ปค.03, each once until opened': () => {
     const T = ctx.Parent._test, day = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     const keep = ctx.localStorage, mem = new Map();
@@ -1658,7 +1670,7 @@ const tests = {
     const x = { id: 'a1', category: 'phone', found_date: '2026-12-04', found_time: '10:30:00', place: '<img src=x>โรงอาหาร', detail: '<script>', status: 'stored', photo: 'a1/found-1.jpg' };
     assert.ok(T.match(x, { cat: 'phone', from: '2026-12-01', to: '2026-12-04', place: 'โรงอาหาร' }));
     assert.ok(!T.match(x, { cat: 'keys' })); assert.ok(!T.match(x, { from: '2026-12-05' })); assert.ok(!T.match(x, { place: 'สนาม' }));
-    const h = T.tile(x); assert.ok(!h.includes('<img src=x>')); assert.match(h, /data-pic="lost-photos:a1\/found-1.jpg"/);
+    const h = T.tile(x); assert.ok(!h.includes('<img src=x>')); assert.match(h, /data-pic="lost-photos:a1\/found-1-t.jpg" data-pic-alt="a1\/found-1.jpg"/);
     T.set([x, { ...x, id: 'b', status: 'submitted' }, { ...x, id: 'c', status: 'claimed' }]);
     assert.equal(L.forMe().length, 1); // 8 Dec 2026: only items waiting to be received (no online claims)
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; assert.equal(L.forMe().length, 0);

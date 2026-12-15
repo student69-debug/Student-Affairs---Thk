@@ -305,8 +305,18 @@
     for (const [b, list] of Object.entries(byBucket)) {
       try { const m = await Store.signedUrls(b, list.map(([, p]) => p)); list.forEach(([i, p]) => { const u = m.get(p); if (u) i.src = u; }); } catch (e) { /* stays empty */ }
     }
+    // a small copy that does not exist (items filed before small copies were made) -> the full picture: <img data-pic-alt="path">
+    const alts = pics.filter((i) => !i.src && i.dataset.picAlt);
+    if (alts.length) {
+      const b = alts[0].dataset.pic.split(':')[0];
+      try { const m = await Store.signedUrls(b, alts.map((i) => i.dataset.picAlt)); alts.forEach((i) => { const u = m.get(i.dataset.picAlt); if (u) i.src = u; }); } catch (e) { /* stays empty */ }
+    }
   }
   // a stored picture value: a file path in a private bucket (since 28 Nov 2026) or an old data URL kept in the row
+  // lost & found tiles (15 Dec 2026: 29 items viewed 1,139 times = 238 MB of full pictures in one morning): a 400 px copy
+  // "<id>/found-x-t.jpg" is uploaded beside each new photo; the tile shows it, older items fall back to the full photo
+  const thumbPath = (p) => String(p || '').replace(/(\/found-[a-z0-9]+)\.jpg$/, '$1-t.jpg');
+  const thumbImg = (bucket, v, attrs = '') => (!v || thumbPath(v) === v ? picImg(bucket, v, attrs) : `<img data-pic="${esc(bucket + ':' + thumbPath(v))}" data-pic-alt="${esc(v)}" ${attrs}>`);
   const picImg = (bucket, v, attrs = '') => (!v ? '' : /^data:image\/(jpeg|png);base64,/.test(v) ? `<img src="${esc(v)}" ${attrs}>` : `<img data-pic="${esc(bucket + ':' + v)}" ${attrs}>`);
   // a staff member: the initial, with their own photo on top once its signed link arrives (no photo = the initial stays)
   const staffInitial = (n) => String(n || '?').replace(/^(นาย|นางสาว|นาง|ครู|ดร\.|ว่าที่ร้อยตรี(หญิง)?)\s*/, '').trim().charAt(0) || '?';
@@ -496,5 +506,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, phoneOf, phoneLine, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, phoneOf, phoneLine, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, thumbImg, thumbPath, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();

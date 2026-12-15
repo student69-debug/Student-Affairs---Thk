@@ -409,7 +409,7 @@
   // 8 Dec 2026: found cash never shows a picture or amount to students (the database leaves photo / detail out too)
   const lfLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : LC()[x.category] || '');
   const LF_WARN = `<div class="notice danger lf-warn">${icon('alert-triangle', 'i16')}<span><b>ประกาศสำคัญ :</b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี</span></div>`;
-  const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${x.category === 'cash' ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.picImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
+  const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${x.category === 'cash' ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.thumbImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
     <span class="lf-cap"><b>${esc(lfLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span></span></button>`).join('')}</div>`; // no place for students (user, 9 Dec 2026: staff only)
   // no pictures on the page itself (user, 11 Dec 2026: "ยังไม่ต้องโชว์รูปในหน้าแรก ให้โชว์ก็ต่อเมื่อนักเรียนกดเมนู ของหายได้คืน"): the gallery opens from the buttons
   function lostCard() {
@@ -452,6 +452,7 @@
         const id = crypto.randomUUID(), path = `${id}/found-${Date.now().toString(36)}.jpg`;
         const up = await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' });
         if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+        await Store.sb.storage.from('lost-photos').upload(UI.thumbPath(path), await UI.shrinkImage(f, 400, 0.8), { contentType: 'image/jpeg' }); // small copy for the tiles; a failure keeps the full photo
         const r = await Store.sb.rpc('lost_found_save', { p: { id, photo: path, student_id: v.student_id || me[0].id, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } });
         if (r.error) throw new Error(r.error.message);
         Store.driveSync('lost-photos', path); // Drive copy, like every picture
