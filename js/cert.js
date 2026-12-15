@@ -57,7 +57,7 @@
   function certPage(x) {
     const i = x.info || {}, b = parts(x.birth_date) || {}, d = parts(x.issue_date) || parts(new Date(Date.now() + 7 * 36e5).toISOString()) || {};
     const [term, year] = String(x.issue_term || x.term || '/').split('/');
-    return `<div class="ctf"><img class="ctf-garuda" src="img/garuda.png?v=20261215j" alt="" onerror="this.remove()">
+    return `<div class="ctf"><img class="ctf-garuda" src="img/garuda.png?v=20261215k" alt="" onerror="this.remove()">
       <h1>หนังสือรับรองความประพฤติ</h1>
       <p class="i">หนังสือรับรองฉบับนี้ให้ไว้เพื่อแสดงว่า <b>${esc(nameOf(x))}</b> เลขประจำตัว ${esc(TH_DIGIT(x.student_id))}
         เกิดวันที่ ${esc(TH_DIGIT(b.d || ''))} เดือน ${esc(b.m || '')} พ.ศ.${esc(TH_DIGIT(b.y || ''))} บิดาชื่อ ${esc(x.father || '-')} มารดาชื่อ ${esc(x.mother || '-')}
