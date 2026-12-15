@@ -106,6 +106,7 @@
     if ('score' in c) q.push(b(`data-pv-score="${esc(c.id)}"`, 'award', 'คะแนน / พฤติกรรม'));
     q.push(b(`data-pv-care="${esc(c.id)}"`, 'heart-handshake', 'ดูแลช่วยเหลือ'));
     if (pinOpen(c)) q.push(b(`data-pv-pin="${esc(c.id)}"`, 'map-pin', 'พิกัดบ้าน'));
+    if (certMe(c)) q.push(b(`data-pv-cert="${esc(c.id)}"`, 'file-badge', 'ขอใบรับรองความประพฤติ'));
     if (first && lost) q.push(b('data-pv-lf="found"', 'hand-helping', 'เก็บของได้'), b('data-pv-lost', 'package-search', 'ของหายได้คืน'));
     return `<div class="m-quick pv-quick" aria-label="ทางลัด">${q.join('')}</div>`;
   }
@@ -164,6 +165,7 @@
     parts.push(nurseCard(c));
     parts.push(inquiryCard(c));
     parts.push(pkCard(c));
+    parts.push(certCard(c));
     return `<section class="pv-child">${parts.join('')}</section>`;
   }
 
@@ -214,6 +216,64 @@
         } });
       const inp = document.querySelector('#dialog-root [name=photo]'), prev = document.getElementById('pk-prev');
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) { prev.src = URL.createObjectURL(f); prev.hidden = false; } });
+    }));
+  }
+
+  /* ---- คำร้องขอใบรับรองความประพฤติ ปค.13 (15 Dec 2026): file with a photo, follow the status until collected ---- */
+  let cert = null; // { me: [{id, father, mother, phone}], list: [...] } from parent_cert_list; null = app off / failed
+  const CERT_ST = { submitted: ['b-warning', 'ส่งแล้ว · รอครูรับคำร้อง'], accepted: ['b-info', 'ส่งคำร้องสำเร็จ · รอดำเนินการ'], issued: ['b-info', 'รอผู้อำนวยการลงนาม'],
+    ready: ['b-success', 'หนังสือรับรองพร้อมแล้ว · มาติดต่อรับที่ห้องปกครอง'], done: ['b-neutral', 'รับแล้ว · เสร็จสิ้น'], rejected: ['b-danger', 'ไม่ผ่าน'], cancelled: ['b-neutral', 'ยกเลิกแล้ว'] };
+  const certMe = (c) => (cert && can('cert', c) ? (cert.me || []).find((m) => m.id === c.id) : null);
+  function certCard(c) {
+    const me = certMe(c), l = ((cert && cert.list) || []).filter((x) => x.student_id === c.id);
+    if (!me && !l.length) return '';
+    const open = l.some((x) => ['submitted', 'accepted', 'issued'].includes(x.status));
+    return `<div class="card" id="pv-cert-${esc(c.id)}"><div class="card-head"><h3>${icon('file-badge', 'i16')} ใบรับรองความประพฤติ (ปค.13)</h3>
+      ${me && !open ? `<button class="btn primary sm" data-pv-cert="${esc(c.id)}">${icon('plus', 'i16')}ยื่นคำร้อง</button>` : ''}</div>
+      ${l.length ? `<div class="list">${l.slice(0, 5).map((x) => { const st = CERT_ST[x.status] || CERT_ST.submitted;
+        return `<div class="list-row" id="pv-ct-${esc(x.id)}"><div class="grow"><div class="t">${esc(x.purpose)}</div>
+          <div class="s">ยื่นเมื่อ ${fmtDate(x.at, true)}${x.need_date ? ' · ต้องใช้ ' + fmtDate(x.need_date) : ''}</div>
+          <div class="small"><span class="badge ${st[0]}">${st[1]}</span></div>${x.status === 'rejected' && x.reject_note ? `<div class="small">เหตุผล: ${esc(x.reject_note)}</div>` : ''}</div>
+          ${x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-certx="${esc(x.id)}">ยกเลิก</button>` : ''}</div>`; }).join('')}</div>`
+        : `<div class="card-body muted small">ต้องการใบรับรองความประพฤติ กด "ยื่นคำร้อง" แนบรูปถ่ายชุดนักเรียน แล้วรอครูรับคำร้อง</div>`}</div>`;
+  }
+  function openCert(id, gate) {
+    const c = kid(id), me = c && certMe(c); if (!me) return;
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const d = UI.dialog({ title: 'คำร้องขอใบรับรองความประพฤติ (ปค.13)', size: 'lg', submitLabel: 'ส่งคำร้อง',
+      body: `<div class="form-grid"><div class="field full"><div class="notice">${icon('info', 'i16')}<span>${esc(c.prefix + c.first + ' ' + c.last)} · ม.${esc(c.grade)}/${esc(c.room)} · กรอกแล้วกดส่ง ครูตรวจรูปและกด "รับคำร้อง" จึงถือว่าส่งสำเร็จ</span></div></div>
+        <div class="field full"><label>ขอใบรับรองเพื่อ <span class="req">*</span></label><input class="input" name="purpose" list="pv-cert-why" maxlength="300" required placeholder="เช่น สมัครเรียนต่อ ม.4 / สมัครทุนการศึกษา">
+          <datalist id="pv-cert-why"><option value="สมัครเรียนต่อ"><option value="สมัครทุนการศึกษา"><option value="สมัครงาน"><option value="ย้ายสถานศึกษา"><option value="ประกอบการขอรับรางวัล"></datalist></div>
+        <div class="field"><label>วันเกิดนักเรียน <span class="req">*</span></label><input class="input" type="date" name="birth_date" max="${today}" required></div>
+        <div class="field"><label>ต้องใช้ใบรับรองวันที่</label><input class="input" type="date" name="need_date" min="${today}"></div>
+        <div class="field"><label>ชื่อ-นามสกุลบิดา</label><input class="input" name="father" maxlength="120" value="${esc(me.father || '')}"></div>
+        <div class="field"><label>ชื่อ-นามสกุลมารดา</label><input class="input" name="mother" maxlength="120" value="${esc(me.mother || '')}"></div>
+        <div class="field"><label>เบอร์โทรศัพท์ที่ติดต่อได้ <span class="req">*</span></label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', me.phone || ''))}" required></div>
+        <div class="field full"><label>รูปถ่ายนักเรียน (ชุดนักเรียน หน้าตรง) <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required>
+          <div class="muted small">ใช้ติดหนังสือรับรอง · ถ่ายใหม่หรือเลือกจากคลังรูปภาพก็ได้</div><img id="pv-cert-prev" class="lf-big" alt="รูปที่จะส่ง" hidden></div></div>`,
+      onSubmit: async (v, form) => {
+        const f = form.querySelector('[name=photo]').files[0];
+        if (!f) { UI.toast('แนบรูปถ่ายก่อนส่ง'); return false; }
+        const rid = crypto.randomUUID(), path = `${rid}/photo-${Date.now().toString(36)}.jpg`;
+        const up = await Store.sb.storage.from('cert-photos').upload(path, await UI.shrinkImage(f, 900, 0.85), { contentType: 'image/jpeg' });
+        if (up.error) throw new Error('ส่งรูปไม่สำเร็จ: ' + up.error.message);
+        const r = await Store.sb.rpc('parent_cert_save', { p: { id: rid, student_id: id, purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
+          father: v.father.trim(), mother: v.mother.trim(), phone: UI.numValue('phone', v.phone), photo: path } });
+        if (r.error) throw new Error(r.error.message);
+        Store.driveSync('cert-photos', path); // Drive copy, like every picture
+        UI.toast('ส่งคำร้องแล้ว · รอครูรับคำร้อง');
+        setTimeout(() => render(gate, true), 50);
+      } });
+    const inp = d.form.querySelector('[name=photo]'), prev = d.form.querySelector('#pv-cert-prev');
+    inp.addEventListener('change', () => { const f = inp.files[0]; if (prev.src) URL.revokeObjectURL(prev.src); prev.hidden = !f; if (f) prev.src = URL.createObjectURL(f); });
+  }
+  function bindCert(root, gate) {
+    root.querySelectorAll('[data-pv-cert]').forEach((b) => b.addEventListener('click', () => openCert(b.dataset.pvCert, gate)));
+    root.querySelectorAll('[data-pv-certx]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await UI.confirm('ยกเลิกคำร้องนี้?', { title: 'ยกเลิกคำร้อง', ok: 'ยกเลิกคำร้อง', cancel: 'ไม่ใช่', tone: 'warn' }))) return;
+      const r = await Store.sb.rpc('cert_action', { p_id: b.dataset.pvCertx, p_action: 'cancel', p: {} });
+      if (r.error) return UI.toast(r.error.message, 'error');
+      UI.toast('ยกเลิกแล้ว'); render(gate, true);
     }));
   }
 
@@ -549,6 +609,9 @@
       (x.tasks || []).filter((t) => PK_NEWS[t.status] && m['pk:' + t.id] !== t.status).forEach((t) => out.push({ key: 'pk:' + t.id, val: t.status, ic: 'calendar-check', text: `${PK_KIND[t.kind] || ''} วันที่ ${fmtDate(t.day)}: ${PK_NEWS[t.status]}`, target: 'pv-pk-' + t.id }));
     });
     polls.forEach((p) => students.filter((c) => !pollAns(p, c.id)).forEach((c) => { if (!m['pl:' + p.id + ':' + c.id]) out.push({ key: 'pl:' + p.id + ':' + c.id, val: 1, ic: 'clipboard-list', text: `แบบสำรวจรอตอบ: ${p.title}${students.length > 1 ? ' · ' + (c.first || '') : ''}`, target: 'pv-pl-' + p.id }); }));
+    const CT_NEWS = { accepted: 'ส่งคำร้องสำเร็จ · รอดำเนินการ', ready: 'หนังสือรับรองพร้อมแล้ว · มาติดต่อรับที่ห้องปกครอง', rejected: 'คำร้องไม่ผ่าน · ดูเหตุผล' };
+    ((cert && cert.list) || []).filter((x) => CT_NEWS[x.status] && m['ct:' + x.id] !== x.status)
+      .forEach((x) => out.push({ key: 'ct:' + x.id, val: x.status, ic: 'file-badge', text: `ใบรับรองความประพฤติ: ${CT_NEWS[x.status]}`, target: 'pv-ct-' + x.id }));
     inquiries.filter((x) => !m['iq:' + x.id]).forEach((x) => out.push({ key: 'iq:' + x.id, val: 1, ic: 'file-text', text: `บันทึกการสอบสวน (ปค.03) เสร็จแล้ว · ${x.topic || ''}`, target: 'pv-iq-' + x.id }));
     return out;
   }
@@ -613,7 +676,7 @@
   function fromBundle(b) {
     const part = (k, bad) => (b._err[k] ? bad : b[k] || bad);
     return [b._err.view ? { error: b._err.view } : b.view, part('leaves', []), part('nurse', []), part('pk04', []), part('inquiries', []),
-      part('lost', null), part('polls', []), part('seen', null), part('home_pin', null), part('apps', null)];
+      part('lost', null), part('polls', []), part('seen', null), part('home_pin', null), part('apps', null), part('cert', null)];
   }
   async function render(gate, quiet) {
     lastGate = gate;
@@ -630,8 +693,8 @@
     // one request for all ten (15 Dec 2026: ~1,080 loads in one morning = ~11,900 requests); a part that failed in the
     // database falls back like its own call did; an older database without parent_bundle uses the ten calls below
     const b = await Store.sb.rpc('parent_bundle').then((r) => (!r.error && r.data && r.data._err ? r.data : null), () => null);
-    if (b) [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = fromBundle(b);
-    else [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = await Promise.all([
+    if (b) [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps, cert] = fromBundle(b);
+    else [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps, cert] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
@@ -642,6 +705,7 @@
       rpc('pv_bell_seen', null),
       rpc('parent_home_pin', null), // null = failed / old database: no home-pin shortcut
       rpc('parent_apps', null),
+      rpc('parent_cert_list', null),
     ]);
     mergeSeen(seenSrv);
     if (v && v.error) {
@@ -670,6 +734,7 @@
     bindLeave(document.getElementById('gate'), gate);
     bindLost(document.getElementById('gate'), gate);
     bindPk(document.getElementById('gate'), gate);
+    bindCert(document.getElementById('gate'), gate);
     bindPoll(document.getElementById('gate'));
     pvBell(document.getElementById('gate'));
     bindTabs(document.getElementById('gate'));
@@ -678,5 +743,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { fromBundle, childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, setApps: (a) => { pvApps = a; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { fromBundle, childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, setApps: (a) => { pvApps = a; }, setCert: (x) => { cert = x; }, certCard, pkCard, leaveCard } };
 })();

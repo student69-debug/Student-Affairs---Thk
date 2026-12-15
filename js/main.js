@@ -72,6 +72,8 @@
   const flagOn = () => window.FlagApp && Store.s.apps.flag !== false && Store.appOk('flag');
   const lostOn = () => window.LostApp && Store.s.apps.lost !== false && Store.appOk('lost') && LostApp.staff();
   let lostSeen = null;
+  const certOn = () => window.CertApp && Store.s.apps.cert !== false && Store.appOk('cert') && CertApp.staff();
+  let certSeen = null;
   function bellItems() {
     const out = [];
     if (cctvOn()) {
@@ -85,6 +87,11 @@
       const s = LostApp.forMe().filter((x) => x.status === 'submitted').length, c = LostApp.forMe().filter((x) => x.status === 'claimed').length;
       if (s) out.push(['inbox', `นักเรียนนำของที่เก็บได้มาส่ง รอคุณรับของ ${s} ชิ้น`, '#/apps/lost?tab=receive', s]);
       if (c) out.push(['hand', `นักเรียนขอรับของคืน ${c} ชิ้น`, '#/apps/lost?tab=claims', c]);
+    }
+    if (certOn()) { // ใบรับรองความประพฤติ ปค.13 (15 Dec 2026): requests to receive, and received ones waiting for the certificate
+      const s = CertApp.forMe().filter((x) => x.status === 'submitted').length, a = CertApp.forMe().filter((x) => x.status === 'accepted').length;
+      if (s) out.push(['file-badge', `คำร้องขอใบรับรองความประพฤติรอรับ ${s} คำร้อง`, '#/apps/cert?tab=new', s]);
+      if (a) out.push(['file-pen-line', `คำร้องขอใบรับรองรอสร้างหนังสือ ${a} คำร้อง`, '#/apps/cert?tab=work', a]);
     }
     if (window.LeaveApp && Store.s.apps.leave !== false && Store.appOk('leave')) { const n = LeaveApp.forMe().length; if (n) out.push(['door-open', `คำขอออกนอกโรงเรียนรอคุณ ${n} รายการ`, '#/apps/leave?tab=list&who=me', n]); }
     if (window.DisciplineApp && Store.s.apps.discipline !== false && Store.appOk('discipline')) { const n = DisciplineApp.forMe().length; if (n) out.push(['shirt', `ผลตรวจระเบียบวินัยรอคุณตรวจสอบ ${n} ห้อง`, '#/apps/discipline?tab=review', n]); }
@@ -107,7 +114,7 @@
   }
   // inbox (user, 30 Nov 2026: a push arrived but the bell was empty): every notification this person received, 30 days
   let notices = [], noticeIds = null;
-  let lostNews = false, cctvNews = false, inqNews = false, pollNews = false, flagNews = false;
+  let lostNews = false, cctvNews = false, inqNews = false, pollNews = false, flagNews = false, certNews = false;
   async function checkNotices(first) {
     if (!first && document.hidden) return;
     let l; try { l = await Store.notices(); } catch (e) { return; }
@@ -118,6 +125,7 @@
     if (fresh.some((x) => /^poll/.test(x.tag || ''))) pollNews = true;
     if (fresh.some((x) => /^flag-/.test(x.tag || ''))) flagNews = true; // another head of the grade saved today's check
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
+    if (fresh.some((x) => /^cert-/.test(x.tag || ''))) certNews = true; // a new ปค.13 request
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
     if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
     if (fresh.some((x) => /^nurse-(in|class)$/.test(x.tag || '')) && Store.data.nurseNow) await Store.refresh('nurseNow').catch(() => {}); // a student just came in: the resting board follows
@@ -209,6 +217,16 @@
     if (fresh.length) UI.toast(`ของหายได้คืน: มีรายการใหม่ ${fresh.length} รายการ · กดกระดิ่งมุมขวาบน`, 'info');
     if (fresh.length && onPage && !document.getElementById('dialog-root').innerHTML) render();
   }
+  async function checkCert(first) {
+    if (!certOn() || document.hidden) return;
+    try { await CertApp.load(); } catch (e) { return; } // small table (one row per request): the whole list, no light version needed
+    const ids = CertApp.forMe().map((x) => x.id + ':' + x.status);
+    const fresh = certSeen && !first ? ids.filter((k) => !certSeen.has(k)) : [];
+    certSeen = new Set(ids);
+    Bell.update();
+    if (fresh.length) UI.toast(`ใบรับรองความประพฤติ: มีคำร้องใหม่ ${fresh.length} รายการ · กดกระดิ่งมุมขวาบน`, 'info');
+    if (fresh.length && /^#\/apps\/cert/.test(curHash()) && !document.getElementById('dialog-root').innerHTML) render();
+  }
   // เมนูสำรวจ: the list decides whether the menu shows; re-read on its notice, on its page or every 15 minutes
   // กิจกรรมหน้าเสาธง: grade heads' "not checked today" line; one tiny read (grades of today) at start, on a flag notice, every 15 minutes
   async function checkFlag() {
@@ -263,6 +281,7 @@
     // or every 15 minutes (another teacher may have handled an item: no notice for that)
     if (force === true || lostNews || tick % 15 === 0 || /^#\/apps\/lost/.test(h)) { lostNews = false; checkLost(false); }
     if (force === true || pollNews || tick % 15 === 0 || /^#\/apps\/poll/.test(h)) { pollNews = false; checkPoll(); }
+    if (force === true || certNews || tick % 15 === 0 || /^#\/apps\/cert/.test(h)) { certNews = false; checkCert(false); }
     if (force === true || flagNews || tick % 15 === 0) { flagNews = false; checkFlag(); }
     if (!(due || /^#\/(apps\/leave)?(\?|$)/.test(h))) return;
     if (!window.LeaveApp || Store.s.apps.leave === false || !Store.appOk('leave')) return;
@@ -285,6 +304,7 @@
     checkInquiries(true);
     checkCctv(true);
     checkLost(true);
+    checkCert(true);
     checkPoll();
     checkFlag();
     checkNotices(true);
@@ -522,6 +542,9 @@
     'lost-delete': (el) => UI.deleteDialog({ title: 'ลบรายการของหายได้คืน', text: '<p style="margin:0">ต้องการลบรายการนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('lost', el.dataset.id, pw),
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await LostApp.load(); render(); } }),
+    'cert-delete': (el) => UI.deleteDialog({ title: 'ลบคำร้องขอใบรับรองความประพฤติ', text: '<p style="margin:0">ต้องการลบคำร้องนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
+      run: (pw) => Store.deleteItem('cert', el.dataset.id, pw),
+      onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CertApp.load(); render(); } }),
     'cctv-delete': (el) => UI.deleteDialog({ title: 'ลบคำร้องขอภาพวงจรปิด', text: '<p style="margin:0">ต้องการลบคำร้องนี้ใช่หรือไม่? เก็บไว้ 30 วันที่แท็บ "ที่ลบไว้" กู้คืนได้</p>',
       run: (pw) => Store.deleteItem('cctv', el.dataset.id, pw),
       onDone: async (r) => { UI.toast(r === 'ok' ? 'ลบแล้ว · เก็บไว้ 30 วัน' : 'ไม่พบรายการนี้'); await CctvApp.load(); render(); } }),
@@ -603,6 +626,7 @@
         const r = await Store.restoreItem(t.id, app);
         if (app === 'cctv' && window.CctvApp) await CctvApp.load();
         if (app === 'lost' && window.LostApp) await LostApp.load();
+        if (app === 'cert' && window.CertApp) await CertApp.load();
         UI.toast(r === 'ok' ? 'กู้คืนแล้ว · ' + t.label : r === 'exists' ? 'มีรายการนี้อยู่แล้ว — กู้คืนไม่ได้' : r === 'no_student' ? 'ไม่พบนักเรียนคนนี้ในทะเบียน — กู้คืนนักเรียนก่อน' : 'ไม่พบรายการนี้ (อาจครบ 30 วันแล้ว)');
         render();
       });

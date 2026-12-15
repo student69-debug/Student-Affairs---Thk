@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'cert.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
@@ -1020,17 +1020,41 @@ const tests = {
   'student page in one request (15 Dec 2026): parent_bundle maps to the ten old values, a failed part keeps its fallback, the page falls back when the function is missing': () => {
     const f = ctx.Parent._test.fromBundle;
     const all = f({ _err: {}, view: { enabled: true }, leaves: [{ id: 'l' }], nurse: [], pk04: [], inquiries: [], lost: { me: '1' }, polls: [], seen: { a: 1 }, home_pin: { grades: [] }, apps: { x: {} } });
-    assert.equal(JSON.stringify(all), JSON.stringify([{ enabled: true }, [{ id: 'l' }], [], [], [], { me: '1' }, [], { a: 1 }, { grades: [] }, { x: {} }]));
+    assert.equal(JSON.stringify(all), JSON.stringify([{ enabled: true }, [{ id: 'l' }], [], [], [], { me: '1' }, [], { a: 1 }, { grades: [] }, { x: {} }, null]), 'an older bundle without cert = cert card hidden');
     const bad = f({ _err: { view: 'boom', lost: 'x', leaves: 'y' }, nurse: null });
     assert.equal(bad[0].error, 'boom', 'a failed view gives the page its retry path');
     assert.equal(bad[1].length, 0); assert.equal(bad[5], null, 'lost failed = card hidden, like its own call'); assert.equal(bad[2].length, 0, 'null list = empty list');
     const src = read('parent.js');
     assert.match(src, /rpc\('parent_bundle'\)/);
     assert.match(src, /r\.data && r\.data\._err \? r\.data : null/, 'only a real bundle answer is used');
-    assert.match(src, /else \[v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps\] = await Promise\.all/, 'older database: the ten calls');
+    assert.match(src, /else \[v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps, cert\] = await Promise\.all/, 'older database: the separate calls');
     const sql = fs.readFileSync(new URL('../../db/migrations/20261215100000_parent_bundle.sql', import.meta.url), 'utf8');
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
+  },
+  'ปค.13 certificate request (15 Dec 2026): forms escape every value, the certificate only when the score passed, the student card + bell, bin / bundle wired': () => {
+    const C = ctx.CertApp._test;
+    const x = { id: 'c1', student_id: '30001', at: '2026-12-15T02:00:00Z', info: { prefix: 'ด.ช.', first: '<b>ก</b>', last: 'ข', grade: 3, room: 2, no: 5 }, birth_date: '2011-05-01',
+      father: 'นาย <i>พ่อ</i> สกุล', mother: 'นาง แม่ สกุล', purpose: 'สมัคร<script>', need_date: '2026-12-20', phone: '0812345678', photo: 'c1/photo-a.jpg', status: 'issued', score: 95, score_pass: true, issue_date: '2026-12-15', issue_term: '2/2569', issued_name: 'ครู<b>' };
+    const d = C.docs(x);
+    assert.ok(!/<script>|<b>ก<\/b>|<i>พ่อ|ครู<b>/.test(d.html), 'escaped');
+    assert.match(d.html, /class="pk22 pk13"/); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
+    assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.match(d.html, /data-pic="cert-photos:c1\/photo-a\.jpg"/);
+    assert.ok(!/class="ctf"/.test(C.docs({ ...x, score_pass: false, score: 55 }).html), 'no certificate when the score failed');
+    assert.match(C.docs({ ...x, score_pass: false, score: 55 }).html, /เท่ากับ <span class="u ">55<\/span>/);
+    const P = ctx.Parent._test;
+    P.set([], [], [{ id: '30001', prefix: 'ด.ช.', first: 'ก', last: 'ข', grade: 3, room: 2 }], [], null, [], []);
+    P.setApps(null); P.setCert({ me: [{ id: '30001', father: 'x' }], list: [{ id: 'r1', student_id: '30001', at: '2026-12-15T02:00:00Z', purpose: '<b>ทุน</b>', status: 'ready' }] });
+    const card = P.certCard({ id: '30001' });
+    assert.match(card, /มาติดต่อรับที่ห้องปกครอง/); assert.ok(!card.includes('<b>ทุน</b>')); assert.match(card, /data-pv-cert="30001"/, 'no open request: a new one may be filed');
+    assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'ct:r1'), 'bell item');
+    P.setApps({ 30001: { cert: false } }); assert.equal(P.certCard({ id: '99999' }), ''); P.setApps(null); P.setCert(null);
+    const m = read('main.js'), st = read('store.js'), sql = fs.readFileSync(new URL('../../db/migrations/20261215200000_cert_app.sql', import.meta.url), 'utf8');
+    assert.ok(m.includes("'cert-delete'") && m.includes("app === 'cert' && window.CertApp") && st.includes("cert: 'cert' }[kind]") && st.includes("cert_requests: 'id'"));
+    assert.ok(sql.includes("when 'cert' then public.parent_cert_list()") && sql.includes("'cert', private.student_app_ok('cert', l.student_id)"));
+    const sc = fs.readFileSync(new URL('../../db/migrations/20261215201000_cert_score_in_db.sql', import.meta.url), 'utf8');
+    assert.ok(sc.includes('private.cert_score(x.student_id)') && !sc.includes("(p ->> 'score')"), 'the score is counted in the database, not taken from the page');
+    assert.ok(read('pages.js').includes("['cert', 'file-badge', 'ใบรับรองความประพฤติ (ปค.13)'"), 'student apps row');
   },
   'lost & found small copies (15 Dec 2026): tiles ask for the 400 px copy and fall back to the full photo; big views and return photos stay full': () => {
     assert.equal(UI.thumbPath('a1/found-kz9.jpg'), 'a1/found-kz9-t.jpg');
