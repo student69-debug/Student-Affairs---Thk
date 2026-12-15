@@ -1017,6 +1017,21 @@ const tests = {
     Store.profile.apps = {};
     assert.equal(ctx.CctvApp.toConfirm().length, 1);
   },
+  'student page in one request (15 Dec 2026): parent_bundle maps to the ten old values, a failed part keeps its fallback, the page falls back when the function is missing': () => {
+    const f = ctx.Parent._test.fromBundle;
+    const all = f({ _err: {}, view: { enabled: true }, leaves: [{ id: 'l' }], nurse: [], pk04: [], inquiries: [], lost: { me: '1' }, polls: [], seen: { a: 1 }, home_pin: { grades: [] }, apps: { x: {} } });
+    assert.equal(JSON.stringify(all), JSON.stringify([{ enabled: true }, [{ id: 'l' }], [], [], [], { me: '1' }, [], { a: 1 }, { grades: [] }, { x: {} }]));
+    const bad = f({ _err: { view: 'boom', lost: 'x', leaves: 'y' }, nurse: null });
+    assert.equal(bad[0].error, 'boom', 'a failed view gives the page its retry path');
+    assert.equal(bad[1].length, 0); assert.equal(bad[5], null, 'lost failed = card hidden, like its own call'); assert.equal(bad[2].length, 0, 'null list = empty list');
+    const src = read('parent.js');
+    assert.match(src, /rpc\('parent_bundle'\)/);
+    assert.match(src, /r\.data && r\.data\._err \? r\.data : null/, 'only a real bundle answer is used');
+    assert.match(src, /else \[v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps\] = await Promise\.all/, 'older database: the ten calls');
+    const sql = fs.readFileSync(new URL('../../db/migrations/20261215100000_parent_bundle.sql', import.meta.url), 'utf8');
+    assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
+    for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
+  },
   'parent bell: decided requests of the last 7 days and finished ปค.03, each once until opened': () => {
     const T = ctx.Parent._test, day = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     const keep = ctx.localStorage, mem = new Map();

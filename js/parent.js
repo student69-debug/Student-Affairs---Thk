@@ -608,6 +608,12 @@
     root.querySelectorAll('[data-pv-lost]').forEach((b) => b.addEventListener('click', () => openLost(lastGate)));
     root.querySelectorAll('[data-pv-bell]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const t = root.querySelector('.pv-top .bell-btn'); if (t) { window.scrollTo({ top: 0 }); t.click(); } }));
   }
+  // parent_bundle answer -> the ten values in the old order; a part the database could not give gets its old fallback
+  function fromBundle(b) {
+    const part = (k, bad) => (b._err[k] ? bad : b[k] || bad);
+    return [b._err.view ? { error: b._err.view } : b.view, part('leaves', []), part('nurse', []), part('pk04', []), part('inquiries', []),
+      part('lost', null), part('polls', []), part('seen', null), part('home_pin', null), part('apps', null)];
+  }
   async function render(gate, quiet) {
     lastGate = gate;
     const t0 = quiet ? 0 : render.t0 || performance.now(); // kept across the busy-server retries below // usage report: time to the student page on a full load (counts only)
@@ -620,7 +626,11 @@
     const rpc = (fn, bad) => Store.sb.rpc(fn).then((r) => (r.error ? bad : r.data || bad), () => bad);
     let v;
     let seenSrv;
-    [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = await Promise.all([
+    // one request for all ten (15 Dec 2026: ~1,080 loads in one morning = ~11,900 requests); a part that failed in the
+    // database falls back like its own call did; an older database without parent_bundle uses the ten calls below
+    const b = await Store.sb.rpc('parent_bundle').then((r) => (!r.error && r.data && r.data._err ? r.data : null), () => null);
+    if (b) [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = fromBundle(b);
+    else [v, leaves, nurse, pk, inquiries, lost, polls, seenSrv, homePin, pvApps] = await Promise.all([
       Store.parentView().catch((e) => ({ error: e.message })),
       Store.parentLeaves().catch(() => []),
       rpc('parent_nurse_list', []),
@@ -667,5 +677,5 @@
     if (t0) Store.perfReport(performance.now() - t0, !!(v && !v.error));
   }
 
-  window.Parent = { render, _test: { childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, setApps: (a) => { pvApps = a; }, pkCard, leaveCard } };
+  window.Parent = { render, _test: { fromBundle, childCard, quick, pinHtml, tabBar, pvBellItems, mergeSeen, markSeen, flushSeen, lostCard, lfGrid, pollCard, set: (l, i, s, n, lf, p, pl) => { leaves = l; inquiries = i; students = s; nurse = n || []; lost = lf || null; pk = p || []; polls = pl || []; }, setPin: (h) => { homePin = h; }, setApps: (a) => { pvApps = a; }, pkCard, leaveCard } };
 })();
