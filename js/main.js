@@ -1317,10 +1317,13 @@
         <p class="muted" style="margin:0">บัญชี <b>${esc(p.email || '')}</b></p>
         <div class="pending-req"><div class="muted small">ชื่อ – นามสกุล</div><div><b>${esc(rq.name)}</b></div></div>
         <ol class="pending-steps"><li>ระบบจะจับคู่ชื่อกับรายชื่อครูของโรงเรียน และกำหนดห้องที่ปรึกษา / ระดับชั้นให้เมื่อผู้ดูแลระบบอนุมัติ</li><li>เมื่อได้รับอนุมัติ กด <b>ตรวจสอบอีกครั้ง</b> หรือเข้าสู่ระบบใหม่</li></ol>
+        <div id="req-dup"></div>
         <button class="btn ghost sm" type="button" id="req-edit">${icon('pencil', 'i16')}แก้ไขชื่อ</button>
         <div class="notice" style="text-align:left">${icon('info', 'i16')}<span>เคยใช้ระบบแล้ว? หน้านี้ขึ้นเพราะเข้าด้วย<b>อีเมลหรือบัญชี Google คนละบัญชีกับที่เคยใช้</b> (ระบบสร้างบัญชีใหม่ให้) · กด <b>ออกจากระบบ</b> แล้วเข้าด้วยอีเมล / วิธีเดิม · จำไม่ได้ ติดต่อผู้ดูแลระบบ</span></div>
         ${buttons}</div>`);
       document.getElementById('req-edit').addEventListener('click', () => pendingScreen(p, true));
+      // duplicate name (user, 15 Dec 2026: "เช็คชื่อซ้ำในการขอสมัคร ถ้ามีในระบบแล้ว ก็แจ้งเตือนไปว่า มีในระบบแล้ว")
+      Store.nameTaken(rq.name).then((taken) => { const box = document.getElementById('req-dup'); if (taken && box) { box.innerHTML = `<div class="notice danger" style="text-align:left">${icon('triangle-alert', 'i16')}<span><b>ชื่อนี้มีบัญชีในระบบแล้ว</b> · คุณน่าจะเคยสมัครด้วยอีเมลหรือบัญชี Google อื่น กด <b>ออกจากระบบ</b> แล้วเข้าด้วยบัญชีเดิม (ไม่ต้องรออนุมัติ) · จำไม่ได้ ติดต่อผู้ดูแลระบบ</span></div>`; UI.refreshIcons(); } });
       return bindCommon();
     }
     const v = rq ? rq.name : (thai(p && p.name) ? p.name : '');
@@ -1341,6 +1344,8 @@
       if (!thai(name) || name.length < 4) { UI.toast('กรอกชื่อ – นามสกุลภาษาไทยตามรายชื่อของโรงเรียน'); f.name.focus(); return; }
       const btn = f.querySelector('button[type=submit]');
       btn.disabled = true;
+      if (await Store.nameTaken(name) && await UI.confirm('<p><b>ชื่อนี้มีบัญชีในระบบแล้ว</b> คุณน่าจะเคยสมัครด้วยอีเมลหรือบัญชี Google อื่น · เข้าด้วยบัญชีเดิมได้เลยโดยไม่ต้องรออนุมัติ</p><p class="muted small">ถ้าแน่ใจว่าไม่ใช่ (เช่น ชื่อซ้ำกับครูอีกคน) กด "ส่งข้อมูลให้ผู้ดูแลตรวจ"</p>',
+        { title: 'มีในระบบแล้ว', tone: 'warn', ok: 'ออกจากระบบ · ไปใช้บัญชีเดิม', cancel: 'ส่งข้อมูลให้ผู้ดูแลตรวจ', html: true })) return Store.signOut();
       try {
         const np = await Store.profileRequest(name);
         UI.toast('ส่งข้อมูลแล้ว');

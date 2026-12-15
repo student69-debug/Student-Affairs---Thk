@@ -1032,6 +1032,13 @@ const tests = {
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
   },
+  'staff duplicates + homerooms (15 Dec 2026): pending screen asks profile_name_taken, ทะเบียนครู has a "ชื่อซ้ำ" tab, registry has a homeroom tab for grade heads': () => {
+    const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), pages = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8');
+    assert.match(main, /Store\.nameTaken\(rq\.name\)/); assert.match(main, /await Store\.nameTaken\(name\)/);
+    assert.match(pages, /GROUPS\.dup = /); assert.match(pages, /\['dup', 'ชื่อซ้ำ'\]/);
+    assert.match(pages, /\['homeroom', 'ครูที่ปรึกษา'\]/); assert.match(pages, /rpc\('grade_homerooms'\)/);
+    assert.match(pages, /a\.map\(\(n\) => `<div>\$\{esc\(n\)\}<\/div>`\)/, 'homeroom names escaped');
+  },
   'ปค.13 certificate request (15 Dec 2026): forms escape every value, the certificate only when the score passed, the student card + bell, bin / bundle wired': () => {
     const C = ctx.CertApp._test;
     const x = { id: 'c1', student_id: '30001', at: '2026-12-15T02:00:00Z', info: { prefix: 'ด.ช.', first: '<b>ก</b>', last: 'ข', grade: 3, room: 2, no: 5 }, birth_date: '2011-05-01',

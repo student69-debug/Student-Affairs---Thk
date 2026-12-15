@@ -460,6 +460,10 @@
       online: ['ออนไลน์ตอนนี้', (u) => !!(Store.online && Store.online.has(u.id))],
       other: ['บทบาทอื่น (ผู้บริหาร / จอทีวี)', (u) => ['executive', 'security'].includes(u.role)],
       idle7: ['ไม่ได้เข้าใช้ใน 7 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d7)], idle30: ['ไม่ได้เข้าใช้ใน 30 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d30)] };
+    // the same person with two accounts (user, 15 Dec 2026: "คัดกรองชื่อคนซ้ำให้หน่อย"): names compared without titles / spaces
+    const keyOf = (u) => nameKey((u.request && u.request.name) || u.name);
+    const seen = new Map(); staff.forEach((u) => { const k = keyOf(u); if (k) seen.set(k, (seen.get(k) || 0) + 1); });
+    GROUPS.dup = ['ชื่อซ้ำกัน (น่าจะบัญชีซ้ำ)', (u) => (seen.get(keyOf(u)) || 0) > 1];
     const inRole = (u, r) => !r || (GROUPS[r] ? GROUPS[r][1](u) : u.role === r);
     const nOf = (r) => staff.filter((u) => inRole(u, r)).length;
     const href = (r) => '#/teachers' + (r ? '?role=' + r : '');
@@ -474,7 +478,7 @@
       </div>
       ${coverHtml()}
       <div class="card" id="tf-list">
-      <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ']]
+      <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ'], ['dup', 'ชื่อซ้ำ']]
         .map(([k, l]) => `<button type="button" class="${(q.role || '') === k ? 'on' : ''}" data-rt="${k}">${l} <span class="muted small">${nOf(k)}</span></button>`).join('')}</div>
       ${matched().length ? `<div class="notice" style="margin:12px 16px 0">${icon('user-check', 'i16')}<span>ครูรออนุมัติที่ชื่อตรงกับรายชื่อ ${matched().length} คน <button type="button" class="btn primary sm" data-action="users-approve-all" style="margin-left:8px">${icon('check-check', 'i16')}อนุมัติทีเดียวทั้งหมด</button></span></div>` : ''}
       <div class="toolbar" data-stat-sync>
@@ -497,6 +501,7 @@
           const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value;
           Apps.markStats(href(r));
           const list = staff.filter((u) => inRole(u, r) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
+          if (r === 'dup') list.sort((a, b) => keyOf(a).localeCompare(keyOf(b), 'th') || (a.role === 'pending') - (b.role === 'pending'));
           if (g) {
             // chosen grade: homeroom teachers of that grade by room, then grade heads of it; others are left out
             const key = (u) => { const rm = Store.roomsOf(u.id).find((x) => x.grade === g); return rm ? rm.room : Store.gradesOf(u.id).includes(g) ? 1000 : null; };
@@ -554,12 +559,36 @@
         ${grades.map((g) => `<tr><td>ม.${g}</td><td class="num">${cell(g, 'm')}</td><td class="num">${cell(g, 'f')}</td>${unknown ? `<td class="num">${cell(g, 'x')}</td>` : ''}<td class="num"><b>${cell(g, '')}</b></td></tr>`).join('')}
         <tr><td><b>รวม</b></td><td class="num"><b>${cell(0, 'm')}</b></td><td class="num"><b>${cell(0, 'f')}</b></td>${unknown ? `<td class="num"><b>${cell(0, 'x')}</b></td>` : ''}<td class="num"><b>${cell(0, '')}</b></td></tr></tbody></table></div></div>`;
   }
+  // ครูที่ปรึกษาแต่ละห้อง (user, 15 Dec 2026: "ให้หัวหน้าระดับ/รองหัวหน้าระดับ สามารถเช็คชื่อที่ปรึกษาของระดับตัวเองได้ว่าใครอยู่ห้องไหน"):
+  // accounts come from grade_homerooms() (names only, own grades; admins every grade), the registry's advisor names beside them
+  let homerooms = null;
+  function homeroomTab(gs) {
+    if (!homerooms) return { html: `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`,
+      after: () => Store.sb.rpc('grade_homerooms').then(({ data, error }) => { if (error) throw new Error(error.message); homerooms = data || []; App.render(); })
+        .catch((e) => { document.getElementById('content').insertAdjacentHTML('beforeend', `<div class="notice danger">${esc(e.message)}</div>`); }) };
+    const acc = new Map(homerooms.map((x) => [x.grade + '/' + x.room, x.names || []]));
+    const rooms = new Map();
+    D().students.filter((s) => s.status === 'studying' && gs.includes(Number(s.grade))).forEach((s) => {
+      const k = s.grade + '/' + s.room, x = rooms.get(k) || { grade: Number(s.grade), room: Number(s.room), n: 0, reg: new Set() };
+      x.n++; (s.advisor || '').split(',').map((a) => a.trim()).filter(Boolean).forEach((a) => x.reg.add(a)); rooms.set(k, x);
+    });
+    const list = [...rooms.values()].sort((a, b) => a.grade - b.grade || a.room - b.room);
+    const miss = list.filter((x) => !(acc.get(x.grade + '/' + x.room) || []).length).length;
+    const html = `<div class="notice">${icon('info', 'i16')}<span>ครูที่ปรึกษาแต่ละห้องของ ${gs.map((g) => 'ม.' + g).join(', ')} · "บัญชีในระบบ" = ครูที่สมัครและผู้ดูแลกำหนดห้องให้แล้ว · "ตามทะเบียนนักเรียน" = ชื่อครูที่ปรึกษาที่บันทึกในทะเบียน · ห้องที่ยังไม่มีบัญชี แจ้งครูให้สมัคร หรือแจ้งผู้ดูแลกำหนดห้อง</span></div>
+      <div class="card"><div class="card-head"><h3>ครูที่ปรึกษาตามห้อง</h3><span class="muted small">${list.length} ห้อง · ยังไม่มีบัญชีครู ${miss} ห้อง</span></div>
+      ${list.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ห้อง</th><th class="num">นักเรียน</th><th>ครูที่ปรึกษา (บัญชีในระบบ)</th><th>ตามทะเบียนนักเรียน</th></tr></thead><tbody>
+      ${list.map((x) => { const a = acc.get(x.grade + '/' + x.room) || [];
+        return `<tr><td><a href="${Apps.hashOf('#/search', { grade: x.grade, room: x.room })}">ม.${x.grade}/${x.room}</a></td><td class="num">${x.n}</td>
+          <td>${a.length ? a.map((n) => `<div>${esc(n)}</div>`).join('') : '<span class="badge b-warning">ยังไม่มีบัญชีครู</span>'}</td>
+          <td class="muted small">${x.reg.size ? [...x.reg].map(esc).join('<br>') : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : empty('ไม่มีห้องในระดับชั้นที่ดูแล', 'school')}</div>`;
+    return { html };
+  }
   function registry(q) {
     const admin = Store.isAdmin(), grades = viewGrades(), mineG = regGrades();
     if (!grades.length) return { title: 'ทะเบียนนักเรียน', html: `<div class="card lock-box">${icon('lock', 'i28')}<h3>เฉพาะผู้ดูแลระบบและหัวหน้าระดับ</h3><p class="muted" style="margin:0">ทะเบียนนักเรียน (ข้อมูลกลาง) แก้ไขได้เฉพาะผู้ดูแลระบบ และหัวหน้า/รองหัวหน้าระดับ (เฉพาะระดับชั้นที่ดูแล)${Store.user().role === 'grade_head' ? '<br>บัญชีของคุณยังไม่ได้กำหนดระดับชั้น — แจ้งผู้ดูแลระบบ' : ''}</p></div>` };
     const tab = q.tab || 'list';
     const trash = D().trash || [];
-    const tabs = `<div class="tabs">${[['list', 'รายชื่อนักเรียน'], ['history', 'ประวัติการเปลี่ยนแปลง'], ['trash', `ที่ลบไว้ (30 วัน)${trash.length ? ' · ' + trash.length : ''}`]].map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="go" data-href="#/registry?tab=${k}">${l}</button>`).join('')}</div>`;
+    const tabs = `<div class="tabs">${[['list', 'รายชื่อนักเรียน'], ['homeroom', 'ครูที่ปรึกษา'], ['history', 'ประวัติการเปลี่ยนแปลง'], ['trash', `ที่ลบไว้ (30 วัน)${trash.length ? ' · ' + trash.length : ''}`]].map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="go" data-href="#/registry?tab=${k}">${l}</button>`).join('')}</div>`;
     const actions = (admin ? `<button class="btn green" data-action="registry-import">${icon('file-up')}นำเข้าจาก Excel</button><button class="btn amber" data-action="registry-promote">${icon('arrow-up-circle')}เลื่อนชั้น</button>` : '') + `<button class="btn primary" data-action="registry-edit">${icon('user-plus')}เพิ่มนักเรียน</button>`;
     const scopeNote = admin ? '' : `<div class="notice">${icon('shield-check', 'i16')}<span>คุณดูได้ทุกระดับชั้น · เพิ่ม แก้ไข และลบได้เฉพาะนักเรียน ${mineG.map((g) => 'ม.' + g).join(', ')} (ระดับชั้นที่ดูแล) · นำเข้าและเลื่อนชั้น ทำได้เฉพาะผู้ดูแลระบบ</span></div>`;
     if (tab === 'trash' && !Store.binOk('registry')) return { title: 'ทะเบียนนักเรียน (ข้อมูลกลาง)', actions, html: tabs + `<div class="notice">${icon('lock', 'i16')}<span>บทบาทของคุณไม่มีสิทธิ์ดูและกู้คืนนักเรียนที่ลบไว้ — ผู้ดูแลระบบเปิดสิทธิ์ได้ที่ ตั้งค่า → จัดการแอป → สิทธิ์กู้คืนข้อมูลที่ลบ</span></div>` };
@@ -571,6 +600,8 @@
           return `<tr><td class="mono">${esc(t.id)}</td><td>${esc(t.name)}</td><td>ม.${t.grade}/${t.room}</td><td>${esc(t.by || '—')}</td><td>${fmtDate(t.deletedAt, true)}</td><td>${fmtDate(t.purgeAt)} <span class="badge ${n <= 3 ? 'b-danger' : n <= 7 ? 'b-warning' : 'b-neutral'}">เหลือ ${n} วัน</span></td>
           <td style="text-align:right"><button class="btn secondary sm" data-action="registry-restore" data-id="${esc(t.id)}">${icon('rotate-ccw', 'i16')}กู้คืน</button></td></tr>`; }).join('')}</tbody></table></div>` : empty('ไม่มีนักเรียนที่ถูกลบ', 'archive')}</div>` };
     }
+    if (tab !== 'homeroom') homerooms = null; // read again each time the tab is opened
+    if (tab === 'homeroom') { const h = homeroomTab(admin ? grades : mineG); return { title: 'ทะเบียนนักเรียน (ข้อมูลกลาง)', actions, html: tabs + h.html, after: h.after }; }
     if (tab === 'history') {
       const h = D().history.filter((x) => !isStaffEvent(x));
       return { title: 'ทะเบียนนักเรียน (ข้อมูลกลาง)', actions, html: tabs + `<div class="card"><div class="card-head"><h3>ประวัติการเปลี่ยนแปลง · นักเรียน</h3><span class="muted small">ใคร ทำอะไร เมื่อไร${admin ? ' · ประวัติของครูอยู่ที่ <a href="#/teachers?tab=history">ทะเบียนครู</a>' : ' · เฉพาะนักเรียนในระดับชั้นที่ดูแล'}</span></div>
