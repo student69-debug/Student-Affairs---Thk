@@ -121,6 +121,39 @@
   const parseMyStudent = (v) => { const id = parseStudent(v); return id && Store.student(id).mine && Store.canWrite(Store.student(id)) ? id : null; };
 
   /* Dialog */
+  /* Undo for a whole form (user, 15 Dec 2026, ปค.04): a step = every named field's value before a committed change ('change' event:
+     select, tick, date, text on leaving the box). Restoring fires input + change on the fields it changed, so the form's own
+     listeners (student card, hidden boxes, hints) follow. Plain values only, max `max` steps, gone with the form.
+     Puts a "ย้อนกลับ (n)" button at the start of the dialog foot (or `host`). */
+  function formUndo(form, { max = 20, host } = {}) {
+    const fields = () => [...form.elements].filter((x) => x.name && !['file', 'submit', 'button'].includes(x.type));
+    const snap = () => fields().map((x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value));
+    const hist = [];
+    let last = snap(), restoring = false;
+    const box = host || form.querySelector('.dialog-foot') || form;
+    box.insertAdjacentHTML('afterbegin', `<button type="button" class="btn ghost" data-undo disabled title="ไม่มีขั้นให้ย้อนกลับ">${icon('undo-2', 'i16')}ย้อนกลับ <span class="undo-n">(0)</span></button>`);
+    const btn = box.querySelector('[data-undo]'); refreshIcons(btn);
+    const ui = () => { btn.disabled = !hist.length; btn.title = hist.length ? `ย้อนกลับได้อีก ${hist.length} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'; btn.querySelector('.undo-n').textContent = `(${hist.length})`; };
+    form.addEventListener('change', () => {
+      if (restoring) return;
+      const now = snap();
+      if (now.join('\u0001') === last.join('\u0001')) return;
+      hist.push(last); if (hist.length > max) hist.shift();
+      last = now; ui();
+    });
+    btn.addEventListener('click', () => {
+      const prev = hist.pop(); if (!prev) return;
+      restoring = true;
+      fields().forEach((x, i) => {
+        const chk = x.type === 'checkbox' || x.type === 'radio';
+        if ((chk ? x.checked : x.value) === prev[i]) return;
+        if (chk) x.checked = prev[i]; else x.value = prev[i];
+        x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      restoring = false; last = snap(); ui();
+    });
+    return { undo: () => btn.click(), steps: () => hist.length };
+  }
   function dialog({ title, body, submitLabel = 'บันทึก', submitClass = 'primary', accent = false, size = '', onSubmit, cancelLabel = 'ยกเลิก', footer }) {
     const root = document.getElementById('dialog-root');
     root.innerHTML = `<div class="scrim" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
@@ -506,5 +539,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, phoneOf, phoneLine, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, thumbImg, thumbPath, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { ttNow, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, phoneOf, phoneLine, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, thumbImg, thumbPath, formUndo, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();
