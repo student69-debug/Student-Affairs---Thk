@@ -176,7 +176,29 @@
   // a link is reused for 50 minutes (it is valid 60), so the browser's image cache works; "no file" is remembered 10 minutes;
   // a failed request caches nothing. Memory only: gone on reload / sign-out.
   const URL_TTL = 50 * 60e3, MISS_TTL = 10 * 60e3, urlCache = new Map();
+  // 15 Dec 2026 (logs: 13,327 photo downloads of 2,646 files in one morning, each 0.6 s): a reload signed new links, so the
+  // browser image cache never hit. The links now also live in this tab's sessionStorage (gone when the tab closes), tied to
+  // the account that signed them; sign-out clears them. Links only (no names, no data); each still expires in 60 minutes.
+  const URL_KEY = 'sa-urls', urlOwner = () => (Store.profile && Store.profile.id) || '';
+  let urlFrom = null;
+  function urlLoad(now) {
+    const o = urlOwner();
+    if (!o || urlFrom === o) return;
+    urlFrom = o;
+    try {
+      const d = JSON.parse(ss.get(URL_KEY) || 'null');
+      if (d && d.o === o && d.m) Object.entries(d.m).forEach(([k, c]) => { if (c && c.u && now - c.t < URL_TTL && !urlCache.has(k)) urlCache.set(k, c); });
+    } catch (e) { /* a broken copy is ignored */ }
+  }
+  function urlSave(now) {
+    const o = urlOwner();
+    if (!o) return;
+    const m = {};
+    urlCache.forEach((c, k) => { if (c.u && now - c.t < URL_TTL) m[k] = c; });
+    ss.set(URL_KEY, JSON.stringify({ o, m }));
+  }
   async function signCached(bucket, paths, now = Date.now()) {
+    urlLoad(now);
     const out = new Map(), need = [];
     [...new Set(paths)].filter(Boolean).forEach((p) => {
       const c = urlCache.get(bucket + ':' + p);
@@ -187,11 +209,12 @@
       if (!error && data) {
         const got = new Map(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
         need.forEach((p) => { const u = got.get(p) || null; urlCache.set(bucket + ':' + p, { u, t: now }); if (u) out.set(p, u); });
+        urlSave(now);
       }
     }
     return out;
   }
-  const forgetUrl = (bucket, path) => urlCache.delete(bucket + ':' + path);
+  const forgetUrl = (bucket, path) => { urlCache.delete(bucket + ':' + path); urlSave(Date.now()); };
   const OTHER_SITES = 'THK-|แจ้งซ่อม|แผนการสอน|ตารางสอน|นิเทศ|สอนแทน';
   async function fetchAll(kind) {
     if (CUSTOM[kind]) return CUSTOM[kind]();
@@ -348,7 +371,7 @@
       check(await sb.rpc('profile_request', { p_name: name }));
       return this.loadProfile();
     },
-    async signOut() { ls.set('sa-tv', '0'); const wasParent = this.profile && this.profile.role === 'parent'; ss.set('sa-recovery', null); await sb.auth.signOut(); location.hash = wasParent ? '#/parent' : '#/'; location.reload(); },
+    async signOut() { ls.set('sa-tv', '0'); const wasParent = this.profile && this.profile.role === 'parent'; ss.set('sa-recovery', null); ss.set(URL_KEY, null); await sb.auth.signOut(); location.hash = wasParent ? '#/parent' : '#/'; location.reload(); },
 
     /* ---- gate-TV pairing (28 Nov 2026): the TV keeps a random secret, shows a code; an admin accepts the code ---- */
     tvSecret() {

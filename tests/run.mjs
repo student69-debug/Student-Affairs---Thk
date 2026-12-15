@@ -739,6 +739,31 @@ const tests = {
       assert.equal(signs, 6, 'a failed request is not cached as "no file"');
     } finally { Store.sb.storage.from = real; }
   },
+  'signed links survive a reload of the tab (15 Dec 2026): same account reuses them, another account does not, sign-out clears them': async () => {
+    const box = new Map();
+    const tab = { getItem: (k) => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) };
+    let signs = 0;
+    const page = (uid) => {
+      const sb2 = { auth: { onAuthStateChange() {}, signOut: async () => ({}) }, storage: { from: () => ({ createSignedUrls: async (ps) => { signs++; return { data: ps.map((p) => ({ path: p, signedUrl: 'https://x/' + p + '?t=' + signs })), error: null }; } }) } };
+      const c = vm.createContext({ console, setTimeout, clearTimeout, localStorage: storage, sessionStorage: tab, location: { hash: '', pathname: '/', origin: '', reload() {} }, URLSearchParams, Date, Math, JSON, Map, Set, crypto, document: { addEventListener() {} }, addEventListener() {} });
+      c.window = c; c.supabase = { createClient: () => sb2 };
+      for (const f of ['config.js', 'store.js']) vm.runInContext(read(f), c, { filename: f });
+      c.Store.profile = { id: uid, role: 'teacher' };
+      return c.Store;
+    };
+    const t0 = Date.now();
+    const a = await page('u1').signCached('student-photos', ['11111.jpg'], t0);
+    assert.equal(signs, 1);
+    const b = await page('u1').signCached('student-photos', ['11111.jpg'], t0 + 60e3);
+    assert.equal(signs, 1, 'reloaded tab, same account: no new signing');
+    assert.equal(b.get('11111.jpg'), a.get('11111.jpg'), 'same link, so the browser image cache hits');
+    await page('u2').signCached('student-photos', ['11111.jpg'], t0 + 60e3);
+    assert.equal(signs, 2, 'another account never uses the first account\'s links');
+    const s3 = page('u2');
+    await s3.signOut();
+    assert.ok(!box.has('sa-urls'), 'sign-out clears the copy');
+    assert.ok(!/"[^"]*name|cid/.test(box.get('sa-urls') || ''), 'links only');
+  },
   'nurse acknowledgement: only home / hospital visits of my own homeroom wait on me, until signed': () => {
     fresh();
     Store.profile = { id: 'u', role: 'teacher', apps: {} };
