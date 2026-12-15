@@ -116,7 +116,7 @@
       const base = c || { grade, room: rm, day, items: TOPICS.map((t) => t[0]), results: [], decisions: [] };
       const old = new Map((base.results || []).map((r) => [r.student_id, r]));
       const st = roomStudents(base);
-      const d = dialog({ title: `ตรวจระเบียบวินัย ${room(base)} · ${fmtDate(day)}`, size: 'lg', accent: true,
+      const d = dialog({ title: `ตรวจระเบียบวินัย ${room(base)} · ${fmtDate(day)}`, size: 'lg', accent: true, undo: false, // own per-cell undo
         submitLabel: again ? 'บันทึกและส่งให้หัวหน้าระดับตรวจสอบใหม่' : c && !live ? 'บันทึกและส่งให้หัวหน้าระดับ' : 'ส่งให้หัวหน้าระดับ', submitClass: 'accent', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
         body: `<div class="form-grid">
           ${c ? `<div class="field full"><div class="notice">${icon('info', 'i16')}<span>${badge(STATUS[c.status])} ตรวจโดย ${esc(c.by)}${c.editedAt ? ` · แก้ไขล่าสุด ${esc(c.editedName)} ${fmtDate(c.editedAt, true)}` : ''}${c.reviewedName ? ` · หัวหน้าระดับ ${esc(c.reviewedName)} ${fmtDate(c.reviewedAt, true)}` : ''}${again ? '<br>แก้ไขได้ — บันทึกแล้วผลจะกลับไปให้หัวหน้าระดับตรวจสอบใหม่ (คนที่ยังไม่ผ่านคงผลเดิมไว้)' : ''}${ro ? '<br>ดูอย่างเดียว (แก้ได้เฉพาะห้องที่ดูแล ภายใน 60 วัน)' : ''}</span></div></div>` : ''}
@@ -274,7 +274,7 @@
       const c = all().find((x) => x.id === id);
       if (!c || !canReview(c)) { toast('ตรวจสอบได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ หรือผู้ดูแล'); return; }
       const fs = failed(c), n = counts(c), ab = absentOf(c);
-      const rf = dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
+      const rf = dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, undo: false, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
         body: `<div class="form-grid">
           <div class="field full"><div class="notice">${icon('info', 'i16')}<span>ตรวจโดย ${esc(c.by)} · หัวข้อ ${esc(topicsText(c.items || []))} · ${sumHtml(n)}${c.note ? `<br>หมายเหตุ: ${esc(c.note)}` : ''}<br>ไม่มีการหักคะแนนพฤติกรรม ผลที่เลือกบันทึกไว้ในแอปนี้</span></div></div>
           ${ab.length ? `<div class="field full"><label>${icon('user-x', 'i16')} ไม่มาเรียน / ขาดเรียน <span class="badge b-danger">${ab.length} คน</span> <span class="muted small">ครูที่ปรึกษาไม่ได้ตรวจ</span></label>

@@ -1781,9 +1781,13 @@ const tests = {
   },
   'ปค.04 undo (15 Dec 2026): UI.formUndo records a step per committed change, restores with input + change so the form follows, ignores its own restores': () => {
     const u = read('ui.js'), p = read('pk04.js');
-    assert.ok(p.includes('UI.formUndo(f);'));
+    assert.ok(!p.includes('UI.formUndo(f);'), 'ปค.04 now gets it from UI.dialog like every form');
+    assert.ok(u.includes("if (onSubmit && undo) setTimeout(() => { if (form.isConnected) formUndo(form, { auto: true }); }, 0);"), 'every form dialog');
+    assert.ok(u.includes("if (auto && fields().length < 2) return null;") && u.includes("'hidden', 'password'"), 'not on password-only / one-box dialogs');
+    assert.ok(read('discipline.js').split('undo: false').length === 3 && !read('apps.js').includes("footer, undo: false") && read('apps.js').includes("ก่อนหน้า</button>"), 'discipline forms have their own undo; the visit wizard steps say ก่อนหน้า');
+    assert.ok(u.includes("form.addEventListener('focusin'"), 'a prefill is never undone');
     assert.ok(u.includes("if (restoring) return;") && u.includes("x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true }));"));
-    assert.ok(u.includes("hist.push(last); if (hist.length > max) hist.shift();") && u.includes('function formUndo(form, { max = 20, host } = {})'));
+    assert.ok(u.includes("hist.push(last); if (hist.length > max) hist.shift();") && u.includes('function formUndo(form, { max = 20, host, auto = false } = {})'));
     assert.ok(/formUndo, shrinkImage/.test(u), 'exported');
   },
   'ปค.04: print escapes the form, blank pen-signature lines with the new deputy name; check-in sheet numbers approved days; review buttons only for the own-grade head; student card + bell': () => {

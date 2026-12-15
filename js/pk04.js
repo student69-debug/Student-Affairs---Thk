@@ -147,7 +147,6 @@
         .map(([l, val]) => `<div><span class="muted small">${l}</span><div>${val ? esc(val) : '<span class="muted">— ไม่มีในทะเบียน</span>'}</div></div>`).join('')}</div><span class="help">ดึงจากทะเบียนนักเรียน (แก้ที่ทะเบียนนักเรียน)</span>`; };
     f.student.addEventListener('input', fill); fill();
     f.querySelectorAll('.pk-days').forEach((w) => w.querySelector('input[type=checkbox]').addEventListener('change', (e) => { const s = w.querySelector('.pk-n'); s.hidden = !e.target.checked; if (e.target.checked) s.querySelector('input').focus(); }));
-    UI.formUndo(f); // ย้อนกลับ ทีละขั้น (user, 15 Dec 2026)
     f.rule.addEventListener('change', () => { const r = rule(f.rule.value); f.querySelector('#pk-pts').textContent = r ? `ตัด ${Math.abs(r.points)} คะแนน ตามข้อ ${r.code || r.name} (ล็อกตามระเบียบ) · ตัดทันทีเมื่อกดถัดไป` : 'คะแนนตามระเบียบ ล็อกไว้ แก้ไม่ได้ · ตัดทันทีเมื่อกดถัดไป'; });
   }
 

@@ -632,8 +632,8 @@
             <div class="vw-thumbs" data-vw-thumbs></div><div class="muted small">รูปย่อให้เล็กลงก่อนส่ง และเก็บสำเนาลง Google Drive ของโรงเรียน</div></div></section>
 `;
       // back / next sit in the fixed footer (always visible), save works from any step
-      const footer = `<button type="button" class="btn ghost" data-close>ยกเลิก</button><span class="vw-nav"><button type="button" class="btn ghost" data-vw="prev">${icon('chevron-left', 'i16')}ย้อนกลับ</button><button type="button" class="btn blue" data-vw="next">ถัดไป${icon('chevron-right', 'i16')}</button></span><button type="submit" class="btn green">บันทึกเยี่ยมบ้าน</button>`;
-      const d = dialog({ title: 'บันทึกการเยี่ยมบ้าน', size: 'lg', submitLabel: 'บันทึกเยี่ยมบ้าน', body, footer,
+      const footer = `<button type="button" class="btn ghost" data-close>ยกเลิก</button><span class="vw-nav"><button type="button" class="btn ghost" data-vw="prev">${icon('chevron-left', 'i16')}ก่อนหน้า</button><button type="button" class="btn blue" data-vw="next">ถัดไป${icon('chevron-right', 'i16')}</button></span><button type="submit" class="btn green">บันทึกเยี่ยมบ้าน</button>`;
+      const d = dialog({ title: 'บันทึกการเยี่ยมบ้าน', size: 'lg', submitLabel: 'บันทึกเยี่ยมบ้าน', body, footer, // its step buttons say ก่อนหน้า / ถัดไป so they are not mixed up with ย้อนกลับ (undo)
         onSubmit: (v, form) => {
           const id = parseMyStudent(v.student);
           if (!id) { toast('ไม่พบรหัสนักเรียน หรือไม่ได้อยู่ในห้อง/ระดับชั้นที่คุณดูแล'); return false; }

@@ -121,40 +121,47 @@
   const parseMyStudent = (v) => { const id = parseStudent(v); return id && Store.student(id).mine && Store.canWrite(Store.student(id)) ? id : null; };
 
   /* Dialog */
-  /* Undo for a whole form (user, 15 Dec 2026, ปค.04): a step = every named field's value before a committed change ('change' event:
-     select, tick, date, text on leaving the box). Restoring fires input + change on the fields it changed, so the form's own
-     listeners (student card, hidden boxes, hints) follow. Plain values only, max `max` steps, gone with the form.
-     Puts a "ย้อนกลับ (n)" button at the start of the dialog foot (or `host`). */
-  function formUndo(form, { max = 20, host } = {}) {
-    const fields = () => [...form.elements].filter((x) => x.name && !['file', 'submit', 'button'].includes(x.type));
-    const snap = () => fields().map((x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value));
+  /* Undo for a whole form (user, 15 Dec 2026: ปค.04, then "ทุกฟอร์ม" — UI.dialog turns it on for every form). A step = each field's
+     value before a committed change ('change' event: select, tick, date, text on leaving the box), kept per field element so rows
+     added or removed later do not shift anything. The base is taken again whenever a field gets focus, so values a form fills in
+     by itself (prefill, after a fetch) are never undone. Restoring fires input + change on the fields it changed (not counted as
+     steps), so the form's own listeners (student card, hidden boxes, hints) follow. Max `max` steps, gone with the form.
+     `auto`: only when the form has at least 2 fields a person types or picks (no undo on a password-only or one-box dialog). */
+  const UNDO_SKIP = ['file', 'submit', 'button', 'reset', 'image', 'hidden', 'password'];
+  function formUndo(form, { max = 20, host, auto = false } = {}) {
+    if (!form || form.querySelector('[data-undo]') || form.dataset.noUndo !== undefined) return null;
+    const fields = () => [...form.elements].filter((x) => x.name && !UNDO_SKIP.includes(x.type) && !x.disabled && !x.readOnly);
+    if (auto && fields().length < 2) return null;
+    const val = (x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value);
+    const snap = () => new Map(fields().map((x) => [x, val(x)]));
+    const same = (a, b) => a.size === b.size && [...a].every(([x, v]) => b.get(x) === v);
     const hist = [];
     let last = snap(), restoring = false;
     const box = host || form.querySelector('.dialog-foot') || form;
     box.insertAdjacentHTML('afterbegin', `<button type="button" class="btn ghost" data-undo disabled title="ไม่มีขั้นให้ย้อนกลับ">${icon('undo-2', 'i16')}ย้อนกลับ <span class="undo-n">(0)</span></button>`);
-    const btn = box.querySelector('[data-undo]'); refreshIcons(btn);
+    const btn = box.querySelector('[data-undo]'); refreshIcons();
     const ui = () => { btn.disabled = !hist.length; btn.title = hist.length ? `ย้อนกลับได้อีก ${hist.length} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'; btn.querySelector('.undo-n').textContent = `(${hist.length})`; };
+    form.addEventListener('focusin', (e) => { if (!restoring && e.target !== btn) last = snap(); });
     form.addEventListener('change', () => {
       if (restoring) return;
       const now = snap();
-      if (now.join('\u0001') === last.join('\u0001')) return;
+      if (same(now, last)) return;
       hist.push(last); if (hist.length > max) hist.shift();
       last = now; ui();
     });
     btn.addEventListener('click', () => {
       const prev = hist.pop(); if (!prev) return;
       restoring = true;
-      fields().forEach((x, i) => {
-        const chk = x.type === 'checkbox' || x.type === 'radio';
-        if ((chk ? x.checked : x.value) === prev[i]) return;
-        if (chk) x.checked = prev[i]; else x.value = prev[i];
+      prev.forEach((v, x) => {
+        if (!x.isConnected || val(x) === v) return; // a field that left the form since: nothing to put back
+        if (x.type === 'checkbox' || x.type === 'radio') x.checked = v; else x.value = v;
         x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true }));
       });
       restoring = false; last = snap(); ui();
     });
     return { undo: () => btn.click(), steps: () => hist.length };
   }
-  function dialog({ title, body, submitLabel = 'บันทึก', submitClass = 'primary', accent = false, size = '', onSubmit, cancelLabel = 'ยกเลิก', footer }) {
+  function dialog({ title, body, submitLabel = 'บันทึก', submitClass = 'primary', accent = false, size = '', onSubmit, cancelLabel = 'ยกเลิก', footer, undo = true }) {
     const root = document.getElementById('dialog-root');
     root.innerHTML = `<div class="scrim" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <form class="dialog ${accent ? 'accent' : ''} ${size}" novalidate>
@@ -190,6 +197,8 @@
     });
     refreshIcons();
     studentCards(form);
+    // every form dialog gets "ย้อนกลับ" (user, 15 Dec 2026: "ทุกฟอร์ม"); after the caller's own sync setup; undo: false = a form with its own
+    if (onSubmit && undo) setTimeout(() => { if (form.isConnected) formUndo(form, { auto: true }); }, 0);
     const first = form.querySelector('input:not([type=hidden]),select,textarea');
     if (first) setTimeout(() => first.focus(), 30);
     return { close, form };
