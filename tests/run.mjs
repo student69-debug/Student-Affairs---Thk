@@ -1756,6 +1756,14 @@ const tests = {
     assert.ok(src.includes("filter: 'day=eq.' + day") && src.includes('Store.sb.removeChannel(chan)'));
     assert.ok(read('inforeport.js').includes("c.status !== 'draft'"));
   },
+  'discipline undo (15 Dec 2026): one step per tap / all pass / clear, capped, never overwrites a later change, locked with the dialog': () => {
+    const src = read('discipline.js');
+    assert.ok(src.includes('UNDO_MAX = 20') && src.includes('if (hist.length > UNDO_MAX) hist.shift()'), 'capped history');
+    assert.ok(src.includes("if ((b.dataset.v || '') !== x.to) { skip++; return; }"), 'a cell changed since is left alone');
+    assert.equal((src.match(/remember\(/g) || []).length, 3, 'tap, all pass, clear each record a step');
+    assert.ok(src.includes('u.disabled = locked || !hist.length') && src.includes('#dc-clear, #dc-undo,'), 'disabled at 0 and when sent from the other device');
+    assert.ok(src.includes('if (live) sendCells(back)'), 'undo saved like a tap');
+  },
   'ปค.04: print escapes the form, blank pen-signature lines with the new deputy name; check-in sheet numbers approved days; review buttons only for the own-grade head; student card + bell': () => {
     const K = ctx.Pk04._test; Store.data.behavior.rules = [{ id: 'r1', code: '50.1.1', name: 'ทะเลาะวิวาท', points: -20 }];
     const x = { id: 'p1', student_id: '30001', day: '2026-12-04', term: '2/2569', house: '<i>แดง</i>', offense: 'ต่อย <script>', rule_id: 'r1', points: -20, warn: false, probation: true,
