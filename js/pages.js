@@ -614,7 +614,7 @@
       ${scopeNote}<div class="notice">${icon('database', 'i16')}<span>ฐานข้อมูลกลางเก็บเฉพาะทะเบียนนักเรียน ไม่เก็บคะแนนหรือบันทึกใด ๆ · ย้ายออก/จบ ไม่ลบข้อมูล เพื่อเก็บประวัติ</span></div>
       ${regDash(grades)}
       <div class="card" id="rg-list"><div class="toolbar" data-stat-sync>
-        <input class="input grow" id="rg-q" placeholder="ค้นหารหัส / ชื่อ">
+        <input class="input grow" id="rg-q" placeholder="ค้นหารหัส / ชื่อ" value="${esc(q.q || '')}">
         <select class="select" id="rg-grade" aria-label="ระดับชั้น"><option value="">${admin ? 'ทุกชั้น' : 'ทุกระดับที่ดูแล'}</option>${grades.map((g) => `<option value="${g}" ${q.grade === String(g) ? 'selected' : ''}>ม.${g}</option>`).join('')}</select>
         <select class="select" id="rg-room" aria-label="ห้อง"></select>
         <select class="select" id="rg-sex" aria-label="เพศ"><option value="">ทุกเพศ</option>${Object.entries(SEX).map(([k, v]) => `<option value="${k}" ${q.sex === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -625,6 +625,8 @@
         const draw = () => {
           const t = document.getElementById('rg-q').value.trim().toLowerCase(), g = document.getElementById('rg-grade').value, st = document.getElementById('rg-status').value, sx = document.getElementById('rg-sex').value, r = document.getElementById('rg-room').value;
           if (drawn++) Apps.markStats(Apps.hashOf('#/registry', { status: st, grade: g, sex: sx }));
+          // user, 16 Dec 2026: keep room / search too, so a redraw after an action (or a reload) keeps every choice
+          if (drawn > 1) { const keep = Apps.hashOf('#/registry', { status: st, grade: g, room: r, sex: sx, q: document.getElementById('rg-q').value.trim() }); App.setRoute(keep.endsWith('?') ? '#/registry' : keep); }
           const list = D().students.filter((s) => grades.includes(Number(s.grade)) && (!g || String(s.grade) === g) && (!r || String(s.room) === r) && (!st || s.status === st) && (!sx || sexOf(s) === sx) && (!t || [s.id, fullName(s), s.nick].some((x) => x.toLowerCase().includes(t))))
             .sort((a, b) => a.grade - b.grade || a.room - b.room || a.no - b.no);
           document.getElementById('rg-table').innerHTML = `<table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ – นามสกุล</th><th>ชื่อเล่น</th><th>ชั้น</th><th class="num">เลขที่</th><th>ครูที่ปรึกษา</th><th>เบอร์ติดต่อ</th><th>สถานะ</th><th></th></tr></thead><tbody>
