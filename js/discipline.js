@@ -21,7 +21,13 @@
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
   const thisMonth = () => today().slice(0, 7);
   const monthEnd = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
-  const monthOf = (q) => (/^\d{4}-\d{2}$/.test(q.month || '') ? q.month : thisMonth());
+  // user, 16 Dec 2026: the chosen month is remembered in this tab (other tabs / after an action / reload); the side menu, sign-out or closing the app forget it
+  const MKEY = 'sa-dc-month', okM = (m) => /^\d{4}-\d{2}$/.test(m || '');
+  const monthOf = (q) => {
+    if (okM(q.month)) { try { sessionStorage.setItem(MKEY, q.month); } catch (e) { /* */ } return q.month; }
+    let m = null; try { m = sessionStorage.getItem(MKEY); } catch (e) { /* */ }
+    return okM(m) && m <= thisMonth() ? m : thisMonth();
+  };
   const mName = (m) => new Date(m + '-15').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
   const lastMonths = () => { const [y, m] = thisMonth().split('-').map(Number); return Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(y, m - 1 - i, 1)); return d.toISOString().slice(0, 7); }); };
   // the days a list shows: the search's from / to, else the chosen month

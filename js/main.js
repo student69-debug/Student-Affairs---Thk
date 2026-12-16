@@ -345,7 +345,7 @@
     const ok = (el) => el && el.id && el.closest('#content .toolbar, #content [data-keep]') && !el.closest('.dialog') && !['file', 'password', 'checkbox', 'radio'].includes(el.type);
     return {
       save(el) { if (!ok(el)) return; const k = App.hash(); (map[k] = map[k] || {})[el.id] = el.value; put(); },
-      forget(href) { if (map[href]) { delete map[href]; put(); } },
+      forget(href) { if (map[href]) { delete map[href]; put(); } if (href.startsWith('#/apps/discipline')) try { sessionStorage.removeItem('sa-dc-month'); } catch (e) { /* */ } },
       clear() { map = {}; try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } },
       restore(root) {
         const saved = map[App.hash()]; if (!saved) return;
