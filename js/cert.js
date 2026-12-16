@@ -39,7 +39,7 @@
     || (x.status === 'affairs' && post('affairs_head')) || (x.status === 'deputy' && post('deputy_director')) || (x.status === 'issued' && handler(x));
   const forMe = () => (staff() ? list.filter(waitsOnMe) : []);
 
-  /* ---------- the forms (A4): ปค.13 = two identical halves (landscape), then the certificate (portrait) ---------- */
+  /* ---------- the forms (A4): ปค.13 = one A4 portrait page (user, 16 Dec 2026), then the certificate (portrait) ---------- */
   const TH_DIGIT = (s) => String(s).replace(/[0-9]/g, (d) => '๐๑๒๓๔๕๖๗๘๙'[d]);
   const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const parts = (d) => { if (!d) return null; const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return { d: t.getUTCDate(), m: MONTHS[t.getUTCMonth()], y: t.getUTCFullYear() + 543 }; };
@@ -85,7 +85,7 @@
       <p class="ctf-note">(ใบรับรองฉบับนี้มีอายุ ${TH_DIGIT(120)} วัน นับแต่วันที่ออกให้)</p></div>`;
   }
   const docs = (x) => ({ title: 'ปค.13 + หนังสือรับรองความประพฤติ · ' + nameOf(x),
-    html: `<div class="pk22 pk13">${pk13Half(x)}${pk13Half(x)}</div>${['issued', 'ready', 'done'].includes(x.status) ? certPage(x) : ''}` });
+    html: `<div class="pk22 pk13">${pk13Half(x)}</div>${['issued', 'ready', 'done'].includes(x.status) ? certPage(x) : ''}` });
 
   /* ---------- one request: details + the next step ---------- */
   function view(id) {
