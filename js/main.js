@@ -463,6 +463,10 @@
     leaveBadge();
     Bell.update();
     document.getElementById('page-title').textContent = page.title;
+    // user, 16 Dec 2026: on ทะเบียนครู the top-bar search looks for teachers (it fills the page's own name / e-mail filter)
+    { const qsEl = document.getElementById('quick-search'), tq = path === 'teachers' && Store.isAdmin();
+      if (tq) { qsEl.placeholder = 'พิมพ์ชื่อครู / อีเมล'; qsEl.setAttribute('aria-label', 'ค้นหาครู'); if (document.activeElement !== qsEl) qsEl.value = q.q || ''; qsEl.dataset.mode = 'staff'; }
+      else if (qsEl.dataset.mode) { qsEl.placeholder = 'พิมพ์รหัส / ชื่อนักเรียน'; qsEl.setAttribute('aria-label', 'ค้นหานักเรียน'); qsEl.value = ''; delete qsEl.dataset.mode; } }
     document.querySelector('.topbar .home-btn').hidden = path === '';
     document.title = page.title + ' · Student Life – Thk';
     // the app's name is already in the top bar (user, 4 Dec 2026): no big title here, the buttons take its place (title kept for screen readers)
@@ -839,6 +843,11 @@
   function qsClose() { qsBox.hidden = true; qsItems = []; }
   function qsGo(href) { qsClose(); qs.value = ''; qs.blur(); location.hash = href; }
   function qsDraw() {
+    if (qs.dataset.mode === 'staff') { // ทะเบียนครู: filter the staff list in place, no student suggestions
+      qsClose(); const tf = document.getElementById('tf-q');
+      if (tf && tf.value !== qs.value) { tf.value = qs.value; tf.dispatchEvent(new Event('input', { bubbles: true })); }
+      return;
+    }
     const v = qs.value.trim();
     if (!v || !Store.data) return qsClose();
     const { total, list } = qsMatch(v);
@@ -866,6 +875,7 @@
     else if (e.key === 'Escape') { qsClose(); qs.blur(); }
     else if (e.key === 'Enter') {
       e.preventDefault();
+      if (qs.dataset.mode === 'staff') { const l = document.getElementById('tf-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const v = qs.value.trim();
       if (!v) return;
       if (qsItems.length) return qsGo(qsItems[qsActive]);
