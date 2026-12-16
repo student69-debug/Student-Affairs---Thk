@@ -84,8 +84,10 @@
         <div class="ctf-reg">(${esc(NAMES.registrar)})<br>นายทะเบียน</div></div>
       <p class="ctf-note">(ใบรับรองฉบับนี้มีอายุ ${TH_DIGIT(120)} วัน นับแต่วันที่ออกให้)</p></div>`;
   }
-  const docs = (x) => ({ title: 'ปค.13 + หนังสือรับรองความประพฤติ · ' + nameOf(x),
-    html: `<div class="pk22 pk13">${pk13Half(x)}</div>${['issued', 'ready', 'done'].includes(x.status) ? certPage(x) : ''}` });
+  // user, 16 Dec 2026: ปค.13 and the certificate print as two separate files
+  const issued = (x) => ['issued', 'ready', 'done'].includes(x.status);
+  const docs = (x) => ({ title: 'ปค.13 · ' + nameOf(x), html: `<div class="pk22 pk13">${pk13Half(x)}</div>` });
+  const certDoc = (x) => (issued(x) ? { title: 'หนังสือรับรองความประพฤติ · ' + nameOf(x), html: certPage(x) } : null);
 
   /* ---------- one request: details + the next step ---------- */
   function view(id) {
@@ -98,9 +100,9 @@
       accepted: [...(canHead(x) ? [btn('opinion', 'ลงนามความเห็นครูผู้ดำเนินการ', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
       affairs: [...(post('affairs_head') ? [btn('affairs', 'ลงนาม (หัวหน้ากลุ่มบริหารกิจการนักเรียน)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
       deputy: [...(post('deputy_director') ? [btn('deputy', 'ลงนาม (รองผู้อำนวยการ)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
-      issued: [btn('print', 'พิมพ์ ปค.13 + หนังสือรับรอง', 'blue', 'printer'), ...(h ? [btn('ready', 'เสร็จสิ้น (ผอ. ลงนามแล้ว)', 'green', 'circle-check')] : []), ...rej],
-      ready: [pr('พิมพ์อีกครั้ง'), ...(h ? [btn('done', 'จบงาน (นักเรียนมารับแล้ว)', 'green', 'flag')] : [])],
-      done: [pr('พิมพ์อีกครั้ง')], rejected: [pr('ดู ปค.13')],
+      issued: [btn('printc', 'พิมพ์หนังสือรับรอง', 'blue', 'printer'), pr('พิมพ์ ปค.13'), ...(h ? [btn('ready', 'เสร็จสิ้น (ผอ. ลงนามแล้ว)', 'green', 'circle-check')] : []), ...rej],
+      ready: [btn('printc', 'พิมพ์หนังสือรับรอง', 'ghost', 'printer'), pr('พิมพ์ ปค.13'), ...(h ? [btn('done', 'จบงาน (นักเรียนมารับแล้ว)', 'green', 'flag')] : [])],
+      done: [btn('printc', 'พิมพ์หนังสือรับรอง', 'ghost', 'printer'), pr('พิมพ์ ปค.13')], rejected: [pr('ดู ปค.13')],
     }[x.status] || [];
     const log = (x.log || []).map((l) => `<div class="small">${fmtDate(l.at, true)} · ${esc(STEP[l.action] || l.action)}${l.by ? ' · ' + esc(l.by) : ''}${l.note ? ' · ' + esc(l.note) : ''}</div>`).join('');
     const d = dialog({ title: 'คำร้องขอใบรับรองความประพฤติ (ปค.13)', size: 'lg', footer: `<button type="button" class="btn ghost" data-close>ปิด</button>${(certStaff() || role() === 'inspector') && !ro ? `<button type="button" class="btn ghost" data-action="cert-delete" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}ลบ</button>` : ''}`,
@@ -134,6 +136,7 @@
   }
   async function step(x, a) {
     if (a === 'print') return Apps.showReport(docs(x));
+    if (a === 'printc') return certDoc(x) && Apps.showReport(certDoc(x));
     if (a === 'reject') return dialog({ title: 'คำร้องไม่ผ่าน', size: 'sm', submitLabel: 'บันทึกไม่ผ่าน', submitClass: 'accent',
       body: '<div class="field"><label>เหตุผล (นักเรียนเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required placeholder="เช่น รูปถ่ายไม่ใช่รูปนักเรียน แต่งกายไม่ถูกระเบียบ"></textarea></div>',
       onSubmit: async (v) => { await act(x, 'reject', { note: v.note.trim() }); toast('บันทึกแล้ว · นักเรียนเห็นเหตุผล'); } });
@@ -178,7 +181,7 @@
           const y = await act(x, a, { sign: path, ok, note: (v.note || '').trim() });
           toast(a === 'opinion' ? 'ลงนามแล้ว · ส่งต่อหัวหน้ากลุ่มบริหารกิจการนักเรียน' : a === 'affairs' ? 'ลงนามแล้ว · ส่งต่อรองผู้อำนวยการ'
             : ok ? 'อนุญาตแล้ว · พิมพ์ ปค.13 + หนังสือรับรองเสนอผู้อำนวยการ' : 'ไม่อนุญาต · แจ้งนักเรียนแล้ว');
-          if (a === 'deputy' && ok) setTimeout(() => Apps.showReport(docs(y)), 60);
+          if (a === 'deputy' && ok) setTimeout(() => certDoc(y) && Apps.showReport(certDoc(y)), 60);
         } });
       pad = LeaveApp.signPad(d.form);
       return;
@@ -224,6 +227,6 @@
         after: () => { document.querySelectorAll('#content [data-cert-open]').forEach((b) => b.addEventListener('click', () => view(b.dataset.certOpen))); } };
     },
   };
-  window.CertApp = { STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
+  window.CertApp = { STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, certDoc, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
   Apps.all.push(app);
 })();

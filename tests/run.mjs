@@ -1043,12 +1043,13 @@ const tests = {
     const C = ctx.CertApp._test;
     const x = { id: 'c1', student_id: '30001', at: '2026-12-15T02:00:00Z', info: { prefix: 'ด.ช.', first: '<b>ก</b>', last: 'ข', grade: 3, room: 2, no: 5 }, birth_date: '2011-05-01',
       father: 'นาย <i>พ่อ</i> สกุล', mother: 'นาง แม่ สกุล', purpose: 'สมัคร<script>', need_date: '2026-12-20', phone: '0812345678', photo: 'c1/photo-a.jpg', status: 'issued', score: 95, score_pass: true, issue_date: '2026-12-15', issue_term: '2/2569', issued_name: 'ครู<b>' };
-    const d = C.docs(x);
+    const d0 = C.docs(x), dc = C.certDoc(x), d = { html: d0.html + dc.html };
+    assert.ok(!/class="ctf"/.test(d0.html) && /class="ctf"/.test(dc.html) && !/pk13/.test(dc.html), 'ปค.13 and the certificate are separate files (16 Dec 2026)');
     assert.ok(!/<script>|<b>ก<\/b>|<i>พ่อ|ครู<b>/.test(d.html), 'escaped');
     assert.match(ctx.CertApp._test.certPage({ student_id: '30001', info: {}, purpose: 'x', deputy_at: '2026-12-16T17:30:00Z' }), /๑๗ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/, 'no issue date yet: the Bangkok day the deputy signed'); assert.match(d.html, /class="pk22 pk13"/); assert.equal((d.html.match(/แบบคำร้องขอใบรับรองความประพฤติ</g) || []).length, 1, "ปค.13 = one A4 page, not two halves"); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
     assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.match(d.html, /data-pic="cert-photos:c1\/photo-a\.jpg"/);
-    assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'deputy', score_pass: false, score: 55 }).html), 'no certificate before the deputy director allows');
-    assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'rejected' }).html), 'no certificate when not allowed');
+    assert.equal(C.certDoc({ ...x, status: 'deputy', score_pass: false, score: 55 }), null, 'no certificate before the deputy director allows');
+    assert.equal(C.certDoc({ ...x, status: 'rejected' }), null, 'no certificate when not allowed');
     // round 2: every line signed on screen; signatures are files (data-pic), names of who signed, ticks from the decisions
     const sg = C.docs({ ...x, student_sign: 'c1/sign-student-a.jpg', head_sign: 'c1/sign-head-a.jpg', head_name: 'หัวหน้า<b>', affairs_ok: false, affairs_note: 'เหตุ<i>', affairs_sign: 'c1/sign-affairs-a.jpg', affairs_name: 'ก', deputy_ok: true, deputy_sign: 'c1/sign-deputy-a.jpg' }).html;
     for (const k of ['student', 'head', 'affairs', 'deputy']) assert.match(sg, new RegExp('data-pic="cert-photos:c1/sign-' + k + '-a\\.jpg"'), k);
