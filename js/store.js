@@ -432,7 +432,7 @@
     async pushUnsubscribe(endpoint) { return check(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
     async pushTest() { return check(await sb.rpc('push_test')); },
     // usage report (2 Dec 2026; students / parents too since 7 Dec 2026, counted apart): each page load reports how long the data took (counts only, no name); never blocks the page
-    perfReport(ms, ok) { if (this.profile && !['pending', 'security', 'none'].includes(this.profile.role)) sb.rpc('perf_report', { p_ms: Math.round(ms), p_ok: ok }).then(() => {}, () => {}); },
+    perfReport(ms, ok) { if (this.profile && !['pending', 'security', 'none', 'intern'].includes(this.profile.role)) sb.rpc('perf_report', { p_ms: Math.round(ms), p_ok: ok }).then(() => {}, () => {}); },
     async usageData(days = 30) {
       const since = new Date(Date.now() - days * 864e5);
       const hours = check(await sb.from('usage_hourly').select('*').gte('hour', since.toISOString()).order('hour'));
@@ -851,13 +851,13 @@
     /* ---- days each staff account used the system (only the date): ping once a Bangkok day while the page is open; admin reads a summary ---- */
     activityPing() {
       const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
-      if (this.pingDay === day || !this.profile || ['parent', 'pending', 'security', 'none'].includes(this.profile.role)) return;
+      if (this.pingDay === day || !this.profile || ['parent', 'pending', 'security', 'none', 'intern'].includes(this.profile.role)) return;
       this.pingDay = day;
       sb.rpc('activity_ping').then(({ error }) => { if (error) this.pingDay = null; });
     },
     /* ---- who is online now (29 Nov 2026): every open page says "still here" once a minute; admin reads who was seen in 5 minutes ---- */
     presencePing() {
-      if (!this.profile || ['pending', 'security', 'none'].includes(this.profile.role) || document.hidden) return; // parents too since 8 Dec 2026 (count only)
+      if (!this.profile || ['pending', 'security', 'none', 'intern'].includes(this.profile.role) || document.hidden) return; // parents too since 8 Dec 2026 (count only)
       if (this.pingAt && Date.now() - this.pingAt < 50000) return;
       this.pingAt = Date.now();
       sb.rpc('presence_ping').then(({ error }) => { if (error) this.pingAt = 0; });

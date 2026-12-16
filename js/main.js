@@ -1382,6 +1382,15 @@
       <div class="actions"><button class="btn ghost" type="button" id="gate-out">ออกจากระบบ</button></div></div>`);
     document.getElementById('gate-out').addEventListener('click', () => Store.signOut());
   }
+  // user, 16 Dec 2026: a student teacher (role intern, set by TK HR) uses only the TK HR site; Student Life shows nothing (0 rows anyway)
+  const TK_HR = 'https://student69-debug.github.io/TK-HR/';
+  function internScreen(p) {
+    gate(`<div class="card rule login" style="text-align:center;align-items:center">${BRAND}${icon('graduation-cap', 'i28')}<h2>บัญชีนักศึกษาฝึกประสบการณ์</h2>
+      <p class="muted" style="margin:0">บัญชี <b>${esc(p.email || '')}</b></p>
+      <p style="margin:0">บัญชีนี้ใช้ได้เฉพาะเว็บ <b>TK HR</b> (ลงเวลา และบันทึกการฝึกประสบการณ์วิชาชีพ) · ไม่ต้องรอผู้ดูแล Student Life อนุมัติ</p>
+      <div class="actions"><a class="btn primary" href="${TK_HR}">${icon('external-link', 'i16')}ไปที่ TK HR</a><button class="btn ghost" type="button" id="gate-out">ออกจากระบบ</button></div></div>`);
+    document.getElementById('gate-out').addEventListener('click', () => Store.signOut());
+  }
   function pendingScreen(p, editing = false) {
     const rq = p && p.request;
     const thai = (s) => /[ก-๙]/.test(s || '');
@@ -1449,6 +1458,7 @@
       if (p && p.pwTemp) return recoveryScreen(session, true);
       if (!p) return loginScreen('in'); // session gone between the two reads: sign in again (never the pending screen)
       if (p.staffStatus && p.staffStatus !== 'active') return inactiveScreen(p);
+      if (p.role === 'intern') return internScreen(p);
       if (p.role === 'pending' || p.role === 'none') return pendingScreen(p);
       // gate TV: the security account sees only this screen; staff who may watch the gate open it at #/gate (new tab from the leave app)
       if (p.role === 'security') {

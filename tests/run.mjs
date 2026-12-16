@@ -1909,6 +1909,15 @@ const tests = {
       run(mkTable()); assert.equal(sibs.length, 1, 'second draw of the list must not stack a second pager');
     } finally { doc.createElement = oldCreate; doc.querySelectorAll = oldQsa; }
   },
+  'student teacher (role intern, 16 Dec 2026): own screen, not in the pending queue, no approve / push buttons': () => {
+    const m = read('main.js');
+    assert.ok(m.indexOf("if (p.role === 'intern') return internScreen(p);") > 0 && m.indexOf("if (p.role === 'intern') return internScreen(p);") < m.indexOf("return pendingScreen(p);"), 'intern routed before the pending screen');
+    assert.match(Pages.ROLES.intern, /นักศึกษาฝึกประสบการณ์/);
+    Store.data.users = [{ id: 'in1', role: 'intern', name: 'นาย<b>ทดสอบ', email: 'x@example.test' }];
+    const h = Pages.usersTable(Store.data.users, true);
+    assert.match(h, /ใช้ได้เฉพาะเว็บ TK HR/);
+    assert.doesNotMatch(h, /data-action="user-approve"|data-action="user-push"|<b>ทดสอบ/);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

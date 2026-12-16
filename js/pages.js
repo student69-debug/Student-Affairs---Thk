@@ -297,7 +297,7 @@
   const daysAgo = (d) => Math.round((Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' })) - Date.parse(d)) / 864e5);
   const usedOf = (u) => (Store.activity && Store.activity.get(u.id)) || null;
   function usedCell(u) {
-    if (u.role === 'pending') return '<span class="muted small">—</span>';
+    if (u.role === 'pending' || u.role === 'intern') return '<span class="muted small">—</span>';
     const a = usedOf(u), live = Store.online && Store.online.has(u.id) ? '<span class="badge b-success online-dot">ออนไลน์อยู่</span> ' : '';
     if (!a) return live || '<span class="badge b-warning">ยังไม่เข้าใช้</span>';
     const n = daysAgo(a.last);
@@ -312,17 +312,17 @@
         ${list.map((u) => `<tr>${pick ? `<td>${u.id !== me ? `<input type="checkbox" class="tf-pick" data-id="${esc(u.id)}" aria-label="เลือก ${esc(u.name)}" ${pick.has(u.id) ? 'checked' : ''}>` : ''}</td>` : ''}<td><div class="who-row">${u.role !== 'pending' && u.role !== 'parent' ? UI.staffAvatar(u.id, u.name, 'sm') : ''}<div>${esc(u.name)}${admin && u.role !== 'parent' ? ` <button type="button" class="icon-btn sm" title="แก้ไขชื่อ / คำนำหน้า" aria-label="แก้ไขชื่อ ${esc(u.name)}" data-action="user-rename" data-id="${esc(u.id)}">${icon('pencil', 'i16')}</button>` : ''} ${u.id === Store.user().id ? '<span class="badge b-navy">คุณ</span>' : ''}${u.createdAt && Date.now() - new Date(u.createdAt) < 7 * 864e5 ? ' <span class="badge b-success">ใหม่</span>' : ''}<div class="muted small">${esc(u.email || '')}${u.createdAt ? ' · สมัคร ' + fmtDate(u.createdAt, true) : ''}</div></div></div>
           ${admin && u.role === 'pending' ? requestCell(u) + (canApprove(u) ? `<div class="req-line"><button class="btn primary sm" data-action="user-approve" data-id="${u.id}">${icon('user-check', 'i16')}อนุมัติ</button> <span class="muted small">หรือเลือกบทบาทเองในช่องถัดไป</span></div>` : '') : ''}</td>
           <td>${admin && u.id !== Store.user().id ? `<select class="select role-sel" style="height:32px" data-user-role="${u.id}" aria-label="บทบาทของ ${esc(u.name)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ROLES[u.role]}${staffStatusHtml(u, admin)}</td>
-          <td class="muted small perm-cell">${u.role === 'admin' ? 'ทะเบียนกลาง · ตั้งค่า · ทุกแอป · เนื้อหาลับ' : u.role === 'counselor' ? 'ทุกแอป · เนื้อหาลับของการให้คำปรึกษา' : u.role === 'teacher' ? 'ค้นหา ดู และบันทึกได้เฉพาะนักเรียนห้องที่ปรึกษา (และห้องที่สอน)' : u.role === 'grade_head' ? 'ค้นหา/บันทึกพฤติกรรมได้ทุกคน · รายละเอียดทุกห้องในระดับชั้นที่ดูแล (ไม่เห็นเนื้อหาลับ)' : u.role === 'inspector' ? 'ดู/บันทึกพฤติกรรมได้ทั้งโรงเรียน · รายละเอียดอื่นเฉพาะห้องที่ปรึกษา (ถ้ามี)' : 'ยังเข้าถึงข้อมูลไม่ได้'}</td>
+          <td class="muted small perm-cell">${u.role === 'admin' ? 'ทะเบียนกลาง · ตั้งค่า · ทุกแอป · เนื้อหาลับ' : u.role === 'counselor' ? 'ทุกแอป · เนื้อหาลับของการให้คำปรึกษา' : u.role === 'teacher' ? 'ค้นหา ดู และบันทึกได้เฉพาะนักเรียนห้องที่ปรึกษา (และห้องที่สอน)' : u.role === 'grade_head' ? 'ค้นหา/บันทึกพฤติกรรมได้ทุกคน · รายละเอียดทุกห้องในระดับชั้นที่ดูแล (ไม่เห็นเนื้อหาลับ)' : u.role === 'inspector' ? 'ดู/บันทึกพฤติกรรมได้ทั้งโรงเรียน · รายละเอียดอื่นเฉพาะห้องที่ปรึกษา (ถ้ามี)' : u.role === 'intern' ? 'ใช้ได้เฉพาะเว็บ TK HR (ลงเวลา / บันทึกฝึกประสบการณ์) · ไม่เห็นข้อมูลใน Student Life' : 'ยังเข้าถึงข้อมูลไม่ได้'}</td>
           <td>${u.role === 'admin' || u.role === 'counselor' ? '<span class="muted small">ทุกห้อง</span>' : u.role === 'grade_head' ? `<div class="chips">${Store.gradesOf(u.id).map((g) => `<span class="badge b-navy">ระดับ ม.${g}</span>`).join('') || '<span class="badge b-warning">ยังไม่กำหนดระดับ</span>'}${admin ? `<button class="icon-btn" title="กำหนดระดับชั้น" data-action="grade-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>
             <div class="chips" style="margin-top:6px">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ที่ปรึกษา ม.${t.grade}/${t.room}</span>`).join('') || '<span class="muted small">ไม่เป็นครูที่ปรึกษา</span>'}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา (หัวหน้าระดับที่เป็นครูที่ปรึกษาด้วย)" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : u.role === 'teacher' || u.role === 'inspector' ? `<div class="chips">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ม.${t.grade}/${t.room}</span>`).join('') || (u.role === 'inspector' ? '<span class="muted small">ไม่มี (ไม่บังคับ)</span>' : '<span class="badge b-warning">ยังไม่กำหนด</span>')}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : '—'}</td>
-          <td>${appsCell(u, admin)}</td>${act ? `<td>${usedCell(u)}</td>` : ''}${admin ? `<td class="acts-cell"><div class="row-acts">${u.id !== Store.user().id && !['parent', 'security'].includes(u.role) ? `<button class="icon-btn" title="ตั้งรหัสผ่านชั่วคราว (ครูลืมรหัสผ่าน)" aria-label="ตั้งรหัสผ่านชั่วคราวให้ ${esc(u.name)}" data-action="user-temp-pw" data-id="${esc(u.id)}">${icon('key-round', 'i16')}</button>` : ''}${u.role !== 'pending' ? `<button class="icon-btn" title="ส่งการแจ้งเตือน" aria-label="ส่งการแจ้งเตือนถึง ${esc(u.name)}" data-action="user-push" data-id="${esc(u.id)}">${icon('bell-ring', 'i16')}</button>` : ''}${u.id !== Store.user().id ? `<button class="icon-btn danger" title="ลบผู้ใช้ออกจากระบบ" aria-label="ลบผู้ใช้ ${esc(u.name)}" data-action="user-delete" data-id="${u.id}">${icon('user-x', 'i16')}</button>` : ''}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+          <td>${appsCell(u, admin)}</td>${act ? `<td>${usedCell(u)}</td>` : ''}${admin ? `<td class="acts-cell"><div class="row-acts">${u.id !== Store.user().id && !['parent', 'security'].includes(u.role) ? `<button class="icon-btn" title="ตั้งรหัสผ่านชั่วคราว (ครูลืมรหัสผ่าน)" aria-label="ตั้งรหัสผ่านชั่วคราวให้ ${esc(u.name)}" data-action="user-temp-pw" data-id="${esc(u.id)}">${icon('key-round', 'i16')}</button>` : ''}${!['pending', 'intern'].includes(u.role) ? `<button class="icon-btn" title="ส่งการแจ้งเตือน" aria-label="ส่งการแจ้งเตือนถึง ${esc(u.name)}" data-action="user-push" data-id="${esc(u.id)}">${icon('bell-ring', 'i16')}</button>` : ''}${u.id !== Store.user().id ? `<button class="icon-btn danger" title="ลบผู้ใช้ออกจากระบบ" aria-label="ลบผู้ใช้ ${esc(u.name)}" data-action="user-delete" data-id="${u.id}">${icon('user-x', 'i16')}</button>` : ''}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
   }
 
   // user, 16 Dec 2026: teacher status (ปฏิบัติงาน / ย้ายออก / ลาออก / เกษียณ); only admins change it (admin_set_staff_status)
   const STAFF_ST = { active: ['ปฏิบัติงาน', 'b-success'], moved: ['ย้ายออก', 'b-danger'], resigned: ['ลาออก', 'b-danger'], retired: ['เกษียณ', 'b-danger'] };
   const inactive = (u) => !!u.status && u.status !== 'active';
   function staffStatusHtml(u, admin) {
-    if (['parent', 'security', 'pending'].includes(u.role)) return '';
+    if (['parent', 'security', 'pending', 'intern'].includes(u.role)) return '';
     const [label, cls] = STAFF_ST[u.status || 'active'] || STAFF_ST.active;
     const badge = `<span class="badge ${cls}">${label}</span>`;
     return `<div style="margin-top:6px">${admin && u.id !== Store.user().id ? `<button type="button" class="btn ghost sm" data-action="user-status" data-id="${esc(u.id)}" title="เปลี่ยนสถานะครู" aria-label="สถานะของ ${esc(u.name)}: ${label} · เปลี่ยน">${badge}${icon('pencil', 'i16')}</button>` : (inactive(u) ? badge : '')}</div>`;
@@ -467,8 +467,8 @@
     const LEAD = ['grade_head', 'inspector', 'counselor', 'admin'];
     const GROUPS = { lead: ['หัวหน้าระดับ / สารวัตร / แนะแนว / ผู้ดูแล', (u) => LEAD.includes(u.role)], noroom: ['ครูที่ปรึกษาที่ยังไม่กำหนดห้อง', (u) => u.role === 'teacher' && !Store.roomsOf(u.id).length],
       online: ['ออนไลน์ตอนนี้', (u) => !!(Store.online && Store.online.has(u.id))],
-      other: ['บทบาทอื่น (ผู้บริหาร / จอทีวี)', (u) => ['executive', 'security'].includes(u.role)],
-      idle7: ['ไม่ได้เข้าใช้ใน 7 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d7)], idle30: ['ไม่ได้เข้าใช้ใน 30 วัน', (u) => u.role !== 'pending' && !(usedOf(u) && usedOf(u).d30)] };
+      other: ['บทบาทอื่น (ผู้บริหาร / จอทีวี / นักศึกษาฝึกประสบการณ์)', (u) => ['executive', 'security', 'intern'].includes(u.role)],
+      idle7: ['ไม่ได้เข้าใช้ใน 7 วัน', (u) => !['pending', 'intern'].includes(u.role) && !(usedOf(u) && usedOf(u).d7)], idle30: ['ไม่ได้เข้าใช้ใน 30 วัน', (u) => !['pending', 'intern'].includes(u.role) && !(usedOf(u) && usedOf(u).d30)] };
     // the same person with two accounts (user, 15 Dec 2026: "คัดกรองชื่อคนซ้ำให้หน่อย"): names compared without titles / spaces
     const keyOf = (u) => nameKey((u.request && u.request.name) || u.name);
     const seen = new Map(); staff.forEach((u) => { const k = keyOf(u); if (k) seen.set(k, (seen.get(k) || 0) + 1); });
@@ -1078,7 +1078,7 @@
   }
 
   /* ---------------- ตั้งค่า ---------------- */
-  const ROLES = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร (ดูอย่างเดียว)', teacher: 'ครูที่ปรึกษา / ครูทั่วไป', security: 'รักษาความปลอดภัย (จอทีวีป้อมยาม)', pending: 'รออนุมัติ (ไม่มีสิทธิ์)' };
+  const ROLES = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร (ดูอย่างเดียว)', teacher: 'ครูที่ปรึกษา / ครูทั่วไป', security: 'รักษาความปลอดภัย (จอทีวีป้อมยาม)', intern: 'นักศึกษาฝึกประสบการณ์ (ใช้เฉพาะ TK HR)', pending: 'รออนุมัติ (ไม่มีสิทธิ์)' };
   // ตั้งค่า → จัดการแอป: บทบาทใดดู/กู้คืน "ที่ลบไว้ (30 วัน)" ของแต่ละแอปได้ (แอปใหม่ขึ้นในตารางเอง)
   const BIN_ROLES = [['counselor', 'ครูแนะแนว'], ['grade_head', 'หัวหน้า / รองหัวหน้าระดับ'], ['inspector', 'สารวัตรนักเรียน'], ['teacher', 'ครูที่ปรึกษา / ครูทั่วไป']];
   function restoreRolesCard(admin) {
@@ -1135,7 +1135,7 @@
     // admins use every app; they may still hold a ปค.03 signing post (27 Nov 2026)
     if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
-    if (u.role === 'pending') return '<span class="muted small">—</span>';
+    if (u.role === 'pending' || u.role === 'intern') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
     return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}
       ${admin ? `<button class="icon-btn" title="กำหนดแอปที่ใช้ได้" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
@@ -1158,7 +1158,7 @@
           <span class="switch"><input type="checkbox" name="counsel_staff" ${cur.counsel_staff === true ? 'checked' : ''}><span></span></span></label>
           <div class="list-row" style="display:block"><div class="t" style="margin-bottom:6px">ระดับชั้นที่ให้คำปรึกษา</div><div class="chips">${[1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" name="cg_${g}" ${counselGradesOf(cur).includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('')}</div>
           <div class="s muted small" style="margin-top:6px">ไม่เลือกเลย = ทุกระดับชั้น · ไม่ขึ้นกับห้องที่เป็นครูประจำชั้น</div></div>` : ''}
-          ${u.role !== 'parent' && u.role !== 'pending' ? `<div class="list-row" style="display:block"><div class="t">ตำแหน่งลงนามบันทึกการสอบสวน (ปค.03)</div><div class="s muted small">ลงนามขั้นที่ 3 และ 4 ของความผิดที่ไม่ใช่ความผิดเบา · ควรมีคนละ 1 คนขึ้นไป</div></div>
+          ${!['parent', 'pending', 'intern'].includes(u.role) ? `<div class="list-row" style="display:block"><div class="t">ตำแหน่งลงนามบันทึกการสอบสวน (ปค.03)</div><div class="s muted small">ลงนามขั้นที่ 3 และ 4 ของความผิดที่ไม่ใช่ความผิดเบา · ควรมีคนละ 1 คนขึ้นไป</div></div>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">หัวหน้ากลุ่มบริหารกิจการนักเรียน</div></div>
           <span class="switch"><input type="checkbox" name="affairs_head" ${cur.affairs_head === true ? 'checked' : ''}><span></span></span></label>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">ครูปฏิบัติหน้าที่รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</div></div>
@@ -1310,7 +1310,7 @@
   const nameKey = (n) => normName(n || '');
   function sameAccount(u) {
     const k = nameKey(u.request ? u.request.name : u.name);
-    return k ? D().users.filter((x) => x.id !== u.id && !['pending', 'parent', 'security'].includes(x.role) && nameKey(x.name) === k) : [];
+    return k ? D().users.filter((x) => x.id !== u.id && !['pending', 'parent', 'security', 'intern'].includes(x.role) && nameKey(x.name) === k) : [];
   }
   const schoolMail = (u) => /@thk\.ac\.th$/i.test(u.email || '');
   const canApprove = (u) => { const pl = planFor(u); return !!(pl && pl.role); };
@@ -1358,7 +1358,7 @@
     if (!l.length) return;
     UI.dialog({ title: `เปลี่ยนบทบาท ${l.length} คน`, size: 'sm', submitLabel: 'เปลี่ยนบทบาท',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
-        <div class="field"><label>บทบาทใหม่</label><select class="select" name="role" required>${Object.entries(ROLES).filter(([k]) => k !== 'parent' && k !== 'pending').map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></div>
+        <div class="field"><label>บทบาทใหม่</label><select class="select" name="role" required>${Object.entries(ROLES).filter(([k]) => !['parent', 'pending', 'intern'].includes(k)).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></div>
         <div class="help">ครูที่ปรึกษา / หัวหน้าระดับที่ยังไม่มีห้อง / ระดับชั้น ระบบจับคู่จากรายชื่อให้อัตโนมัติ · ทุกการเปลี่ยนบันทึกในแท็บประวัติ</div>`,
       onSubmit: async (v) => {
         let n = 0;
@@ -1394,7 +1394,7 @@
   }
   // one notification to every ticked account (admin_push_many skips pending / parent and checks the admin role)
   function bulkPushDialog() {
-    const l = D().users.filter((u) => picked.has(u.id) && !['pending', 'parent'].includes(u.role));
+    const l = D().users.filter((u) => picked.has(u.id) && !['pending', 'parent', 'intern'].includes(u.role));
     if (!l.length) return UI.toast('บัญชีที่เลือกยังไม่ได้อนุมัติ · ส่งไม่ได้');
     UI.dialog({ title: `ส่งการแจ้งเตือนถึง ${l.length} คน`, size: 'sm', submitLabel: 'ส่งการแจ้งเตือน',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name || u.email)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
