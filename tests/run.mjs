@@ -1047,7 +1047,7 @@ const tests = {
     assert.ok(!/class="ctf"/.test(d0.html) && /class="ctf"/.test(dc.html) && !/pk13/.test(dc.html), 'ปค.13 and the certificate are separate files (16 Dec 2026)');
     assert.ok(!/<script>|<b>ก<\/b>|<i>พ่อ|ครู<b>/.test(d.html), 'escaped');
     assert.match(ctx.CertApp._test.certPage({ student_id: '30001', info: {}, purpose: 'x', deputy_at: '2026-12-16T17:30:00Z' }), /๑๗ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/, 'no issue date yet: the Bangkok day the deputy signed'); assert.match(d.html, /class="pk22 pk13"/); assert.equal((d.html.match(/แบบคำร้องขอใบรับรองความประพฤติ</g) || []).length, 1, "ปค.13 = one A4 page, not two halves"); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
-    assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.match(d.html, /data-pic="cert-photos:c1\/photo-a\.jpg"/);
+    assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.ok(/class="ctf-photo"/.test(d.html) && !/cert-photos:c1\/photo-a/.test(d.html), "empty photo frame: the real photo is glued by hand (16 Dec 2026)");
     assert.equal(C.certDoc({ ...x, status: 'deputy', score_pass: false, score: 55 }), null, 'no certificate before the deputy director allows');
     assert.equal(C.certDoc({ ...x, status: 'rejected' }), null, 'no certificate when not allowed');
     // round 2: every line signed on screen; signatures are files (data-pic), names of who signed, ticks from the decisions
