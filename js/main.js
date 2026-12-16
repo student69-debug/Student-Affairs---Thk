@@ -679,6 +679,26 @@
         } });
     },
     // admin only (button shown to admins; admin_temp_password checks the role and the admin's own password)
+    // user, 16 Dec 2026: admins correct a teacher's title / name (RLS: admin only; the database checks 1–120 characters and logs it)
+    'user-rename': (el) => {
+      const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
+      if (!u) return;
+      const TITLES = ['นาย', 'นาง', 'นางสาว', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยตรีหญิง', 'ดร.'];
+      const cur = String(u.name || '').trim(), t0 = TITLES.slice().sort((a, b) => b.length - a.length).find((t) => cur.startsWith(t)) || '';
+      UI.dialog({ title: 'แก้ไขชื่อ / คำนำหน้า', size: 'sm', submitLabel: 'บันทึก',
+        body: `<p class="muted small" style="margin:0 0 10px">${UI.esc(u.email || '')}</p>
+          <div class="field"><label>คำนำหน้า</label><select class="select" name="t"><option value="">(ไม่มี / พิมพ์ในช่องชื่อ)</option>${TITLES.map((t) => `<option${t === t0 ? ' selected' : ''}>${UI.esc(t)}</option>`).join('')}</select></div>
+          <div class="field"><label>ชื่อ - นามสกุล <span class="req">*</span></label><input class="input" name="n" required maxlength="110" value="${UI.esc(cur.slice(t0.length).trim())}"></div>
+          <div class="help">ชื่อนี้ใช้ในทะเบียนครู การจับคู่ห้อง / ระดับ และเอกสารที่ลงชื่อใหม่ · เอกสารที่บันทึกไปแล้วยังเป็นชื่อเดิม · บันทึกไว้ในประวัติทะเบียนครู</div>`,
+        onSubmit: async (v) => {
+          const name = ((v.t || '') + (v.n || '').trim()).replace(/\s+/g, ' ').trim();
+          if (!(v.n || '').trim()) throw new Error('กรอกชื่อ - นามสกุล');
+          if (name === cur) return;
+          await Store.update('users', u.id, { name });
+          if (Store.histLoaded) Store.ensureHistory('force');
+          App.render();
+        } });
+    },
     'user-temp-pw': (el) => {
       const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
       if (!u) return;

@@ -1032,6 +1032,12 @@ const tests = {
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
   },
+  'ทะเบียนครู: admins edit a teacher\'s name / title (16 Dec 2026)': () => {
+    const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), pages = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8');
+    assert.match(pages, /admin && u.role !== 'parent' \? ` <button[^`]*data-action="user-rename"/, 'pencil only in the admin view');
+    assert.match(main, /'user-rename': \(el\) =>/); assert.match(main, /Store\.update\('users', u\.id, \{ name \}\)/);
+    assert.match(main, /value="\$\{UI\.esc\(cur\.slice/, 'current name escaped in the input');
+  },
   'staff duplicates + homerooms (15 Dec 2026): pending screen asks profile_name_taken, ทะเบียนครู has a "ชื่อซ้ำ" tab, registry has a homeroom tab for grade heads': () => {
     const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), pages = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8');
     assert.match(main, /Store\.nameTaken\(rq\.name\)/); assert.match(main, /await Store\.nameTaken\(name\)/);
