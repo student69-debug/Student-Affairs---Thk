@@ -373,7 +373,7 @@
     },
     // yes / no: the name already has an approved account (pending accounts only; never which one)
     async nameTaken(name) { const { data, error } = await sb.rpc('profile_name_taken', { p_name: name }); return !error && data === true; },
-    async signOut() { ls.set('sa-tv', '0'); const wasParent = this.profile && this.profile.role === 'parent'; ss.set('sa-recovery', null); ss.set(URL_KEY, null); await sb.auth.signOut(); location.hash = wasParent ? '#/parent' : '#/'; location.reload(); },
+    async signOut() { ls.set('sa-tv', '0'); const wasParent = this.profile && this.profile.role === 'parent'; ss.set('sa-recovery', null); ss.set(URL_KEY, null); ss.set('sa-filters', null); await sb.auth.signOut(); location.hash = wasParent ? '#/parent' : '#/'; location.reload(); },
 
     /* ---- gate-TV pairing (28 Nov 2026): the TV keeps a random secret, shows a code; an admin accepts the code ---- */
     tvSecret() {

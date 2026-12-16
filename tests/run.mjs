@@ -1032,6 +1032,13 @@ const tests = {
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
   },
+  'every list toolbar remembers its choices per route; the side menu opens fresh; sign-out forgets (16 Dec 2026)': () => {
+    const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), store = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
+    assert.match(main, /if \(page\.after\) page\.after\(\);\r?\n    Filters\.restore\(contentEl\);/, 'restored after the page binds its filters');
+    assert.match(main, /Filters\.save\(e\.target\)/); assert.match(main, /Filters\.forget\(a\.getAttribute\('href'\)\)/);
+    assert.match(main, /\['file', 'password', 'checkbox', 'radio'\]/, 'never keeps passwords / files');
+    assert.match(store, /ss\.set\('sa-filters', null\)/, 'sign-out forgets');
+  },
   'ทะเบียนครู: admins edit a teacher\'s name / title (16 Dec 2026)': () => {
     const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), pages = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8');
     assert.match(pages, /admin && u.role !== 'parent' \? ` <button[^`]*data-action="user-rename"/, 'pencil only in the admin view');

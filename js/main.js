@@ -335,6 +335,28 @@
     history.replaceState({ route: curRoute }, '', bare());
   }
   // a filter changed on the page: remember it as the route without drawing again
+  /* user, 16 Dec 2026 ("ทำให้หน้าแอปอื่นจำตัวเลือกด้วย"): every list toolbar (.toolbar in #content) remembers its choices for the
+     current route in this tab (sessionStorage sa-filters), so a redraw after an action or a reload keeps them; the side menu opens a page fresh,
+     sign-out / closing the tab forgets them. Restored in page order with an input event each, so dependent selects (grade → room) follow. */
+  const Filters = (() => {
+    const KEY = 'sa-filters';
+    let map; try { map = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { map = {}; }
+    const put = () => { try { sessionStorage.setItem(KEY, JSON.stringify(map)); } catch (e) { /* full / private mode */ } };
+    const ok = (el) => el && el.id && el.closest('#content .toolbar, #content [data-keep]') && !el.closest('.dialog') && !['file', 'password', 'checkbox', 'radio'].includes(el.type);
+    return {
+      save(el) { if (!ok(el)) return; const k = App.hash(); (map[k] = map[k] || {})[el.id] = el.value; put(); },
+      forget(href) { if (map[href]) { delete map[href]; put(); } },
+      clear() { map = {}; try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } },
+      restore(root) {
+        const saved = map[App.hash()]; if (!saved) return;
+        root.querySelectorAll(':is(.toolbar, [data-keep]) :is(input, select, textarea)[id]').forEach((el) => {
+          if (!ok(el) || !(el.id in saved) || el.value === saved[el.id]) return;
+          el.value = saved[el.id];
+          if (el.value === saved[el.id]) el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      },
+    };
+  })();
   function setRoute(h) {
     curRoute = h;
     try { sessionStorage.setItem('sa-route', curRoute); } catch (e) { /* */ }
@@ -485,6 +507,7 @@
     contentEl.querySelectorAll('.tabs').forEach((t) => { const b = t.querySelector('button.on'); if (!b || t.scrollWidth <= t.clientWidth) return; const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.right > tr.right || br.left < tr.left) t.scrollLeft += br.left - tr.left - (tr.width - br.width) / 2; });
     if (window.Apps && Apps.attachRooms) Apps.attachRooms(contentEl);
     if (page.after) page.after();
+    Filters.restore(contentEl);
     UI.paginate(contentEl);
     if (window.Push) Push.fillAll(document.getElementById('content'));
     if (!samePage && window.Charts) Charts.animate(contentEl);
@@ -1434,10 +1457,13 @@
 
   window.App = { render, hash: curHash, setRoute };
   window.addEventListener('hashchange', render);
+  // the side menu / bottom bar opens a page fresh: its remembered filters are dropped
+  document.addEventListener('click', (e) => { const a = e.target.closest('#nav a[href^="#/"], .tabbar a[href^="#/"]'); if (a) Filters.forget(a.getAttribute('href')); }, true);
   // back / forward between pages: the address is the same, the route is in history.state
   window.addEventListener('popstate', (e) => { if (!location.hash && e.state && e.state.route && e.state.route !== curRoute) { curRoute = e.state.route; try { sessionStorage.setItem('sa-route', curRoute); } catch (x) { /* */ } render(); } });
   // a filter changed by hand: the highlighted summary card no longer describes the list (pages that keep it in sync mark their toolbar data-stat-sync)
   document.getElementById('content').addEventListener('input', (e) => {
+    Filters.save(e.target);
     const bar = e.target.closest('.toolbar');
     if (bar && !bar.hasAttribute('data-stat-sync')) document.querySelectorAll('#content a.stat.on').forEach((a) => a.classList.remove('on'));
   });

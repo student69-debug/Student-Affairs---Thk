@@ -53,7 +53,7 @@
     const s = el.querySelector('#pk-q');
     if (s) s.addEventListener('input', () => { q = s.value; const pos = s.selectionStart; draw(); const n = document.getElementById('pk-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
   }
-  const searchBox = () => `<div class="card-body" style="padding-bottom:0"><div class="field" style="max-width:420px"><label>ค้นหานักเรียน</label><input class="input" id="pk-q" value="${esc(q)}" placeholder="รหัส ชื่อ-นามสกุล หรือชั้น เช่น ม.2/5" autocomplete="off"></div></div>`;
+  const searchBox = () => `<div class="card-body" style="padding-bottom:0" data-keep><div class="field" style="max-width:420px"><label>ค้นหานักเรียน</label><input class="input" id="pk-q" value="${esc(q)}" placeholder="รหัส ชื่อ-นามสกุล หรือชั้น เช่น ม.2/5" autocomplete="off"></div></div>`;
   function listHtml() {
     const rows = list.filter((x) => textMatch(x, q));
     return `<div class="card"><div class="card-head"><div><h3>แบบบันทึกพฤติกรรมการกระทำความผิดของนักเรียน (ปค.04)</h3><div class="muted small">ตัดคะแนนในระบบทันทีที่บันทึก · ใบพิมพ์มีช่องลงลายมือชื่อด้วยปากกา</div></div>
