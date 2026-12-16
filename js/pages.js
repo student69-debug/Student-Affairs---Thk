@@ -500,6 +500,9 @@
         const draw = () => {
           const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value;
           Apps.markStats(href(r));
+          // user, 16 Dec 2026: keep the chosen grade / search / role in the address, so a redraw after an action (or a reload) keeps them
+          const keep = Apps.hashOf('#/teachers', { role: r, grade: g || '', q: $('tf-q').value.trim() });
+          App.setRoute(keep.endsWith('?') ? '#/teachers' : keep);
           const list = staff.filter((u) => inRole(u, r) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
           if (r === 'dup') list.sort((a, b) => keyOf(a).localeCompare(keyOf(b), 'th') || (a.role === 'pending') - (b.role === 'pending'));
           if (g) {
