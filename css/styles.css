@@ -1591,15 +1591,17 @@ td>.sr-tel{margin-top:0}
 .cert-view .pk-sign{display:block;height:56px;max-width:min(220px,100%);object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
 /* user, 16 Dec 2026: ปค.13 = one A4 portrait page, not two halves */
 @page pk13{size:A4 portrait;margin:0}
-.pk22.pk13{page:pk13;display:block;width:210mm;min-height:290mm;padding:14mm 20mm;font-size:15.5px;line-height:1.9}
+.pk22.pk13{page:pk13;display:block;width:210mm;min-height:290mm;padding:9mm 20mm;font:16pt/1.3 'TH SarabunIT๙','TH Sarabun IT๙','TH Sarabun New','TH SarabunPSK','Sarabun',var(--font-body),sans-serif} /* official font (16 Dec 2026) */
+.pk22.pk13 .pk-top{font-size:14pt}
 .pk22.pk13 .pk-head img{width:52px;height:52px}
-.pk22.pk13 .pk-head{margin-bottom:12px}
-.pk22.pk13 .sg{margin:10px 0 8px 42%}
-.pk22.pk13 .pk-sign{height:40px;max-width:170px}
-.pk22.pk13 .w{min-width:16em}
-.pk22.pk13 .pk13-t{margin-top:14px;font-size:14.5px}
-.pk22.pk13 .pk13-t td{height:50mm}
-@media screen and (max-width:900px){.rp-preview .pk22.pk13{width:auto;min-height:0;padding:14px;font-size:13.5px}.rp-preview .pk22.pk13 .pk13-t td{height:auto}}
+.pk22.pk13 .pk-head{margin-bottom:8px}
+.pk22.pk13 .sg{margin:6px 0 4px 42%;line-height:1.3}
+.pk22.pk13 .pk-sign{height:34px;max-width:170px}
+.pk22.pk13 .u{min-width:2.2em;padding:0 4px}
+.pk22.pk13 .w{min-width:10em}
+.pk22.pk13 .pk13-t{margin-top:14px;font-size:15pt}
+.pk22.pk13 .pk13-t td{height:34mm;line-height:1.3}
+@media screen and (max-width:900px){.rp-preview .pk22.pk13{width:auto;min-height:0;padding:14px;font-size:18px}.rp-preview .pk22.pk13 .pk13-t td{height:auto}}
 .pk13 .pk13-t{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
 .pk13 .pk13-t th,.pk13 .pk13-t td{border:1px solid #000;padding:4px 6px;vertical-align:top;text-align:left;line-height:1.6}
 @page ctf{size:A4 portrait;margin:0}
