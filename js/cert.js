@@ -69,7 +69,7 @@
           <td>${ck(x.deputy_ok === true)} อนุญาตให้ดำเนินการ<br>${ck(x.deputy_ok === false)} ไม่อนุญาตให้ดำเนินการ เนื่องจาก<br>${u(x.deputy_ok === false ? x.deputy_note : '', 'w')}<br><br>ลงชื่อ ${sig(x.deputy_sign)}<br>( ${esc(x.deputy_name || NAMES.deputy)} )</td></tr></table></div>`;
   }
   function certPage(x) {
-    const i = x.info || {}, b = parts(x.birth_date) || {}, d = parts(x.issue_date) || parts(new Date(Date.now() + 7 * 36e5).toISOString()) || {};
+    const i = x.info || {}, b = parts(x.birth_date) || {}, d = parts(x.issue_date) || parts(x.deputy_at && new Date(Date.parse(x.deputy_at) + 7 * 36e5).toISOString()) || parts(new Date(Date.now() + 7 * 36e5).toISOString()) || {}; // = the day the deputy signed (16 Dec 2026)
     const [term, year] = String(x.issue_term || x.term || '/').split('/');
     return `<div class="ctf"><img class="ctf-garuda" src="img/garuda.png?v=20261215k" alt="" onerror="this.remove()">
       <h1>หนังสือรับรองความประพฤติ</h1>
@@ -168,14 +168,14 @@
           ${a !== 'opinion' ? `<div class="field full"><label>ความเห็น <span class="req">*</span></label>
             <label class="check"><input type="radio" name="ok" value="1" required> ${yes}</label><label class="check"><input type="radio" name="ok" value="0"> ${no}</label></div>
             <div class="field full"><label>เนื่องจาก (ต้องระบุเมื่อไม่อนุญาต)</label><input class="input" name="note" maxlength="300"></div>` : ''}
-          ${a === 'deputy' ? `<div class="field"><label>วันที่ออกหนังสือรับรอง</label><input class="input" type="date" name="issue_date" value="${today}"></div>` : ''}
+          ${a === 'deputy' ? `<div class="notice small">วันที่ในหนังสือรับรองความประพฤติ = วันที่ท่านลงนาม (${esc(fmtDate(today))})</div>` : ''}
           ${LeaveApp.signField(' ' + who)}`,
         onSubmit: async (v) => {
           if (pad.empty()) { toast('ลงลายมือชื่อก่อน'); return false; }
           const ok = a === 'opinion' ? null : v.ok === '1';
           if (ok === false && (v.note || '').trim().length < 3) { toast('ระบุเหตุผลที่ไม่อนุญาต'); return false; }
           const path = await upload(x, 'sign-' + (a === 'opinion' ? 'head' : a), await pad.blob());
-          const y = await act(x, a, { sign: path, ok, note: (v.note || '').trim(), issue_date: v.issue_date });
+          const y = await act(x, a, { sign: path, ok, note: (v.note || '').trim() });
           toast(a === 'opinion' ? 'ลงนามแล้ว · ส่งต่อหัวหน้ากลุ่มบริหารกิจการนักเรียน' : a === 'affairs' ? 'ลงนามแล้ว · ส่งต่อรองผู้อำนวยการ'
             : ok ? 'อนุญาตแล้ว · พิมพ์ ปค.13 + หนังสือรับรองเสนอผู้อำนวยการ' : 'ไม่อนุญาต · แจ้งนักเรียนแล้ว');
           if (a === 'deputy' && ok) setTimeout(() => Apps.showReport(docs(y)), 60);

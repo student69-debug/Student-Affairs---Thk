@@ -1045,7 +1045,7 @@ const tests = {
       father: 'นาย <i>พ่อ</i> สกุล', mother: 'นาง แม่ สกุล', purpose: 'สมัคร<script>', need_date: '2026-12-20', phone: '0812345678', photo: 'c1/photo-a.jpg', status: 'issued', score: 95, score_pass: true, issue_date: '2026-12-15', issue_term: '2/2569', issued_name: 'ครู<b>' };
     const d = C.docs(x);
     assert.ok(!/<script>|<b>ก<\/b>|<i>พ่อ|ครู<b>/.test(d.html), 'escaped');
-    assert.match(d.html, /class="pk22 pk13"/); assert.equal((d.html.match(/แบบคำร้องขอใบรับรองความประพฤติ</g) || []).length, 1, "ปค.13 = one A4 page, not two halves"); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
+    assert.match(ctx.CertApp._test.certPage({ student_id: '30001', info: {}, purpose: 'x', deputy_at: '2026-12-16T17:30:00Z' }), /๑๗ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/, 'no issue date yet: the Bangkok day the deputy signed'); assert.match(d.html, /class="pk22 pk13"/); assert.equal((d.html.match(/แบบคำร้องขอใบรับรองความประพฤติ</g) || []).length, 1, "ปค.13 = one A4 page, not two halves"); assert.match(d.html, /class="ctf"/); assert.match(d.html, /๑๕ เดือน ธันวาคม พ\.ศ\. ๒๕๖๙/);
     assert.match(d.html, /ภาคเรียนที่ ๒ ปีการศึกษา ๒๕๖๙/); assert.match(d.html, /นายชาญณรงค์ รุ่งแสง/); assert.match(d.html, /data-pic="cert-photos:c1\/photo-a\.jpg"/);
     assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'deputy', score_pass: false, score: 55 }).html), 'no certificate before the deputy director allows');
     assert.ok(!/class="ctf"/.test(C.docs({ ...x, status: 'rejected' }).html), 'no certificate when not allowed');
