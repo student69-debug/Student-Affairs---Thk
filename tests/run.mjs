@@ -1248,7 +1248,7 @@ const tests = {
     const rh = F.reportHtml('2026-12-07', '2026-12-08', 2);
     assert.doesNotMatch(rh, /ครู <b>/); assert.match(rh, /ไม่มา: ครู &lt;b&gt;/); assert.match(rh, /ม\.2\/&lt;i&gt;3/);
     const all = F.reportAll('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
-    assert.equal(all.grades.length, 6); assert.equal(all.people.length, 4); assert.equal(all.grades[1].done.length, 1); assert.equal(all.grades[0].miss.length, 1, 'ม.1 not recorded on a day ม.2 checked');
+    assert.equal(all.grades.length, 6); assert.equal(all.people.length, 4); assert.equal(all.grades[1].done.length, 1); assert.equal(all.grades[0].miss.length, 0); assert.equal(all.grades[0].hol.length, 2, 'ม.1 did not check = holiday for ม.1, even on a day ม.2 checked (16 Dec 2026)');
     const wh = F.reportHtml('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
     assert.match(wh, /ทั้งโรงเรียน/); assert.doesNotMatch(wh, /ครู <b>/); assert.match(wh, /<td class="num">25%<\/td>/);
     assert.deepEqual([...F.monthsIn('2026-11-01', '2027-02-15')], ['2026-11', '2026-12', '2027-01', '2027-02']);
@@ -1256,7 +1256,7 @@ const tests = {
     F.openDays.add('2026-12-09');
     assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
     const h2 = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
-    assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-none[^"]*" data-fg-day="2026-12-09"/);
+    assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-09"/, 'another grade checked, this one did not = holiday'); assert.doesNotMatch(h2, /ไม่ได้บันทึก/); assert.ok(!F.holiday('2026-12-07', 2) && F.holiday('2026-12-07', 1));
     Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
     // the bell: a grade head's own grades with no check today, weekdays only, never for admins / teachers
     const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), wk = F.dow(td) < 5;
