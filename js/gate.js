@@ -152,9 +152,29 @@
       if (nv.length) { const m = await Store.signedUrls('nurse-signs', nv); el.querySelectorAll('img[data-gt-nv]').forEach((i) => { const u = m.get(i.dataset.gtNv); if (u) i.src = u; }); }
     } catch (e) { /* pictures stay empty; the names are still on screen */ }
   }
+  // TK-ONE emergency plan (16 Dec 2026): while a fire / dangerous-person incident is declared, a red full-width banner sits on top
+  // of the board and the TV sounds the alarm once per incident (data from sec_active; nothing about students)
+  const SEC_KIND = { fire: ['เหตุไฟไหม้', 'flame'], intruder: ['บุคคลอันตราย', 'shield-alert'], other: ['เหตุฉุกเฉิน', 'siren'] };
+  let secSeen = null;
+  function secDraw(a) {
+    const el = root && root.querySelector('[data-gt-sec]');
+    if (!el) return;
+    if (!a) { el.hidden = true; el.innerHTML = ''; return; }
+    const k = SEC_KIND[a.kind] || SEC_KIND.other;
+    el.hidden = false;
+    el.className = `gt-sec${a.kind === 'intruder' ? ' dark' : ''}`;
+    el.innerHTML = `<div class="gt-sec-top">${icon(k[1], 'i28')}<b>${a.drill ? 'ซ้อม: ' : ''}${esc(k[0])}</b><span>${esc(a.place || '')}</span></div>
+      ${a.instructions ? `<p>${esc(a.instructions)}</p>` : ''}${a.assembly && a.kind !== 'intruder' ? `<p>จุดรวมพล: <b>${esc(a.assembly)}</b></p>` : ''}`;
+    if (secSeen !== a.id) {
+      // first draw after opening the page counts as seen (a reload does not sound the alarm again)
+      if (secSeen !== null && soundOn) { chime(); setTimeout(() => { const t = `${a.drill ? 'ซ้อม ' : ''}ประกาศ ${k[0]} ที่ ${a.place || ''}`; speak(t); speak(t); }, 900); }
+      secSeen = a.id;
+    }
+  }
   async function draw() {
     if (!root || !root.isConnected) return stop();
     let rows, err = '';
+    Store.secActive().then((a) => { if (secSeen === null && !a) secSeen = ''; secDraw(a); }, () => {});
     try { rows = await Store.gateBoard(); } catch (e) { rows = null; err = e.message; }
     const list = root.querySelector('[data-gt-list]');
     if (!rows) { list.innerHTML = `<div class="gt-empty">${icon('wifi-off', 'i28')}<div>เชื่อมต่อไม่ได้ · ลองใหม่อัตโนมัติ<div class="muted">${esc(err)}</div></div></div>`; UI.refreshIcons(); return; }
@@ -183,13 +203,14 @@
   // whole-screen view; gate = main.js gate() (puts html into the sign-in layer). canLeave: a staff member previewing may go back to the system
   function render(gate, canLeave) {
     stop();
-    seen = null;
+    seen = null; secSeen = null;
     soundOn = (localStorage.getItem('gt-sound') ?? (canLeave ? '0' : '1')) === '1';
     gate(`<div class="gt" id="gt-root">
       <header class="gt-head"><img src="img/logo.png" alt=""><div><b>จอแสดงนักเรียนออกนอกโรงเรียน</b><div class="muted">ป้อมรักษาความปลอดภัย · ตรวจชื่อนักเรียนและรูปผู้มารับให้ตรงก่อนปล่อยออก</div></div>
         <div class="gt-clock"><b data-gt-time></b><span data-gt-date></span><span class="muted" data-gt-count></span></div>
         <div class="gt-btns"><button class="btn ghost sm" data-gt-sound></button>${canLeave ? `<a class="btn ghost sm" href="#/apps/leave" data-gt-back>${icon('arrow-left', 'i16')}กลับสู่ระบบ</a>` : ''}<button class="btn ghost sm" data-gt-out>${icon('log-out', 'i16')}ออกจากระบบ</button></div></header>
       <div class="gt-hint" data-gt-hint hidden></div><div class="gt-hint" data-gt-novoice hidden>${icon('info', 'i16')} เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะมีแค่เสียงกริ่ง (ติดตั้งเสียงภาษาไทยในการตั้งค่าเครื่อง: Text-to-speech / Google TTS)</div>
+      <div class="gt-sec" data-gt-sec hidden role="alert"></div>
       <main data-gt-list><div class="gt-empty">${icon('loader', 'i28')}<div>กำลังโหลด…</div></div></main></div>`);
     root = document.getElementById('gt-root');
     root.querySelector('[data-gt-out]').addEventListener('click', () => Store.signOut());

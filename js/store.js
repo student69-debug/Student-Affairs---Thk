@@ -451,6 +451,8 @@
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
     async gateBoard() { return check(await sb.rpc('gate_board')) || []; },
+    // TK-ONE emergency (fire / intruder) declared right now: {id, kind, drill, place, declared_at, instructions, assembly} or null; a failure = null (the board keeps working)
+    async secActive() { const { data, error } = await sb.rpc('sec_active'); return error || !data || !data.id ? null : data; },
     async parentLeaveSave(p) { return check(await sb.rpc('parent_leave_save', { p })); },
     async parentLeavePhoto(id, photo) { return check(await sb.rpc('parent_leave_photo', { p_id: id, p_photo: photo })); },
     async parentLeaveCancel(id) { return check(await sb.rpc('parent_leave_cancel', { p_id: id })); },
