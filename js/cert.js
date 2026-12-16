@@ -79,7 +79,7 @@
         สังกัดสำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน กระทรวงศึกษาธิการ เป็นผู้มีความประพฤติ <b>เรียบร้อย</b></p>
       <p class="i">หนังสือรับรองฉบับนี้ออกให้ไว้สำหรับใช้ประกอบ ${esc(x.purpose)}</p>
       <p class="ctf-date">ออกให้ไว้ ณ วันที่ ${esc(TH_DIGIT(d.d || ''))} เดือน ${esc(d.m || '')} พ.ศ. ${esc(TH_DIGIT(d.y || ''))}</p>
-      <div class="ctf-dir">(${esc(NAMES.director)})<br>ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div>
+      <div class="ctf-dir"><span class="ctf-dn">(${esc(NAMES.director)})<span class="ctf-dt">ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</span></span></div>
       <div class="ctf-foot"><div class="ctf-photo" aria-label="ติดรูปถ่าย"></div><!-- empty frame: the real photo is glued by hand (16 Dec 2026) -->
         <div class="ctf-reg">(${esc(NAMES.registrar)})<br>นายทะเบียน</div></div>
       <p class="ctf-note">(ใบรับรองฉบับนี้มีอายุ ${TH_DIGIT(120)} วัน นับแต่วันที่ออกให้)</p></div>`;

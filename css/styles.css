@@ -1611,11 +1611,14 @@ td>.sr-tel{margin-top:0}
 .ctf h1{text-align:center;font-size:20pt;font-weight:700;margin:0 0 10mm;font-family:inherit}
 .ctf p{margin:0}.ctf .i{text-indent:2.54cm} /* user, 16 Dec 2026: indents 2.54 cm, director centred on the page */
 .ctf .ctf-date{margin:8mm 0 0 2.54cm}
-.ctf .ctf-dir{margin:20mm auto 0;text-align:center;white-space:nowrap}
+/* user, 16 Dec 2026: the director's "(" starts on the page's centre line; the title is centred under the name */
+.ctf .ctf-dir{margin:20mm 0 0;padding-left:50%;white-space:nowrap;padding-bottom:1.55em}
+.ctf .ctf-dn{position:relative;display:inline-block}
+.ctf .ctf-dt{position:absolute;left:50%;top:100%;transform:translateX(-50%)}
 .ctf .ctf-foot{display:flex;flex-direction:column;align-items:center;width:52mm;margin:12mm 0 0 4mm;gap:12mm}
 .ctf .ctf-photo{width:25mm;height:30mm;border:1px solid #000;flex:none;background:#fff}
 .ctf .ctf-reg{text-align:center}
 .ctf .ctf-note{text-align:center;margin-top:10mm}
 .rp-preview:has(.ctf){overflow:auto}
-@media (max-width:900px){.rp-preview .ctf{width:auto;min-height:0;padding:16px;font-size:18px}.rp-preview .ctf .ctf-dir{margin-left:auto;width:auto;white-space:normal}}
+@media (max-width:900px){.rp-preview .ctf{width:auto;min-height:0;padding:16px;font-size:18px}.rp-preview .ctf .ctf-dir{padding-left:0;text-align:center;white-space:normal;padding-bottom:0}.rp-preview .ctf .ctf-dt{position:static;display:block;transform:none}}
 .cert-nophoto{display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed var(--line);border-radius:8px}
