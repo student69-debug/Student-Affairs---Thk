@@ -311,21 +311,30 @@
     return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${pick ? `<th style="width:36px"><input type="checkbox" id="tf-all" aria-label="เลือกทั้งหมด ${picks.length} คนในรายการนี้" ${picks.length && picks.every((u) => pick.has(u.id)) ? 'checked' : ''}></th>` : ''}<th>ชื่อ</th><th>บทบาท</th><th>สิทธิ์</th><th>ห้องที่ปรึกษา</th><th>แอปที่ใช้ได้</th>${act ? '<th>เข้าใช้งาน</th>' : ''}${admin ? '<th class="acts-cell"><span class="sr-only">จัดการ</span></th>' : ''}</tr></thead><tbody>
         ${list.map((u) => `<tr>${pick ? `<td>${u.id !== me ? `<input type="checkbox" class="tf-pick" data-id="${esc(u.id)}" aria-label="เลือก ${esc(u.name)}" ${pick.has(u.id) ? 'checked' : ''}>` : ''}</td>` : ''}<td><div class="who-row">${u.role !== 'pending' && u.role !== 'parent' ? UI.staffAvatar(u.id, u.name, 'sm') : ''}<div>${esc(u.name)}${admin && u.role !== 'parent' ? ` <button type="button" class="icon-btn sm" title="แก้ไขชื่อ / คำนำหน้า" aria-label="แก้ไขชื่อ ${esc(u.name)}" data-action="user-rename" data-id="${esc(u.id)}">${icon('pencil', 'i16')}</button>` : ''} ${u.id === Store.user().id ? '<span class="badge b-navy">คุณ</span>' : ''}${u.createdAt && Date.now() - new Date(u.createdAt) < 7 * 864e5 ? ' <span class="badge b-success">ใหม่</span>' : ''}<div class="muted small">${esc(u.email || '')}${u.createdAt ? ' · สมัคร ' + fmtDate(u.createdAt, true) : ''}</div></div></div>
           ${admin && u.role === 'pending' ? requestCell(u) + (canApprove(u) ? `<div class="req-line"><button class="btn primary sm" data-action="user-approve" data-id="${u.id}">${icon('user-check', 'i16')}อนุมัติ</button> <span class="muted small">หรือเลือกบทบาทเองในช่องถัดไป</span></div>` : '') : ''}</td>
-          <td>${admin && u.id !== Store.user().id ? `<select class="select role-sel" style="height:32px" data-user-role="${u.id}" aria-label="บทบาทของ ${esc(u.name)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ROLES[u.role]}</td>
+          <td>${admin && u.id !== Store.user().id ? `<select class="select role-sel" style="height:32px" data-user-role="${u.id}" aria-label="บทบาทของ ${esc(u.name)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ROLES[u.role]}${staffStatusHtml(u, admin)}</td>
           <td class="muted small perm-cell">${u.role === 'admin' ? 'ทะเบียนกลาง · ตั้งค่า · ทุกแอป · เนื้อหาลับ' : u.role === 'counselor' ? 'ทุกแอป · เนื้อหาลับของการให้คำปรึกษา' : u.role === 'teacher' ? 'ค้นหา ดู และบันทึกได้เฉพาะนักเรียนห้องที่ปรึกษา (และห้องที่สอน)' : u.role === 'grade_head' ? 'ค้นหา/บันทึกพฤติกรรมได้ทุกคน · รายละเอียดทุกห้องในระดับชั้นที่ดูแล (ไม่เห็นเนื้อหาลับ)' : u.role === 'inspector' ? 'ดู/บันทึกพฤติกรรมได้ทั้งโรงเรียน · รายละเอียดอื่นเฉพาะห้องที่ปรึกษา (ถ้ามี)' : 'ยังเข้าถึงข้อมูลไม่ได้'}</td>
           <td>${u.role === 'admin' || u.role === 'counselor' ? '<span class="muted small">ทุกห้อง</span>' : u.role === 'grade_head' ? `<div class="chips">${Store.gradesOf(u.id).map((g) => `<span class="badge b-navy">ระดับ ม.${g}</span>`).join('') || '<span class="badge b-warning">ยังไม่กำหนดระดับ</span>'}${admin ? `<button class="icon-btn" title="กำหนดระดับชั้น" data-action="grade-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>
             <div class="chips" style="margin-top:6px">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ที่ปรึกษา ม.${t.grade}/${t.room}</span>`).join('') || '<span class="muted small">ไม่เป็นครูที่ปรึกษา</span>'}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา (หัวหน้าระดับที่เป็นครูที่ปรึกษาด้วย)" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : u.role === 'teacher' || u.role === 'inspector' ? `<div class="chips">${Store.roomsOf(u.id).map((t) => `<span class="badge b-info">ม.${t.grade}/${t.room}</span>`).join('') || (u.role === 'inspector' ? '<span class="muted small">ไม่มี (ไม่บังคับ)</span>' : '<span class="badge b-warning">ยังไม่กำหนด</span>')}${admin ? `<button class="icon-btn" title="กำหนดห้องที่ปรึกษา" data-action="room-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>` : '—'}</td>
           <td>${appsCell(u, admin)}</td>${act ? `<td>${usedCell(u)}</td>` : ''}${admin ? `<td class="acts-cell"><div class="row-acts">${u.id !== Store.user().id && !['parent', 'security'].includes(u.role) ? `<button class="icon-btn" title="ตั้งรหัสผ่านชั่วคราว (ครูลืมรหัสผ่าน)" aria-label="ตั้งรหัสผ่านชั่วคราวให้ ${esc(u.name)}" data-action="user-temp-pw" data-id="${esc(u.id)}">${icon('key-round', 'i16')}</button>` : ''}${u.role !== 'pending' ? `<button class="icon-btn" title="ส่งการแจ้งเตือน" aria-label="ส่งการแจ้งเตือนถึง ${esc(u.name)}" data-action="user-push" data-id="${esc(u.id)}">${icon('bell-ring', 'i16')}</button>` : ''}${u.id !== Store.user().id ? `<button class="icon-btn danger" title="ลบผู้ใช้ออกจากระบบ" aria-label="ลบผู้ใช้ ${esc(u.name)}" data-action="user-delete" data-id="${u.id}">${icon('user-x', 'i16')}</button>` : ''}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
   }
 
-  const STAFF_ACTIONS = ['สมัครใช้งาน', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี'];
+  // user, 16 Dec 2026: teacher status (ปฏิบัติงาน / ย้ายออก / ลาออก / เกษียณ); only admins change it (admin_set_staff_status)
+  const STAFF_ST = { active: ['ปฏิบัติงาน', 'b-success'], moved: ['ย้ายออก', 'b-danger'], resigned: ['ลาออก', 'b-danger'], retired: ['เกษียณ', 'b-danger'] };
+  const inactive = (u) => !!u.status && u.status !== 'active';
+  function staffStatusHtml(u, admin) {
+    if (['parent', 'security', 'pending'].includes(u.role)) return '';
+    const [label, cls] = STAFF_ST[u.status || 'active'] || STAFF_ST.active;
+    const badge = `<span class="badge ${cls}">${label}</span>`;
+    return `<div style="margin-top:6px">${admin && u.id !== Store.user().id ? `<button type="button" class="btn ghost sm" data-action="user-status" data-id="${esc(u.id)}" title="เปลี่ยนสถานะครู" aria-label="สถานะของ ${esc(u.name)}: ${label} · เปลี่ยน">${badge}${icon('pencil', 'i16')}</button>` : (inactive(u) ? badge : '')}</div>`;
+  }
+  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี'];
   const isStaffEvent = (x) => STAFF_ACTIONS.includes(x.action) || (x.action === 'ลบไม่สำเร็จ' && /บัญชีผู้ใช้/.test(x.detail || ''));
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 
   // ทะเบียนครู: รายชื่อบุคลากร บทบาท ห้อง/ระดับชั้น แอป + ประวัติการเปลี่ยนแปลงของบัญชี
   // user, 2 Dec 2026: "ครูที่ปรึกษาแต่ละระดับตอนนี้เข้ามาสมัครแล้วมีห้องอะไรบ้าง" — rooms of every grade with / without an approved homeroom account
   function roomCover() {
-    const tr = new Set((D().teacherRooms || []).filter((t) => ['teacher', 'grade_head'].includes((D().users.find((u) => u.id === t.userId) || {}).role)).map((t) => t.grade + '/' + t.room));
+    const tr = new Set((D().teacherRooms || []).filter((t) => ((u) => ['teacher', 'grade_head'].includes(u.role) && !inactive(u))(D().users.find((u) => u.id === t.userId) || {})).map((t) => t.grade + '/' + t.room));
     const rooms = new Map();
     D().students.filter((s) => s.status === 'studying').forEach((s) => {
       const k = s.grade + '/' + s.room;
@@ -463,6 +472,7 @@
     // the same person with two accounts (user, 15 Dec 2026: "คัดกรองชื่อคนซ้ำให้หน่อย"): names compared without titles / spaces
     const keyOf = (u) => nameKey((u.request && u.request.name) || u.name);
     const seen = new Map(); staff.forEach((u) => { const k = keyOf(u); if (k) seen.set(k, (seen.get(k) || 0) + 1); });
+    GROUPS.out = ['ย้ายออก / ลาออก / เกษียณ', (u) => inactive(u)];
     GROUPS.dup = ['ชื่อซ้ำกัน (น่าจะบัญชีซ้ำ)', (u) => (seen.get(keyOf(u)) || 0) > 1];
     const inRole = (u, r) => !r || (GROUPS[r] ? GROUPS[r][1](u) : u.role === r);
     const nOf = (r) => staff.filter((u) => inRole(u, r)).length;
@@ -478,7 +488,7 @@
       </div>
       ${coverHtml()}
       <div class="card" id="tf-list">
-      <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ'], ['dup', 'ชื่อซ้ำ']]
+      <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ'], ['out', 'ย้ายออก / ลาออก / เกษียณ'], ['dup', 'ชื่อซ้ำ']]
         .map(([k, l]) => `<button type="button" class="${(q.role || '') === k ? 'on' : ''}" data-rt="${k}">${l} <span class="muted small">${nOf(k)}</span></button>`).join('')}</div>
       ${matched().length ? `<div class="notice" style="margin:12px 16px 0">${icon('user-check', 'i16')}<span>ครูรออนุมัติที่ชื่อตรงกับรายชื่อ ${matched().length} คน <button type="button" class="btn primary sm" data-action="users-approve-all" style="margin-left:8px">${icon('check-check', 'i16')}อนุมัติทีเดียวทั้งหมด</button></span></div>` : ''}
       <div class="toolbar" data-stat-sync>

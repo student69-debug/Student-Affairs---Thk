@@ -707,6 +707,21 @@
     },
     // admin only (button shown to admins; admin_temp_password checks the role and the admin's own password)
     // user, 16 Dec 2026: admins correct a teacher's title / name (RLS: admin only; the database checks 1–120 characters and logs it)
+    'user-status': (el) => {
+      const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
+      if (!u) return;
+      const cur = u.status || 'active';
+      UI.dialog({ title: 'สถานะครู', size: 'sm', submitLabel: 'บันทึกสถานะ',
+        body: `<p style="margin:0 0 10px"><b>${UI.esc(u.name || '—')}</b> <span class="muted small">${UI.esc(u.email || '')}</span></p>
+          <div class="field">${Object.entries(STAFF_STATUS).map(([k, v]) => `<label class="check" style="padding:8px 0"><input type="radio" name="st" value="${k}" ${k === cur ? 'checked' : ''}> ${v}${k === 'active' ? ' <span class="muted small">(ใช้งานระบบได้ปกติ)</span>' : ' <span class="muted small">(เข้าใช้งานระบบไม่ได้)</span>'}</label>`).join('')}</div>
+          <div class="notice">${icon('info', 'i16')}<span>ย้ายออก / ลาออก / เกษียณ: บัญชีถูกออกจากระบบทุกเครื่องทันที เข้าใหม่ไม่ได้ ข้อมูลที่ครูบันทึกไว้ยังอยู่ครบ · เปลี่ยนกลับเป็น "ปฏิบัติงาน" ได้ทุกเมื่อ · บันทึกไว้ในประวัติทะเบียนครู</span></div>`,
+        onSubmit: async (v) => {
+          if (!v.st || v.st === cur) return;
+          await Store.setStaffStatus(u.id, v.st);
+          UI.toast('เปลี่ยนสถานะเป็น "' + STAFF_STATUS[v.st] + '" แล้ว');
+          App.render();
+        } });
+    },
     'user-rename': (el) => {
       const u = (Store.data.users || []).find((x) => x.id === el.dataset.id);
       if (!u) return;
@@ -1174,6 +1189,7 @@
   // Supabase Auth messages are English; show a sentence that says what to do
   const AUTH_ERRORS = [
     [/Invalid login/i, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'Wrong email or password'],
+    [/banned/i, 'บัญชีนี้ปิดการใช้งานแล้ว (ย้ายออก / ลาออก / เกษียณ) · ถ้าไม่ถูกต้อง ติดต่อผู้ดูแลระบบ', 'This account is disabled (moved / resigned / retired). Contact the administrator if this is wrong'],
     [/not confirmed/i, 'ยังไม่ได้ยืนยันอีเมล — กรุณาเปิดลิงก์ในอีเมลก่อน', 'Your email is not confirmed yet. Open the link in the email first'],
     [/different from the old/i, 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม', 'The new password must be different from the old one'],
     [/Password should contain|Password should be at least|weak.?password/i, 'รหัสผ่านต้องมีอย่างน้อย 8 ตัว และมีตัวอังกฤษพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข เช่น Thk12345', 'Use at least 8 characters with a lowercase letter, an uppercase letter and a digit, e.g. Thk12345'],
@@ -1357,6 +1373,15 @@
 
   // waiting for approval: the new staff member gives their Thai name as in the school list (user, 24 Nov 2026: name only);
   // the admin side matches it against the advisor / grade-head lists to suggest role + rooms. Nothing here grants access.
+  // user, 16 Dec 2026: a teacher marked ย้ายออก / ลาออก / เกษียณ by the admin (the database already refuses everything; this only says why)
+  const STAFF_STATUS = { active: 'ปฏิบัติงาน', moved: 'ย้ายออก', resigned: 'ลาออก', retired: 'เกษียณ' };
+  function inactiveScreen(p) {
+    gate(`<div class="card rule login" style="text-align:center;align-items:center">${BRAND}${icon('user-x', 'i28')}<h2>บัญชีนี้ปิดการใช้งานแล้ว</h2>
+      <p class="muted" style="margin:0">บัญชี <b>${esc(p.email || '')}</b> · สถานะ <b>${esc(STAFF_STATUS[p.staffStatus] || p.staffStatus)}</b></p>
+      <p style="margin:0">ครูที่ย้ายออก ลาออก หรือเกษียณ ใช้งานระบบไม่ได้ · ถ้าสถานะไม่ถูกต้อง ติดต่อผู้ดูแลระบบ</p>
+      <div class="actions"><button class="btn ghost" type="button" id="gate-out">ออกจากระบบ</button></div></div>`);
+    document.getElementById('gate-out').addEventListener('click', () => Store.signOut());
+  }
   function pendingScreen(p, editing = false) {
     const rq = p && p.request;
     const thai = (s) => /[ก-๙]/.test(s || '');
@@ -1423,6 +1448,7 @@
       if (p && p.role === 'parent') { if (window.Push) Push.register(); return Parent.render(gate); }
       if (p && p.pwTemp) return recoveryScreen(session, true);
       if (!p) return loginScreen('in'); // session gone between the two reads: sign in again (never the pending screen)
+      if (p.staffStatus && p.staffStatus !== 'active') return inactiveScreen(p);
       if (p.role === 'pending' || p.role === 'none') return pendingScreen(p);
       // gate TV: the security account sees only this screen; staff who may watch the gate open it at #/gate (new tab from the leave app)
       if (p.role === 'security') {

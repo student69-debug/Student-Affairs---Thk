@@ -63,7 +63,7 @@
     drugs: { table: 'drug_cases', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['term', 'term'], ['category', 'category'], ['substance', 'substance'], ['act', 'act'], ['foundBy', 'found_by'], ['place', 'place'], ['items', 'items'], ['level', 'level'], ['actions', 'actions'], ['points', 'points'], ['recordId', 'behavior_record_id'], ['status', 'status'], ['followUp', 'follow_up'], ['note', 'note'], ['photos', 'photos'], ['by', 'by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at']] },
     nurse: { table: 'nurse_visits', order: 'at', desc: true, cols: [['id', 'id'], ['studentId', 'student_id'], ['at', 'at'], ['outAt', 'out_at'], ['term', 'term'], ['period', 'period'], ['symptomGroup', 'symptom_group'], ['symptom', 'symptom'], ['temp', 'temp'], ['care', 'care'], ['medicine', 'medicine'], ['outcome', 'outcome'], ['parentNotified', 'parent_notified'], ['note', 'note'], ['by', 'by_name'], ['outBy', 'out_by_name'], ['byUser', 'by_user'], ['updatedAt', 'updated_at'], ['vitals', 'vitals'], ['followAt', 'follow_at'], ['followFor', 'follow_for'], ['followStatus', 'follow_status'], ['ackBy', 'ack_by'], ['ackName', 'ack_name'], ['ackAt', 'ack_at'], ['ackSign', 'ack_sign'], ['ackPhoto', 'ack_photo']] },
     nurseHealth: { table: 'nurse_health', order: 'student_id', cols: [['id', 'student_id'], ['allergyStatus', 'allergy_status'], ['allergies', 'allergies'], ['conditionStatus', 'condition_status'], ['conditions', 'conditions'], ['careNote', 'care_note'], ['source', 'source'], ['consentAt', 'consent_at'], ['by', 'by_name'], ['updatedAt', 'updated_at']] },
-    users: { table: 'profiles', order: 'created_at', desc: true, cols: [['id', 'id'], ['name', 'name'], ['email', 'email'], ['role', 'role'], ['apps', 'app_access'], ['request', 'request'], ['createdAt', 'created_at']] }, // newest sign-ups first (user, 24 Nov 2026)
+    users: { table: 'profiles', order: 'created_at', desc: true, cols: [['id', 'id'], ['name', 'name'], ['email', 'email'], ['role', 'role'], ['apps', 'app_access'], ['request', 'request'], ['createdAt', 'created_at'], ['status', 'staff_status']] }, // newest sign-ups first (user, 24 Nov 2026)
   };
   const fromRow = (kind, r) => { const o = {}; MAPS[kind].cols.forEach(([a, b]) => { o[a] = r[b] ?? (b === 'next_at' || b === 'student_id' ? '' : r[b]); }); return o; };
   const toRow = (kind, o) => { const r = {}; MAPS[kind].cols.forEach(([a, b]) => { if (a in o && a !== 'byUser' && a !== 'mine' && a !== 'taught' && !(a === 'by' && (kind === 'records' || kind === 'history' || kind === 'health' || kind === 'incidents'))) r[b] = o[a] === '' && (b === 'next_at' || b === 'student_id') ? null : o[a]; }); return r; };
@@ -446,6 +446,7 @@
     // own notices up to `before` deleted on the server (every device); null = the function is not installed yet
     async noticesClear(before) { const r = await sb.rpc('notices_clear', { p_before: before }); if (r.error && /notices_clear|PGRST202/.test((r.error.code || '') + r.error.message)) return null; return check(r); },
     async adminTempPassword(user, password) { return check(await sb.rpc('admin_temp_password', { p_user: user, p_password: password })); },
+    async setStaffStatus(id, status) { check(await sb.rpc('admin_set_staff_status', { p_user: id, p_status: status })); await this.refresh('users'); if (this.histLoaded) await this.ensureHistory('force'); },
     async adminPushMany(users, title, body) { return check(await sb.rpc('admin_push_many', { p_users: users, p_title: title, p_body: body })); },
     async adminPush(user, title, body) { return check(await sb.rpc('admin_push_send', { p_user: user, p_title: title, p_body: body })); },
     async parentLeaves() { return check(await sb.rpc('parent_leave_list')) || []; },
@@ -525,9 +526,10 @@
       if (error) throw error;
       const user = data.session && data.session.user;
       if (!user) return null;
-      const rows = check(await sb.from('profiles').select('id,name,email,role,app_access,request,pw_temp_until').eq('id', user.id));
+      const rows = check(await sb.from('profiles').select('id,name,email,role,app_access,request,pw_temp_until,staff_status').eq('id', user.id));
       this.profile = rows[0] ? fromRow('users', rows[0]) : { id: user.id, name: user.email, email: user.email, role: 'none' };
       // signed in with a temporary password from the admin: must choose their own first (cleared by the database when they do)
+      this.profile.staffStatus = (rows[0] && rows[0].staff_status) || 'active';
       this.profile.pwTemp = !!(rows[0] && rows[0].pw_temp_until && new Date(rows[0].pw_temp_until) > new Date());
       return this.profile;
     },

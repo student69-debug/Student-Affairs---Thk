@@ -1032,6 +1032,14 @@ const tests = {
     assert.match(sql, /security invoker/); assert.match(sql, /set search_path = ''/); assert.match(sql, /revoke all on function public\.parent_bundle\(\) from public, anon/);
     for (const fn of ['parent_view', 'parent_leave_list', 'parent_nurse_list', 'parent_pk04_list', 'parent_inquiry_list', 'parent_lost_list', 'parent_poll_list', 'pv_bell_seen', 'parent_home_pin', 'parent_apps']) assert.ok(sql.includes('public.' + fn + '()'), fn);
   },
+  'teacher status (16 Dec 2026): admin dialog with 4 choices, inactive accounts get their own screen, banned sign-in has a Thai message': () => {
+    const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), pages = fs.readFileSync(new URL('../js/pages.js', import.meta.url), 'utf8'), store = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
+    assert.match(main, /if \(p\.staffStatus && p\.staffStatus !== 'active'\) return inactiveScreen\(p\);/);
+    assert.match(main, /\[\/banned\/i, 'บัญชีนี้ปิดการใช้งานแล้ว/);
+    assert.match(main, /'user-status': \(el\) =>/); assert.match(store, /rpc\('admin_set_staff_status'/);
+    assert.match(pages, /admin && u\.id !== Store\.user\(\)\.id \? `<button[^`]*data-action="user-status"/, 'only admins, never on their own row');
+    assert.match(pages, /\['out', 'ย้ายออก \/ ลาออก \/ เกษียณ'\]/);
+  },
   'every list toolbar remembers its choices per route; the side menu opens fresh; sign-out forgets (16 Dec 2026)': () => {
     const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), store = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
     assert.match(main, /if \(page\.after\) page\.after\(\);\r?\n    Filters\.restore\(contentEl\);/, 'restored after the page binds its filters');
