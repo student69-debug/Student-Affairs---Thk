@@ -327,7 +327,7 @@
     const badge = `<span class="badge ${cls}">${label}</span>`;
     return `<div style="margin-top:6px">${admin && u.id !== Store.user().id ? `<button type="button" class="btn ghost sm" data-action="user-status" data-id="${esc(u.id)}" title="เปลี่ยนสถานะครู" aria-label="สถานะของ ${esc(u.name)}: ${label} · เปลี่ยน">${badge}${icon('pencil', 'i16')}</button>` : (inactive(u) ? badge : '')}</div>`;
   }
-  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี', 'ชื่อในรายชื่อโรงเรียน'];
+  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี', 'ชื่อในรายชื่อโรงเรียน', 'แก้ชื่อในรายชื่อโรงเรียน'];
   const isStaffEvent = (x) => STAFF_ACTIONS.includes(x.action) || (x.action === 'ลบไม่สำเร็จ' && /บัญชีผู้ใช้/.test(x.detail || ''));
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 
@@ -359,10 +359,10 @@
     D().students.forEach((s) => { if (s.status === 'studying' && s.advisor) s.advisor.split(',').forEach((a) => add(a, (x) => x.rooms.add(s.grade * 100 + Number(s.room)))); });
     (D().gradeStaff || []).forEach((g) => add(g.name, (x) => x.heads.add((g.title ? g.title + ' ' : '') + 'ม.' + g.grade)));
     const acc = new Map(); // normName → 'ok' | 'pending'
-    const accName = new Map(), linked = new Map(), byWords = new Map(); // linked: names the admin tied to an account (profiles.aka)
+    const accName = new Map(), accId = new Map(), linked = new Map(), byWords = new Map(); // linked: names the admin tied to an account (profiles.aka)
     D().users.filter((u) => !['parent', 'security', 'intern'].includes(u.role) && !inactive(u)).forEach((u) => {
       const st = u.role === 'pending' ? 'pending' : 'ok';
-      [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') { acc.set(k, st); accName.set(k, n); } });
+      [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') { acc.set(k, st); accName.set(k, n); accId.set(k, u.id); } });
       (u.aka || []).forEach((n) => { const k = normName(n); if (k) { linked.set(k, u); } });
       if (st === 'ok') { const w = twoWords(u.name); if (w) (byWords.get(w) || byWords.set(w, []).get(w)).push(u); }
     });
@@ -377,7 +377,7 @@
         if (hit.length === 1) { st = acc.get(hit[0]); near = hit[0]; how = 'typo'; } }
       if (st === 'ok' && !near) return;
       const rooms = [...x.rooms].sort((a, b) => a - b);
-      out.push({ name: x.name, pending: st === 'pending', how, uid: who ? who.id : '', near: who ? who.name : near ? accName.get(near) : '', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
+      out.push({ name: x.name, pending: st === 'pending', how, uid: who ? who.id : near ? accId.get(near) || '' : '', near: who ? who.name : near ? accName.get(near) : '', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
         rooms: rooms.map((r) => 'ม.' + Math.floor(r / 100) + '/' + (r % 100)), heads: [...x.heads] }); });
     return out.sort((a, b) => (a.grade || 9) - (b.grade || 9) || (a.rooms[0] || '').localeCompare(b.rooms[0] || '', 'th', { numeric: true }) || a.name.localeCompare(b.name, 'th'));
   }
@@ -385,13 +385,16 @@
   function twoWords(n) { const w = String(n || '').normalize('NFC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim().split(/\s+/).filter(Boolean); if (w.length < 2) return ''; return normName(w[0]) + '|' + normName(w[w.length - 1]); }
   function unregHtml() {
     const all = unregistered(), N = all.filter((x) => x.near && !x.pending), L = all.filter((x) => !(x.near && !x.pending)), none = L.filter((x) => !x.pending).length;
-    const row = (x) => `<tr><td>${esc(x.name)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : '<span class="muted">—</span>'}</td><td>${x.heads.length ? esc(x.heads.join(', ')) : '<span class="muted">—</span>'}</td>
+    const pen = (attr, title) => `<button type="button" class="icon-btn" title="${title}" ${attr}>${icon('pencil', 'i16')}</button>`;
+    const listPen = (x) => pen(`data-unreg-ren="${esc(x.name)}"`, 'แก้ชื่อในรายชื่อโรงเรียน');
+    const accPen = (x) => (x.uid ? pen(`data-action="user-rename" data-id="${esc(x.uid)}"`, 'แก้ชื่อในบัญชี') : '');
+    const row = (x) => `<tr><td>${esc(x.name)} ${listPen(x)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : '<span class="muted">—</span>'}</td><td>${x.heads.length ? esc(x.heads.join(', ')) : '<span class="muted">—</span>'}</td>
       <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}${x.near ? `<div class="muted small">ชื่อในบัญชี: ${esc(x.near)}</div>` : ''}
         ${x.pending ? '' : `<button type="button" class="btn blue sm" style="margin-top:6px" data-unreg-link="${esc(x.name)}">${icon('link', 'i16')}จับคู่กับบัญชี</button>`}</td></tr>`;
     const HOW = { linked: 'ผู้ดูแลจับคู่', middle: 'ชื่อกลางต่างกัน', typo: 'สะกดต่าง' };
     const nearList = N.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">ลงทะเบียนแล้วแต่ชื่อต่างจากรายชื่อโรงเรียน ${N.length} คน (ตรวจว่าเป็นคนเดียวกัน)</summary>
         <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อตามรายชื่อโรงเรียน</th><th>ชื่อในบัญชี</th><th>ห้องที่ปรึกษา</th><th>เหตุผล</th></tr></thead>
-        <tbody>${N.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.near)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : esc(x.heads.join(', ')) || '—'}</td>
+        <tbody>${N.map((x) => `<tr><td>${esc(x.name)} ${listPen(x)}</td><td>${esc(x.near)} ${accPen(x)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : esc(x.heads.join(', ')) || '—'}</td>
           <td><span class="badge b-info">${HOW[x.how] || 'สะกดต่าง'}</span>${x.how === 'linked' ? ` <button type="button" class="btn ghost sm" data-unreg-unlink="${esc(x.uid)}" data-name="${esc(x.name)}">ยกเลิกการจับคู่</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : '';
     return `<div class="card" id="tf-unreg"><div class="card-head"><div><h3>ครูที่ยังไม่ลงทะเบียนเข้าระบบ</h3>
       <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลโดยไม่นับคำนำหน้า ช่องว่าง และอักษรที่มองไม่เห็น ชื่อที่สะกดต่างไม่เกิน 2 ตัวอักษร หรือต่างแค่ชื่อกลาง นับว่าลงทะเบียนแล้ว (ดูด้านล่าง) · ครูเปลี่ยนชื่อ: กด "จับคู่กับบัญชี"</div></div>
@@ -420,7 +423,22 @@
         UI.toast('จับคู่แล้ว · ' + u.name + extra); App.render();
       } });
   }
+  function listRenameDialog(oldName) {
+    UI.dialog({ title: 'แก้ชื่อในรายชื่อโรงเรียน', size: 'sm',
+      body: `<p class="muted small">แก้ชื่อครูในรายชื่อครูที่ปรึกษาของทะเบียนนักเรียน (ทุกห้องที่มีชื่อนี้) และรายชื่อหัวหน้า / รองหัวหน้าระดับ · บันทึกในประวัติ</p>
+        <div class="field"><label>ชื่อเดิม</label><div><b>${esc(oldName)}</b></div></div>
+        <div class="field"><label>ชื่อที่ถูกต้อง (มีคำนำหน้า)</label><input class="input" name="n" value="${esc(oldName)}" maxlength="120" required></div>`,
+      onSubmit: async (v) => {
+        const n = String(v.n || '').trim();
+        if (n === oldName.trim()) { UI.toast('ชื่อยังเหมือนเดิม'); return false; }
+        const { data, error } = await Store.sb.rpc('admin_list_rename', { p_old: oldName, p_new: n });
+        if (error) { UI.toast(error.message, 'error'); return false; }
+        await Store.refresh('students', 'gradeStaff');
+        UI.toast(`แก้ชื่อแล้ว · ทะเบียนนักเรียน ${data.students} คน · รายชื่อหัวหน้าระดับ ${data.grade_staff} แถว`, 'success'); App.render();
+      } });
+  }
   function bindUnreg() {
+    document.querySelectorAll('[data-unreg-ren]').forEach((b) => b.addEventListener('click', () => listRenameDialog(b.dataset.unregRen)));
     document.querySelectorAll('[data-unreg-link]').forEach((b) => b.addEventListener('click', () => linkDialog(b.dataset.unregLink)));
     document.querySelectorAll('[data-unreg-unlink]').forEach((b) => b.addEventListener('click', async () => {
       const u = D().users.find((x) => x.id === b.dataset.unregUnlink); if (!u) return;

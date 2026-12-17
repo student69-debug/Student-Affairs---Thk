@@ -2034,7 +2034,8 @@ const tests = {
     Store.data.users = [{ id: 'a', role: 'grade_head', name: 'นายไกร\u200Bวุฒิ\u200B ภิรมย์\u200Bชม' }, { id: 'b', role: 'teacher', name: 'นางสาวกาญจนา ศรีสวัสดิ' }];
     Store.data.gradeStaff = [];
     const L2 = ctx.Pages.unregistered();
-    assert.equal(L2.length, 1, 'zero-width spaces ignored = registered'); assert.equal(L2[0].near, 'นางสาวกาญจนา ศรีสวัสดิ', 'one letter off = registered, account name shown');
+    assert.equal(L2.length, 1, 'zero-width spaces ignored = registered'); assert.equal(L2[0].near, 'นางสาวกาญจนา ศรีสวัสดิ', 'one letter off = registered, account name shown'); assert.equal(L2[0].uid, 'b', 'account id kept for the rename pencil');
+    assert.match(read('../js/pages.js'), /rpc\('admin_list_rename'/);
     // middle name and a name the admin linked (profiles.aka) count as registered, shown apart with the reason
     Store.data.students = [{ id: '10001', grade: 2, room: 7, status: 'studying', advisor: 'นางสาวสุวรรณรัตน์ จันทร์อิ่ม, นางมาลี ชื่อเดิม, นายไม่มี บัญชีเลย' }];
     Store.data.users = [{ id: 'a', role: 'teacher', name: 'นางสาวสุวรรณรัตน์ กลาง จันทร์อิ่ม' }, { id: 'b', role: 'teacher', name: 'นางมาลี นามสกุลใหม่', aka: ['นางมาลี ชื่อเดิม'] }];
