@@ -1647,3 +1647,7 @@ td>.sr-tel{margin-top:0}
 /* flag check: homeroom / heads tabs inside the form (17 Dec 2026) */
 .fg-parts{margin:12px 0 10px}
 .fg-grp{margin:14px 0 6px;font-size:15px}
+/* ทะเบียนครู: กลุ่มสาระ under the name (17 Dec 2026) */
+.dept-line{color:var(--navy-700,#1e2a78);margin-top:2px;line-height:1.4}
+.dept-line svg{vertical-align:-3px;margin-right:2px}
+.tbl td:has(>.who-row){min-width:220px}
