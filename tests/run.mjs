@@ -2029,6 +2029,12 @@ const tests = {
     const L = ctx.Pages.unregistered();
     assert.equal(JSON.stringify(L.map((x) => [x.name, x.pending, x.rooms.join(), x.heads.join()])), JSON.stringify([['ครูวีระ กล้าหาญ', true, 'ม.1/1', ''], ['นางสาวมาลี <b>', false, 'ม.1/2', ''], ['นางหัวหน้า ระดับหก', false, '', 'หัวหน้าระดับ ม.6']]));
     assert.ok(!read('../js/pages.js').includes('<td>${x.name}</td>'), 'names go through esc()');
+    // invisible zero-width spaces in an account name and a 1-letter typo (17 Dec 2026)
+    Store.data.students = [{ id: '10001', grade: 1, room: 2, status: 'studying', advisor: 'นายไกรวุฒิ ภิรมย์ชม, นางสาวกาญจนา ศรีสวัสดิ์' }];
+    Store.data.users = [{ id: 'a', role: 'grade_head', name: 'นายไกร\u200Bวุฒิ\u200B ภิรมย์\u200Bชม' }, { id: 'b', role: 'teacher', name: 'นางสาวกาญจนา ศรีสวัสดิ' }];
+    Store.data.gradeStaff = [];
+    const L2 = ctx.Pages.unregistered();
+    assert.equal(L2.length, 1, 'zero-width spaces ignored = registered'); assert.equal(L2[0].near, 'นางสาวกาญจนา ศรีสวัสดิ', 'one letter off = registered, account name shown');
     Store.data.students = keep.st; Store.data.users = keep.us; Store.data.gradeStaff = keep.gs;
   },
   'extra duties (17 Dec 2026): admin / inspector / counselor with grades in teacher_grades count as head of those grades; a teacher never': () => {

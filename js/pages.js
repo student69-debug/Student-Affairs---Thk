@@ -359,34 +359,42 @@
     D().students.forEach((s) => { if (s.status === 'studying' && s.advisor) s.advisor.split(',').forEach((a) => add(a, (x) => x.rooms.add(s.grade * 100 + Number(s.room)))); });
     (D().gradeStaff || []).forEach((g) => add(g.name, (x) => x.heads.add((g.title ? g.title + ' ' : '') + 'ม.' + g.grade)));
     const acc = new Map(); // normName → 'ok' | 'pending'
+    const accName = new Map();
     D().users.filter((u) => !['parent', 'security', 'intern'].includes(u.role) && !inactive(u)).forEach((u) => {
       const st = u.role === 'pending' ? 'pending' : 'ok';
-      [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') acc.set(k, st); });
+      [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') { acc.set(k, st); accName.set(k, n); } });
     });
-    const out = [];
-    people.forEach((x, k) => { const st = acc.get(k); if (st === 'ok') return;
+    const out = [], keys = [...acc.keys()];
+    people.forEach((x, k) => { let st = acc.get(k), near = null;
+      if (!st) { // spelled differently: one account at most 2 letters away (≤ 1 for short names) counts as the same person, shown so the admin can check
+        const max = Math.min(2, Math.floor(k.length / 5)), hit = keys.filter((a) => Math.abs(a.length - k.length) <= max && letterDiff(a, k) <= max);
+        if (hit.length === 1) { st = acc.get(hit[0]); near = hit[0]; } }
+      if (st === 'ok' && !near) return;
       const rooms = [...x.rooms].sort((a, b) => a - b);
-      out.push({ name: x.name, pending: st === 'pending', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
+      out.push({ name: x.name, pending: st === 'pending', near: near ? accName.get(near) : '', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
         rooms: rooms.map((r) => 'ม.' + Math.floor(r / 100) + '/' + (r % 100)), heads: [...x.heads] }); });
     return out.sort((a, b) => (a.grade || 9) - (b.grade || 9) || (a.rooms[0] || '').localeCompare(b.rooms[0] || '', 'th', { numeric: true }) || a.name.localeCompare(b.name, 'th'));
   }
   function unregHtml() {
-    const L = unregistered(), none = L.filter((x) => !x.pending).length;
+    const all = unregistered(), N = all.filter((x) => x.near && !x.pending), L = all.filter((x) => !(x.near && !x.pending)), none = L.filter((x) => !x.pending).length;
     const row = (x) => `<tr><td>${esc(x.name)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : '<span class="muted">—</span>'}</td><td>${x.heads.length ? esc(x.heads.join(', ')) : '<span class="muted">—</span>'}</td>
-      <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}</td></tr>`;
+      <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}${x.near ? `<div class="muted small">ชื่อในบัญชี: ${esc(x.near)}</div>` : ''}</td></tr>`;
+    const nearList = N.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">ลงทะเบียนแล้วแต่สะกดชื่อต่างจากรายชื่อโรงเรียน ${N.length} คน (ตรวจว่าเป็นคนเดียวกัน)</summary>
+        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อตามรายชื่อโรงเรียน</th><th>ชื่อในบัญชี</th><th>ห้องที่ปรึกษา</th></tr></thead>
+        <tbody>${N.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.near)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : esc(x.heads.join(', ')) || '—'}</td></tr>`).join('')}</tbody></table></div></details>` : '';
     return `<div class="card" id="tf-unreg"><div class="card-head"><div><h3>ครูที่ยังไม่ลงทะเบียนเข้าระบบ</h3>
-      <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลแบบตรงกัน (ชื่อสะกดต่างกันอาจขึ้นว่ายังไม่สมัคร)</div></div>
-      ${L.length ? `<button type="button" class="btn green sm" data-unreg-csv>${icon('download', 'i16')}ส่งออก CSV</button>` : ''}</div>
+      <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลโดยไม่นับคำนำหน้า ช่องว่าง และอักษรที่มองไม่เห็น ชื่อที่สะกดต่างไม่เกิน 2 ตัวอักษรนับว่าลงทะเบียนแล้ว (ดูด้านล่าง)</div></div>
+      ${all.length ? `<button type="button" class="btn green sm" data-unreg-csv>${icon('download', 'i16')}ส่งออก CSV</button>` : ''}</div>
       ${L.length ? `<div class="card-body"><details><summary style="cursor:pointer">ดูรายชื่อ ${L.length} คน (เรียงตามระดับ / ห้อง)</summary>
         <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อ - สกุล (ตามรายชื่อโรงเรียน)</th><th>ห้องที่ปรึกษา</th><th>หัวหน้า / รองระดับ</th><th>สถานะ</th></tr></thead>
-        <tbody>${L.map(row).join('')}</tbody></table></div></details></div>` : `<div class="card-body"><span class="badge b-success">ทุกคนในรายชื่อลงทะเบียนแล้ว</span></div>`}</div>`;
+        <tbody>${L.map(row).join('')}</tbody></table></div></details>${nearList}</div>` : `<div class="card-body"><span class="badge b-success">ทุกคนในรายชื่อลงทะเบียนแล้ว</span>${nearList}</div>`}</div>`;
   }
   function bindUnreg() {
     const b = document.querySelector('[data-unreg-csv]');
     if (!b) return;
     b.addEventListener('click', () => {
       const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-      const rows = [['ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'หัวหน้า / รองระดับ', 'สถานะ']].concat(unregistered().map((x) => [x.name, x.rooms.join(' '), x.heads.join(' '), x.pending ? 'สมัครแล้ว รออนุมัติ' : 'ยังไม่สมัคร']));
+      const rows = [['ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'หัวหน้า / รองระดับ', 'สถานะ']].concat(unregistered().map((x) => [x.name, x.rooms.join(' '), x.heads.join(' '), x.pending ? 'สมัครแล้ว รออนุมัติ' : x.near ? 'ลงทะเบียนแล้ว (ชื่อในบัญชี ' + x.near + ')' : 'ยังไม่สมัคร']));
       UI.download('ครูที่ยังไม่ลงทะเบียน.csv', rows.map((r) => r.map(q).join(',')).join('\n'));
     });
   }
@@ -1229,7 +1237,8 @@
   /* ---- Teacher ↔ room assignment ---- */
   const TITLES = ['ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'พันจ่าอากาศตรี', 'นางสาว', 'นาง', 'นาย', 'น.ส.', 'ครู', 'ดร.', 'Mr.', 'Mrs.', 'Ms.'];
   function normName(n) {
-    let s = String(n || '').replace(/\s+/g, '');
+    // invisible characters (zero-width space from copied Thai text, soft hyphen) and two spellings of ำ / แ do not count (17 Dec 2026)
+    let s = String(n || '').normalize('NFC').replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]+/g, '').replace(/\u0E4D\u0E32/g, '\u0E33').replace(/\u0E40\u0E40/g, '\u0E41');
     for (let changed = true; changed;) { changed = false; for (const t of TITLES) if (s.startsWith(t)) { s = s.slice(t.length); changed = true; } }
     return s;
   }
