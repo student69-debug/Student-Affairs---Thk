@@ -2035,6 +2035,13 @@ const tests = {
     Store.data.gradeStaff = [];
     const L2 = ctx.Pages.unregistered();
     assert.equal(L2.length, 1, 'zero-width spaces ignored = registered'); assert.equal(L2[0].near, 'นางสาวกาญจนา ศรีสวัสดิ', 'one letter off = registered, account name shown');
+    // middle name and a name the admin linked (profiles.aka) count as registered, shown apart with the reason
+    Store.data.students = [{ id: '10001', grade: 2, room: 7, status: 'studying', advisor: 'นางสาวสุวรรณรัตน์ จันทร์อิ่ม, นางมาลี ชื่อเดิม, นายไม่มี บัญชีเลย' }];
+    Store.data.users = [{ id: 'a', role: 'teacher', name: 'นางสาวสุวรรณรัตน์ กลาง จันทร์อิ่ม' }, { id: 'b', role: 'teacher', name: 'นางมาลี นามสกุลใหม่', aka: ['นางมาลี ชื่อเดิม'] }];
+    const L3 = ctx.Pages.unregistered();
+    assert.equal(JSON.stringify(L3.map((x) => x.how).sort()), JSON.stringify(['', 'linked', 'middle'])); assert.equal(L3.find((x) => x.how === 'linked').uid, 'b');
+    assert.equal(L3.find((x) => x.how === 'middle').near, 'นางสาวสุวรรณรัตน์ กลาง จันทร์อิ่ม'); assert.equal(L3.find((x) => x.how === 'linked').near, 'นางมาลี นามสกุลใหม่');
+    assert.equal(L3.filter((x) => !x.how).length, 1, 'only the person without any account is left');
     Store.data.students = keep.st; Store.data.users = keep.us; Store.data.gradeStaff = keep.gs;
   },
   'extra duties (17 Dec 2026): admin / inspector / counselor with grades in teacher_grades count as head of those grades; a teacher never': () => {

@@ -327,7 +327,7 @@
     const badge = `<span class="badge ${cls}">${label}</span>`;
     return `<div style="margin-top:6px">${admin && u.id !== Store.user().id ? `<button type="button" class="btn ghost sm" data-action="user-status" data-id="${esc(u.id)}" title="เปลี่ยนสถานะครู" aria-label="สถานะของ ${esc(u.name)}: ${label} · เปลี่ยน">${badge}${icon('pencil', 'i16')}</button>` : (inactive(u) ? badge : '')}</div>`;
   }
-  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี'];
+  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี', 'ชื่อในรายชื่อโรงเรียน'];
   const isStaffEvent = (x) => STAFF_ACTIONS.includes(x.action) || (x.action === 'ลบไม่สำเร็จ' && /บัญชีผู้ใช้/.test(x.detail || ''));
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 
@@ -359,37 +359,69 @@
     D().students.forEach((s) => { if (s.status === 'studying' && s.advisor) s.advisor.split(',').forEach((a) => add(a, (x) => x.rooms.add(s.grade * 100 + Number(s.room)))); });
     (D().gradeStaff || []).forEach((g) => add(g.name, (x) => x.heads.add((g.title ? g.title + ' ' : '') + 'ม.' + g.grade)));
     const acc = new Map(); // normName → 'ok' | 'pending'
-    const accName = new Map();
+    const accName = new Map(), linked = new Map(), byWords = new Map(); // linked: names the admin tied to an account (profiles.aka)
     D().users.filter((u) => !['parent', 'security', 'intern'].includes(u.role) && !inactive(u)).forEach((u) => {
       const st = u.role === 'pending' ? 'pending' : 'ok';
       [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') { acc.set(k, st); accName.set(k, n); } });
+      (u.aka || []).forEach((n) => { const k = normName(n); if (k) { linked.set(k, u); } });
+      if (st === 'ok') { const w = twoWords(u.name); if (w) (byWords.get(w) || byWords.set(w, []).get(w)).push(u); }
     });
     const out = [], keys = [...acc.keys()];
     people.forEach((x, k) => { let st = acc.get(k), near = null;
+      let how = '', who = null;
+      if (st !== 'ok' && linked.has(k)) { who = linked.get(k); how = 'linked'; st = 'ok'; near = k; }
+      const w = !st && twoWords(x.name), bw = w && byWords.get(w);
+      if (!st && bw && bw.length === 1) { who = bw[0]; how = 'middle'; st = 'ok'; near = k; } // middle name added / left out
       if (!st) { // spelled differently: one account at most 2 letters away (≤ 1 for short names) counts as the same person, shown so the admin can check
         const max = Math.min(2, Math.floor(k.length / 5)), hit = keys.filter((a) => Math.abs(a.length - k.length) <= max && letterDiff(a, k) <= max);
-        if (hit.length === 1) { st = acc.get(hit[0]); near = hit[0]; } }
+        if (hit.length === 1) { st = acc.get(hit[0]); near = hit[0]; how = 'typo'; } }
       if (st === 'ok' && !near) return;
       const rooms = [...x.rooms].sort((a, b) => a - b);
-      out.push({ name: x.name, pending: st === 'pending', near: near ? accName.get(near) : '', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
+      out.push({ name: x.name, pending: st === 'pending', how, uid: who ? who.id : '', near: who ? who.name : near ? accName.get(near) : '', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
         rooms: rooms.map((r) => 'ม.' + Math.floor(r / 100) + '/' + (r % 100)), heads: [...x.heads] }); });
     return out.sort((a, b) => (a.grade || 9) - (b.grade || 9) || (a.rooms[0] || '').localeCompare(b.rooms[0] || '', 'th', { numeric: true }) || a.name.localeCompare(b.name, 'th'));
   }
+  // first + last word without titles (a middle name in between is ignored); '' when the name has fewer than 2 words
+  function twoWords(n) { const w = String(n || '').normalize('NFC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim().split(/\s+/).filter(Boolean); if (w.length < 2) return ''; return normName(w[0]) + '|' + normName(w[w.length - 1]); }
   function unregHtml() {
     const all = unregistered(), N = all.filter((x) => x.near && !x.pending), L = all.filter((x) => !(x.near && !x.pending)), none = L.filter((x) => !x.pending).length;
     const row = (x) => `<tr><td>${esc(x.name)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : '<span class="muted">—</span>'}</td><td>${x.heads.length ? esc(x.heads.join(', ')) : '<span class="muted">—</span>'}</td>
-      <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}${x.near ? `<div class="muted small">ชื่อในบัญชี: ${esc(x.near)}</div>` : ''}</td></tr>`;
-    const nearList = N.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">ลงทะเบียนแล้วแต่สะกดชื่อต่างจากรายชื่อโรงเรียน ${N.length} คน (ตรวจว่าเป็นคนเดียวกัน)</summary>
-        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อตามรายชื่อโรงเรียน</th><th>ชื่อในบัญชี</th><th>ห้องที่ปรึกษา</th></tr></thead>
-        <tbody>${N.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.near)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : esc(x.heads.join(', ')) || '—'}</td></tr>`).join('')}</tbody></table></div></details>` : '';
+      <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}${x.near ? `<div class="muted small">ชื่อในบัญชี: ${esc(x.near)}</div>` : ''}
+        ${x.pending ? '' : `<button type="button" class="btn blue sm" style="margin-top:6px" data-unreg-link="${esc(x.name)}">${icon('link', 'i16')}จับคู่กับบัญชี</button>`}</td></tr>`;
+    const HOW = { linked: 'ผู้ดูแลจับคู่', middle: 'ชื่อกลางต่างกัน', typo: 'สะกดต่าง' };
+    const nearList = N.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">ลงทะเบียนแล้วแต่ชื่อต่างจากรายชื่อโรงเรียน ${N.length} คน (ตรวจว่าเป็นคนเดียวกัน)</summary>
+        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อตามรายชื่อโรงเรียน</th><th>ชื่อในบัญชี</th><th>ห้องที่ปรึกษา</th><th>เหตุผล</th></tr></thead>
+        <tbody>${N.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.near)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : esc(x.heads.join(', ')) || '—'}</td>
+          <td><span class="badge b-info">${HOW[x.how] || 'สะกดต่าง'}</span>${x.how === 'linked' ? ` <button type="button" class="btn ghost sm" data-unreg-unlink="${esc(x.uid)}" data-name="${esc(x.name)}">ยกเลิกการจับคู่</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : '';
     return `<div class="card" id="tf-unreg"><div class="card-head"><div><h3>ครูที่ยังไม่ลงทะเบียนเข้าระบบ</h3>
-      <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลโดยไม่นับคำนำหน้า ช่องว่าง และอักษรที่มองไม่เห็น ชื่อที่สะกดต่างไม่เกิน 2 ตัวอักษรนับว่าลงทะเบียนแล้ว (ดูด้านล่าง)</div></div>
+      <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลโดยไม่นับคำนำหน้า ช่องว่าง และอักษรที่มองไม่เห็น ชื่อที่สะกดต่างไม่เกิน 2 ตัวอักษร หรือต่างแค่ชื่อกลาง นับว่าลงทะเบียนแล้ว (ดูด้านล่าง) · ครูเปลี่ยนชื่อ: กด "จับคู่กับบัญชี"</div></div>
       ${all.length ? `<button type="button" class="btn green sm" data-unreg-csv>${icon('download', 'i16')}ส่งออก CSV</button>` : ''}</div>
       ${L.length ? `<div class="card-body"><details><summary style="cursor:pointer">ดูรายชื่อ ${L.length} คน (เรียงตามระดับ / ห้อง)</summary>
         <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อ - สกุล (ตามรายชื่อโรงเรียน)</th><th>ห้องที่ปรึกษา</th><th>หัวหน้า / รองระดับ</th><th>สถานะ</th></tr></thead>
         <tbody>${L.map(row).join('')}</tbody></table></div></details>${nearList}</div>` : `<div class="card-body"><span class="badge b-success">ทุกคนในรายชื่อลงทะเบียนแล้ว</span>${nearList}</div>`}</div>`;
   }
+  function linkDialog(listName) {
+    const staff = D().users.filter((u) => !['parent', 'security', 'intern', 'pending'].includes(u.role) && !inactive(u)).sort((a, c) => String(a.name).localeCompare(String(c.name), 'th'));
+    UI.dialog({ title: 'จับคู่ชื่อกับบัญชีครู', size: 'sm',
+      body: `<p>ชื่อในรายชื่อโรงเรียน: <b>${esc(listName)}</b></p><p class="muted small">ใช้เมื่อครูเปลี่ยนชื่อ-สกุล หรือสมัครด้วยชื่อกลาง · ระบบจะนับว่าคนนี้ลงทะเบียนแล้ว และบันทึกในประวัติ</p>
+        <div class="field"><label>บัญชีครู (พิมพ์ชื่อหรืออีเมล)</label><input class="input" name="who" list="dl-link-staff" required autocomplete="off">
+        <datalist id="dl-link-staff">${staff.map((u) => `<option value="${esc(u.name)} · ${esc(u.email || '')}">`).join('')}</datalist></div>`,
+      onSubmit: async (v) => {
+        const u = staff.find((x) => `${x.name} · ${x.email || ''}` === v.who.trim()) || staff.filter((x) => x.name === v.who.trim())[0];
+        if (!u) { UI.toast('เลือกบัญชีจากรายการ'); return false; }
+        const aka = [...new Set([...(u.aka || []), listName])].slice(-10);
+        await Store.update('users', u.id, { aka });
+        UI.toast('จับคู่แล้ว · ' + u.name); App.render();
+      } });
+  }
   function bindUnreg() {
+    document.querySelectorAll('[data-unreg-link]').forEach((b) => b.addEventListener('click', () => linkDialog(b.dataset.unregLink)));
+    document.querySelectorAll('[data-unreg-unlink]').forEach((b) => b.addEventListener('click', async () => {
+      const u = D().users.find((x) => x.id === b.dataset.unregUnlink); if (!u) return;
+      if (!await UI.confirm(`ยกเลิกการจับคู่ "${b.dataset.name}" กับบัญชี ${u.name}?`, { title: 'ยกเลิกการจับคู่', ok: 'ยกเลิกการจับคู่', tone: 'warn' })) return;
+      const aka = (u.aka || []).filter((n) => n !== b.dataset.name);
+      await Store.update('users', u.id, { aka: aka.length ? aka : null }); UI.toast('ยกเลิกการจับคู่แล้ว'); App.render();
+    }));
     const b = document.querySelector('[data-unreg-csv]');
     if (!b) return;
     b.addEventListener('click', () => {
