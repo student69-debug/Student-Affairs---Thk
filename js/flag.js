@@ -47,10 +47,11 @@
     return Store.myGrades().map(Number).filter((g) => !doneToday.grades.has(g));
   };
 
-  // heads / deputies = what ทะเบียนครู says now (role grade_head + the grade), read live (user, 17 Dec 2026);
-  // null (not loaded / failed) = the mark flag_save stamped on the day
+  // heads / deputies = accounts whose ทะเบียนครู role is grade_head, ONE group for the whole school (user, 17 Dec 2026),
+  // checked once a day in the flag_checks row of grade 0; flag_heads() = the current list (null = use the saved mark)
+  const HG = 0;
   let heads = null;
-  const isHead = (e, g) => (heads ? !!e.u && (heads[g] || heads[String(g)] || []).includes(e.u) : !!e.h);
+  const isHead = (e) => (heads ? !!e.u && (heads.all || []).includes(e.u) : !!e.h);
   // one month of checks (the calendar and the check form read from here); a save reloads its month
   async function loadMonth(m, force) {
     if (!force && loadedMonths.has(m)) return;
@@ -70,6 +71,15 @@
     return busy;
   };
   const find = (day, grade) => checks.find((c) => c.day === day && Number(c.grade) === Number(grade));
+  const teachOf = (c) => (c ? c.entries.filter((e) => !isHead(e)).map((e) => ({ ...e, h: false })) : []);
+  // heads of a day: their own row; days saved before 17 Dec 2026 kept them inside the grade rows (one each)
+  function headsOf(d, gs) {
+    const h0 = find(d, HG); if (h0) return h0.entries.map((e) => ({ ...e, h: true }));
+    const seen = new Set(), out = [];
+    gs.forEach((g) => { const c = find(d, g); (c ? c.entries : []).filter(isHead).forEach((e) => { const k = e.u || 'n:' + e.n; if (!seen.has(k)) { seen.add(k); out.push({ ...e, h: true }); } }); });
+    return out;
+  }
+  const dayEntries = (d, g) => [...teachOf(find(d, g)), ...headsOf(d, [g])];
   const counts = (entries) => { const n = { present: 0, absent: 0, leave: 0, official: 0, none: 0 }; (entries || []).forEach((e) => { n[e.s in n ? e.s : 'none']++; }); return n; };
   const pct = (n) => { const t = n.present + n.absent + n.leave + n.official; return t ? Math.round((n.present * 100) / t) : 0; };
   const badge = (s) => (ST[s] ? `<span class="badge fg-${s}">${ST[s][0]}</span>` : '<span class="badge b-neutral">ยังไม่เลือก</span>');
@@ -78,13 +88,13 @@
 
   // ---- grade head: check one grade on one day ----
   let form = null; // { day, grade, rows: [{u, n, s, note, head}], seen }
-  async function openForm(day, grade) {
-    if (!rosters.has(grade)) rosters.set(grade, check(await Store.sb.rpc('flag_roster', { p_grade: grade })) || []);
+  async function openForm(day, grade, part = 'teach') {
+    for (const g of [grade, HG]) if (!rosters.has(g)) rosters.set(g, check(await Store.sb.rpc('flag_roster', { p_grade: g })) || []);
     await loadMonth(day.slice(0, 7));
-    const old = find(day, grade), roster = rosters.get(grade);
+    const old = find(day, grade), oldH = find(day, HG), roster = rosters.get(grade), rosterH = rosters.get(HG);
     let rows;
     if (old) {
-      rows = old.entries.map((e) => ({ u: e.u || null, n: e.n, s: e.s, note: e.note || '' }));
+      rows = teachOf(old).map((e) => ({ u: e.u || null, n: e.n, s: e.s, note: e.note || '' }));
       roster.forEach((p) => { if (!rows.some((r) => r.u === p.u)) rows.push({ u: p.u, n: p.n, s: '', note: '' }); }); // joined the grade since
     } else {
       // names typed by the head carry on from the grade's latest check
@@ -93,8 +103,14 @@
         .concat(((last[0] || {}).entries || []).filter((e) => !e.u).map((e) => ({ u: null, n: e.n, s: '', note: '' })));
     }
     // homeroom (ม.x/y) from the roster (the head cannot read other teachers' rooms), else what the saved check stamped
-    rows.forEach((r) => { const p = roster.find((x) => x.u && x.u === r.u) || {}; r.head = !!p.head; r.room = p.r || ((old && old.entries.find((e) => e.u && e.u === r.u)) || {}).r || ''; });
-    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '', hist: [], part: 'teach' }; // hist: undo steps, gone with the form (new day / grade / after a save)
+    rows.forEach((r) => { const p = roster.find((x) => x.u && x.u === r.u) || {}; r.head = false; r.room = p.r || ((old && old.entries.find((e) => e.u && e.u === r.u)) || {}).r || ''; });
+    // heads: the school-wide row; an older day without it starts from the heads found in this grade's row
+    const hs = oldH ? oldH.entries : headsOf(day, [grade]);
+    const hrows = hs.map((e) => ({ u: e.u || null, n: e.n, s: e.s, note: e.note || '' }));
+    rosterH.forEach((p) => { if (!hrows.some((r) => r.u === p.u)) hrows.push({ u: p.u, n: p.n, s: '', note: '' }); });
+    hrows.forEach((r) => { const p = rosterH.find((x) => x.u && x.u === r.u) || {}; r.head = true; r.room = p.r || ''; });
+    form = { day, grade, rows: rows.concat(hrows), seen: { teach: old ? old.updated_at : null, head: oldH ? oldH.updated_at : null },
+      old: { teach: !!old, head: !!oldH }, by: { teach: old ? old.by_name : '', head: oldH ? oldH.by_name : '' }, hist: [], part }; // hist: undo steps, gone with the form
   }
   // undo (user, 15 Dec 2026): a step = copy of the rows (plain fields) before a tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove a name; max 20
   const UNDO_MAX = 20;
@@ -107,8 +123,8 @@
     const notes = new Map(form.rows.map((r) => [keyOf(r), r.note])); // notes typed after the step stay
     form.rows = prev.map((r) => (notes.has(keyOf(r)) ? { ...r, note: notes.get(keyOf(r)) } : r));
   }
-  // two tabs (user, 17 Dec 2026): homeroom teachers (+ names typed by hand) / grade heads and deputies; one check, saved together
-  const PARTS = [['teach', 'ครูที่ปรึกษา'], ['head', 'หัวหน้าระดับ / รองหัวหน้าระดับ']];
+  // two tabs (user, 17 Dec 2026): this grade's homeroom teachers (+ names typed by hand) / every head of the school; each tab saves its own check
+  const PARTS = [['teach', 'ครูที่ปรึกษา'], ['head', 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)']];
   const inPart = (r, p) => (p === 'head' ? !!r.head : !r.head);
   const partIdx = () => form.rows.map((r, i) => i).filter((i) => inPart(form.rows[i], form.part));
   function partsHtml() {
@@ -118,26 +134,28 @@
   function formHtml() {
     // heads / admins add or edit any day back to 60 days (user, 11 Dec 2026); the usual time is today 08:00–08:55
     const f = form, now = f.day === today() && winOpen(), ro = Store.readOnly() || f.day < addDays(today(), -60) || f.day > today();
-    const n = counts(f.rows.map((r) => ({ s: r.s || 'none' })));
-    return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ม.${f.grade} · ${esc(thDate(f.day))}</h3>
-      <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${f.old ? 'แก้ไขย้อนหลัง · ครูในระดับไม่ได้รับแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ระดับนี้ไม่ได้เช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ครูในระดับได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
+    const hp = f.part === 'head', saved = f.old[f.part];
+    const n = counts(f.rows.filter((r) => inPart(r, f.part)).map((r) => ({ s: r.s || 'none' })));
+    return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ${hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + f.grade} · ${esc(thDate(f.day))}</h3>
+      <div>${saved ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by[f.part] || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
+      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · ไม่ส่งแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ระดับนี้ไม่ได้เช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
+      ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' : ''}
       ${sumBar(n, 'fg-live')}
       ${partsHtml()}
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>${undoBtn()}
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
       ${partIdx().length ? `<div class="fg-list">${partIdx().map((i) => f.rows[i]).map((r, k, a, i = partIdx()[k]) => `<div class="fg-row" data-i="${i}">
-        <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
+        <div class="fg-name">${esc(r.n)}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u && !r.head ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
         <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((k) => `<button type="button" class="fg-b fg-${k}${r.s === k ? ' on' : ''}" data-s="${k}" aria-pressed="${r.s === k}" ${ro ? 'disabled' : ''}>${ST[k][0]}</button>`).join('')}</div>
         <input class="input fg-note" maxlength="200" placeholder="หมายเหตุ" value="${esc(r.note)}" aria-label="หมายเหตุของ ${esc(r.n)}" ${ro ? 'disabled' : ''}>
         ${!r.u && !ro ? `<button type="button" class="btn ghost sm fg-del" title="เอาชื่อนี้ออก" aria-label="เอาชื่อ ${esc(r.n)} ออก">${icon('x', 'i16')}</button>` : ''}</div>`).join('')}</div>`
-        : empty(f.part === 'head' ? 'ยังไม่มีหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ในระบบ' : 'ยังไม่มีรายชื่อครูที่ปรึกษาของระดับนี้ · เพิ่มชื่อเองได้ด้านล่าง', 'users')}
+        : empty(hp ? 'ยังไม่มีบัญชีบทบาทหัวหน้า / รองหัวหน้าระดับในทะเบียนครู' : 'ยังไม่มีรายชื่อครูที่ปรึกษาของระดับนี้ · เพิ่มชื่อเองได้ด้านล่าง', 'users')}
       ${ro ? '' : `${f.part === 'teach' ? `<div class="fg-add"><input class="input" id="fg-new" maxlength="120" placeholder="เพิ่มชื่อครูที่ยังไม่มีในระบบ"><button type="button" class="btn blue" data-fg-add>${icon('user-plus', 'i16')}เพิ่มชื่อ</button></div>` : ''}
-        <div class="form-actions"><button type="button" class="btn primary" data-fg-save>${icon('save', 'i16')}บันทึก</button></div>`}</div></div>`;
+        <div class="form-actions"><button type="button" class="btn primary" data-fg-save>${icon('save', 'i16')}บันทึก${hp ? ' (หัวหน้าระดับทั้งหมด)' : ' (ครูที่ปรึกษา ม.' + f.grade + ')'}</button></div>`}</div></div>`;
   }
   function bindForm(root) {
     const card = root.querySelector('.fg-form'); if (!card) return;
-    const live = () => { const n = counts(form.rows.map((r) => ({ s: r.s || 'none' }))); card.querySelector('#fg-live').outerHTML = sumBar(n, 'fg-live'); const pt = card.querySelector('.fg-parts'); if (pt) pt.outerHTML = partsHtml(); };
+    const live = () => { const n = counts(form.rows.filter((r) => inPart(r, form.part)).map((r) => ({ s: r.s || 'none' }))); card.querySelector('#fg-live').outerHTML = sumBar(n, 'fg-live'); const pt = card.querySelector('.fg-parts'); if (pt) pt.outerHTML = partsHtml(); };
     card.addEventListener('click', (e) => {
       const b = e.target.closest('.fg-b');
       if (b) {
@@ -153,38 +171,34 @@
       // ทุกคนมา / ยกเลิกทั้งหมด act on the open tab only (17 Dec 2026)
       if (e.target.closest('[data-fg-all]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = 'present'; }); App.render(); return; }
       if (e.target.closest('[data-fg-clear]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = ''; }); App.render(); return; } // notes kept
-      if (e.target.closest('[data-fg-add]')) {
+      if (e.target.closest('[data-fg-add]')) { // typed names = homeroom tab
         const inp = card.querySelector('#fg-new'), v = inp.value.trim();
         if (!v) { inp.focus(); return; }
         if (form.rows.some((r) => r.n === v)) { toast('มีชื่อนี้ในรายการแล้ว', 'error'); return; }
-        remember(); form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '' }); App.render(); return;
+        remember(); form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '', head: false }); App.render(); return;
       }
       if (e.target.closest('[data-fg-save]')) save(e.target.closest('[data-fg-save]'));
     });
     card.addEventListener('input', (e) => { if (e.target.classList.contains('fg-note')) form.rows[Number(e.target.closest('.fg-row').dataset.i)].note = e.target.value; });
   }
   async function save(btn) {
-    const left = form.rows.filter((r) => !r.s);
-    if (!form.rows.length) { toast('ยังไม่มีรายชื่อ', 'error'); return; }
-    if (left.length) {
-      const other = !left.some((r) => inPart(r, form.part)); // everyone on this tab is done: open the tab still waiting
-      if (other) { form.part = form.part === 'head' ? 'teach' : 'head'; App.render(); }
-      toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน${other ? ' ในแท็บ ' + PARTS.find(([k]) => k === form.part)[1] : ''}: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return;
-    }
-    const n = counts(form.rows);
-    const ok = await UI.confirm(`บันทึกเช็คชื่อ ม.${form.grade} วันที่ ${thDate(form.day)}?`, {
+    const part = form.part, hp = part === 'head', rows = form.rows.filter((r) => inPart(r, part)), left = rows.filter((r) => !r.s);
+    if (!rows.length) { toast('ยังไม่มีรายชื่อ', 'error'); return; }
+    if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return; }
+    const n = counts(rows), what = hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ครูที่ปรึกษา ม.' + form.grade;
+    const ok = await UI.confirm(`บันทึกเช็คชื่อ ${what} วันที่ ${thDate(form.day)}?`, {
       title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
-      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">ครูในระดับจะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง</p>` });
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}จะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง</p>` });
     if (!ok) return;
     btn.disabled = true;
     try {
-      check(await Store.sb.rpc('flag_save', { p: { day: form.day, grade: form.grade, seen: form.seen,
-        entries: form.rows.map((r) => ({ u: r.u, n: r.n, s: r.s, note: r.note.trim() })) } }));
+      check(await Store.sb.rpc('flag_save', { p: { day: form.day, grade: hp ? HG : form.grade, seen: form.seen[part],
+        entries: rows.map((r) => ({ u: r.u, n: r.n, s: r.s, note: r.note.trim() })) } }));
       await loadMonth(form.day.slice(0, 7), true);
-      if (doneToday && form.day === doneToday.day) doneToday.grades.add(form.grade);
+      if (!hp && doneToday && form.day === doneToday.day) doneToday.grades.add(form.grade);
       if (window.Bell) Bell.update();
-      await openForm(form.day, form.grade);
-      toast(`บันทึกเช็คชื่อ ม.${form.grade} แล้ว`, 'success');
+      await openForm(form.day, form.grade, part);
+      toast(`บันทึกเช็คชื่อ ${what} แล้ว`, 'success');
       App.render();
     } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
   }
@@ -210,23 +224,25 @@
   }
 
   // ---- summary: own status per day (user's choice ก), tap a day = whole grade ----
-  const GRP = [['teach', 'ครูที่ปรึกษา', (e, g) => !isHead(e, g)], ['head', 'หัวหน้าระดับ / รองหัวหน้าระดับ', (e, g) => isHead(e, g)]];
+  const GRP = [['teach', 'ครูที่ปรึกษา', (e) => !e.h], ['head', 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)', (e) => !!e.h]];
   const entryRow = (e) => `<tr${e.u && e.u === me() ? ' class="fg-me"' : ''}><td>${esc(e.n)}${e.r ? `<div class="fg-room">ที่ปรึกษา ${esc(e.r)}</div>` : ''}</td><td>${badge(e.s)}</td><td>${esc(e.note || '')}</td></tr>`;
-  function entryTables(list, g) {
-    return GRP.map(([, l, f]) => { const es = list.filter((e) => f(e, g)); if (!es.length) return '';
+  function entryTables(list) {
+    return GRP.map(([, l, f]) => { const es = list.filter(f); if (!es.length) return '';
       return `<h4 class="fg-grp">${l} <span class="muted small">${es.length} คน · มา ${pct(counts(es))}%</span></h4>
         <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ครู</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>${es.map(entryRow).join('')}</tbody></table></div>`; }).join('');
   }
-  function myStatus(c) { if (!c) return 'none'; const e = c.entries.find((x) => x.u && x.u === me()); return e ? e.s : 'notme'; }
+  // own status of a day: in this grade's row or the heads' row
+  function myStatus(d, g) { const e = dayEntries(d, g).find((x) => x.u && x.u === me()); return e ? e.s : find(d, g) ? 'notme' : 'none'; }
+  const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} บันทึกโดย ${esc(c.by_name || '')}`).join(' · ');
   function dayDialog(day, grade) {
-    const c = find(day, grade);
-    const body = !c ? empty(holiday(day, grade) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(c.entries))}
-      ${entryTables(c.entries.slice().sort((a, b) => RANK[a.s] - RANK[b.s]), grade)}
-      <p class="muted small">บันทึกโดย ${esc(c.by_name || '')} · ${esc(new Date(c.updated_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</p>`;
+    const es = dayEntries(day, grade);
+    const body = !es.length ? empty(holiday(day, grade) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(es))}
+      ${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}
+      <p class="muted small">${byLine(day, grade)}</p>`;
     dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
   }
   const cell = (d, g, big) => {
-    const c = find(d, g), s = myStatus(c), wk = dow(d) > 4, fut = d > today();
+    const s = myStatus(d, g), wk = dow(d) > 4, fut = d > today();
     const hol = s === 'none' && holiday(d, g);
     const cls = s === 'none' ? (wk ? 'fg-wk' : hol ? 'fg-hol' : 'fg-none') : s === 'notme' ? 'fg-rec' : 'fg-' + s;
     const lbl = s === 'none' ? (fut || wk ? '' : hol ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก') : s === 'notme' ? 'บันทึกแล้ว' : ST[s][0];
@@ -248,17 +264,17 @@
     lastRange = { from, to, g };
     // totals of the range: own status counts + weekdays with no check
     const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
-    days.forEach((d) => { const s = myStatus(find(d, g)); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d, g)) none++; });
+    days.forEach((d) => { const s = myStatus(d, g); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d, g)) none++; });
     const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-hol"></i>วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
     // "วันทำการที่ยังไม่บันทึก" only for heads / admins (user, 11 Dec 2026: not on the homeroom teacher's page)
     const stats = `<div class="grid ${writer() ? 'g5' : 'g4'}">${ORDER.map((k) => Apps.stat(k === 'present' ? 'check' : k === 'absent' ? 'x' : k === 'leave' ? 'calendar-off' : 'briefcase', ST[k][0], tot[k], 'วัน', ST[k][1] === 'blue' ? '' : ST[k][1], 'ของคุณในช่วงนี้')).join('')}
       ${writer() ? Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับนี้ในช่วงนี้') : ''}</div>`;
     let body;
     if (view === 'd') {
-      const c = find(at, g);
-      body = !c ? `<div class="card">${empty(holiday(at, g) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
-        : `<div class="card"><div class="card-body">${sumBar(counts(c.entries))}${entryTables(c.entries, g)}
-          <p class="muted small">บันทึกโดย ${esc(c.by_name || '')}</p></div></div>`;
+      const es = dayEntries(at, g);
+      body = !es.length ? `<div class="card">${empty(holiday(at, g) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
+        : `<div class="card"><div class="card-body">${sumBar(counts(es))}${entryTables(es)}
+          <p class="muted small">${byLine(at, g)}</p></div></div>`;
     } else if (view === 'w') {
       body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[dow(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;
     } else {
@@ -279,22 +295,25 @@
   // several grades (whole school) and any range (term) since 11 Dec 2026: "ทำรายงานทั้งโรงเรียนและเลือกช่วงทั้งภาคเรียนด้วย"
   function reportData(from, to, gs) {
     const days = []; for (let d = from; d <= to && d <= today(); d = addDays(d, 1)) if (dow(d) < 5) days.push(d);
-    const people = new Map(); // grade + (u or typed name) → totals
+    const people = new Map(); // grade + (u or typed name) → totals; heads once for the school (key H:)
+    const add = (k, g, e, h) => {
+      if (!people.has(k)) people.set(k, { g, n: e.n, r: e.r || '', h, present: 0, absent: 0, leave: 0, official: 0 });
+      const p = people.get(k); p.n = e.n; if (e.r) p.r = e.r; if (e.s in ST) p[e.s]++;
+    };
     const grades = gs.map((g) => {
       const rows = days.map((d) => ({ d, c: find(d, g) }));
-      rows.forEach(({ c }) => (c ? c.entries : []).forEach((e) => {
-        const k = g + ':' + (e.u || 'n:' + e.n);
-        if (!people.has(k)) people.set(k, { g, n: e.n, r: e.r || '', h: isHead(e, g), present: 0, absent: 0, leave: 0, official: 0 });
-        const p = people.get(k); p.n = e.n; if (e.r) p.r = e.r; if (e.s in ST) p[e.s]++;
-      }));
+      rows.forEach(({ c }) => teachOf(c).forEach((e) => add(g + ':' + (e.u || 'n:' + e.n), g, e, false)));
       const done = rows.filter((x) => x.c);
-      return { g, rows, done, hol: rows.filter((x) => !x.c && holiday(x.d, g)), miss: rows.filter((x) => !x.c && !holiday(x.d, g) && closed(x.d)), all: counts(done.flatMap((x) => x.c.entries)) };
+      return { g, rows, done, hol: rows.filter((x) => !x.c && holiday(x.d, g)), miss: rows.filter((x) => !x.c && !holiday(x.d, g) && closed(x.d)), all: counts(done.flatMap((x) => teachOf(x.c))) };
     });
-    const all = counts(grades.flatMap((x) => x.done.flatMap((y) => y.c.entries)));
+    const hrows = days.map((d) => ({ d, es: headsOf(d, gs) }));
+    hrows.forEach(({ es }) => es.forEach((e) => add('H:' + (e.u || 'n:' + e.n), 0, e, true)));
+    const hdone = hrows.filter((x) => x.es.length), head = counts(hdone.flatMap((x) => x.es));
+    const teach = counts(grades.flatMap((x) => x.done.flatMap((y) => teachOf(y.c))));
+    const all = counts([...grades.flatMap((x) => x.done.flatMap((y) => teachOf(y.c))), ...hdone.flatMap((x) => x.es)]);
     const hol = days.filter((d) => holiday(d));
-    const ents = grades.flatMap((x) => x.done.flatMap((y) => y.c.entries.map((e) => ({ ...e, h: isHead(e, x.g) }))));
-    return { days, grades, hol, all, teach: counts(ents.filter((e) => !e.h)), head: counts(ents.filter((e) => e.h)),
-      people: [...people.values()].sort((a, b) => a.g - b.g || a.n.localeCompare(b.n, 'th')) };
+    return { days, grades, heads: { rows: hrows, done: hdone, all: head }, hol, all, teach, head,
+      people: [...people.values()].sort((a, b) => a.h - b.h || a.g - b.g || a.n.localeCompare(b.n, 'th')) };
   }
   // back-compat for one grade (tests)
   const reportOne = (from, to, g) => { const R = reportData(from, to, [g]), x = R.grades[0]; return { ...x, days: R.days, people: R.people }; };
@@ -303,7 +322,7 @@
   function reportHtml(from, to, gs) {
     if (!Array.isArray(gs)) gs = [gs];
     const R = reportData(from, to, gs), td = (v) => `<td class="num">${v}</td>`, many = gs.length > 1;
-    const who = (c, k) => c.entries.filter((e) => e.s === k).map((e) => esc(e.n) + (isHead(e, c.grade) ? ' (หัวหน้าระดับ)' : '')).join(', ');
+    const who = (es, k) => es.filter((e) => e.s === k).map((e) => esc(e.n) + (e.h ? ' (หัวหน้าระดับ)' : '')).join(', ');
     const dayCell = (x) => (holiday(x.d, gs[0]) ? 'วันหยุด' : closed(x.d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก');
     let sec = 1;
     const overview = `<section class="rp-sec"><h3>${sec++}. สรุปภาพรวม</h3>
@@ -312,21 +331,22 @@
       ครูที่ปรึกษา มา ${pct(R.teach)}% · หัวหน้าระดับ / รองหัวหน้าระดับ มา ${pct(R.head)}%</p>
       <table class="rp-tbl"><thead><tr><th>ระดับชั้น</th><th class="num">เช็คชื่อแล้ว (วัน)</th><th class="num">ไม่ได้บันทึก (วัน)</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
       ${R.grades.map((x) => `<tr><td>ม.${x.g}</td>${td(x.done.length)}${td(x.miss.length)}${td(x.all.present)}${td(x.all.absent)}${td(x.all.leave)}${td(x.all.official)}${td(pct(x.all) + '%')}</tr>`).join('')}
-      ${many ? `<tr class="rp-sum"><td>รวม</td>${td(R.grades.reduce((n, x) => n + x.done.length, 0))}${td(R.grades.reduce((n, x) => n + x.miss.length, 0))}${td(R.all.present)}${td(R.all.absent)}${td(R.all.leave)}${td(R.all.official)}${td(pct(R.all) + '%')}</tr>` : ''}</tbody></table></section>`;
+      <tr><td>หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)</td>${td(R.heads.done.length)}<td class="num">-</td>${td(R.head.present)}${td(R.head.absent)}${td(R.head.leave)}${td(R.head.official)}${td(pct(R.head) + '%')}</tr>
+      <tr class="rp-sum"><td>รวม</td>${td(R.grades.reduce((n, x) => n + x.done.length, 0))}${td(R.grades.reduce((n, x) => n + x.miss.length, 0))}${td(R.all.present)}${td(R.all.absent)}${td(R.all.leave)}${td(R.all.official)}${td(pct(R.all) + '%')}</tr></tbody></table></section>`;
     // homeroom teachers and heads apart (17 Dec 2026)
-    const personTable = (ps) => `<table class="rp-tbl"><thead><tr><th>ที่</th>${many ? '<th>ระดับ</th>' : ''}<th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
-      ${ps.map((p, i) => `<tr><td class="num">${i + 1}</td>${many ? `<td>ม.${p.g}</td>` : ''}<td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>`;
+    const personTable = (ps, gcol) => `<table class="rp-tbl"><thead><tr><th>ที่</th>${gcol ? '<th>ระดับ</th>' : ''}<th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+      ${ps.map((p, i) => `<tr><td class="num">${i + 1}</td>${gcol ? `<td>ม.${p.g}</td>` : ''}<td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>`;
     const pn = sec++;
     const persons = `<section class="rp-sec"><h3>${pn}. สรุปรายบุคคล</h3>
-      ${R.people.length ? GRP.map(([k, l], j) => { const ps = R.people.filter((p) => (k === 'head') === p.h); return `<h4>${pn}.${j + 1} ${l} (${ps.length} คน)</h4>${ps.length ? personTable(ps) : '<p class="muted">ไม่มีรายชื่อ</p>'}`; }).join('') : '<p class="muted">ยังไม่มีการบันทึกในช่วงนี้</p>'}</section>`;
+      ${R.people.length ? GRP.map(([k, l], j) => { const ps = R.people.filter((p) => (k === 'head') === p.h); return `<h4>${pn}.${j + 1} ${l} (${ps.length} คน)</h4>${ps.length ? personTable(ps, many && k !== 'head') : '<p class="muted">ไม่มีรายชื่อ</p>'}`; }).join('') : '<p class="muted">ยังไม่มีการบันทึกในช่วงนี้</p>'}</section>`;
     // per day: one grade = counts + names; several grades = % มา per grade (names would run for pages)
-    const daily = `<section class="rp-sec"><h3>${sec++}. รายวัน</h3>${!many ? `<table class="rp-tbl"><thead><tr><th>วันที่</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th>ไม่มา / ลา / ไปราชการ</th></tr></thead><tbody>
-      ${R.grades[0].rows.map((x) => { if (!x.c) return `<tr><td>${esc(thDate(x.d))}</td><td colspan="5">${dayCell(x)}</td></tr>`;
-        const n = counts(x.c.entries), parts = [['absent', 'ไม่มา'], ['leave', 'ลา'], ['official', 'ไปราชการ']].map(([k, l]) => (n[k] ? `${l}: ${who(x.c, k)}` : '')).filter(Boolean);
+    const daily = `<section class="rp-sec"><h3>${sec++}. รายวัน</h3>${!many ? `<p class="muted">ตัวเลข = ครูที่ปรึกษา ม.${gs[0]} และหัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ) ของวันนั้น</p><table class="rp-tbl"><thead><tr><th>วันที่</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th>ไม่มา / ลา / ไปราชการ</th></tr></thead><tbody>
+      ${R.grades[0].rows.map((x, i) => { const es = [...teachOf(x.c), ...R.heads.rows[i].es]; if (!es.length) return `<tr><td>${esc(thDate(x.d))}</td><td colspan="5">${dayCell(x)}</td></tr>`;
+        const n = counts(es), parts = [['absent', 'ไม่มา'], ['leave', 'ลา'], ['official', 'ไปราชการ']].map(([k, l]) => (n[k] ? `${l}: ${who(es, k)}` : '')).filter(Boolean);
         return `<tr><td>${esc(thDate(x.d))}</td>${td(n.present)}${td(n.absent)}${td(n.leave)}${td(n.official)}<td>${parts.join(' · ') || '-'}</td></tr>`; }).join('')}</tbody></table>`
-      : `<p>ตัวเลขคือ % ครูที่มา ของแต่ละระดับ · รายชื่อคนที่ไม่มาดูในไฟล์ Excel แผ่น "รายวัน"</p><table class="rp-tbl"><thead><tr><th>วันที่</th>${gs.map((g) => `<th class="num">ม.${g}</th>`).join('')}</tr></thead><tbody>
-      ${R.days.map((d, i) => (R.hol.includes(d) ? `<tr><td>${esc(thDate(d))}</td><td colspan="${gs.length}">วันหยุด</td></tr>`
-        : `<tr><td>${esc(thDate(d))}</td>${R.grades.map((x) => { const r = x.rows[i]; return r.c ? td(pct(counts(r.c.entries)) + '%') : `<td class="num">${closed(d) ? '—' : ''}</td>`; }).join('')}</tr>`)).join('')}</tbody></table>
+      : `<p>ตัวเลขคือ % ครูที่มา ของแต่ละระดับ · รายชื่อคนที่ไม่มาดูในไฟล์ Excel แผ่น "รายวัน"</p><table class="rp-tbl"><thead><tr><th>วันที่</th>${gs.map((g) => `<th class="num">ม.${g}</th>`).join('')}<th class="num">หัวหน้าระดับ</th></tr></thead><tbody>
+      ${R.days.map((d, i) => (R.hol.includes(d) ? `<tr><td>${esc(thDate(d))}</td><td colspan="${gs.length + 1}">วันหยุด</td></tr>`
+        : `<tr><td>${esc(thDate(d))}</td>${R.grades.map((x) => { const r = x.rows[i]; return r.c ? td(pct(counts(teachOf(r.c))) + '%') : `<td class="num">${closed(d) ? '—' : ''}</td>`; }).join('')}${R.heads.rows[i].es.length ? td(pct(counts(R.heads.rows[i].es)) + '%') : `<td class="num">${closed(d) ? '—' : ''}</td>`}</tr>`)).join('')}</tbody></table>
       <p class="muted">— = ระดับนั้นไม่ได้บันทึก</p>`}</section>`;
     return `<div class="rp ir">
       <div class="rp-head"><img src="img/logo.png" alt=""><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><div>กลุ่มบริหารกิจการนักเรียน</div></div></div>
@@ -338,13 +358,15 @@
   }
   async function exportXlsx(from, to, gs) {
     const R = reportData(from, to, gs), X = await UI.loadXlsx(), wb = X.utils.book_new(), add = (rows, name) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name);
-    add([['ระดับชั้น', 'เช็คชื่อแล้ว (วัน)', 'ไม่ได้บันทึก (วัน)', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.grades.map((x) => ['ม.' + x.g, x.done.length, x.miss.length, x.all.present, x.all.absent, x.all.leave, x.all.official, pct(x.all)])), 'สรุประดับ');
+    add([['ระดับชั้น', 'เช็คชื่อแล้ว (วัน)', 'ไม่ได้บันทึก (วัน)', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.grades.map((x) => ['ม.' + x.g, x.done.length, x.miss.length, x.all.present, x.all.absent, x.all.leave, x.all.official, pct(x.all)]),
+      [['หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)', R.heads.done.length, '', R.head.present, R.head.absent, R.head.leave, R.head.official, pct(R.head)]]), 'สรุประดับ');
     const grpOf = (h) => (h ? 'หัวหน้าระดับ / รองหัวหน้าระดับ' : 'ครูที่ปรึกษา');
-    add([['ระดับชั้น', 'กลุ่ม', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.people.slice().sort((a, b) => a.g - b.g || a.h - b.h || a.n.localeCompare(b.n, 'th')).map((p) => ['ม.' + p.g, grpOf(p.h), p.n, p.r, p.present, p.absent, p.leave, p.official, pctOf(p)])), 'สรุปรายคน');
+    add([['ระดับชั้น', 'กลุ่ม', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'มา', 'ไม่มา', 'ลา', 'ไปราชการ', '% มา']].concat(R.people.map((p) => [p.h ? 'ทุกระดับ' : 'ม.' + p.g, grpOf(p.h), p.n, p.r, p.present, p.absent, p.leave, p.official, pctOf(p)])), 'สรุปรายคน');
     const day = [['วันที่', 'ระดับชั้น', 'กลุ่ม', 'ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'สถานะ', 'หมายเหตุ', 'ผู้บันทึก']];
     R.days.forEach((d, i) => R.grades.forEach((x) => { const c = x.rows[i].c;
       if (!c) day.push([d, 'ม.' + x.g, '', '', '', holiday(d, x.g) ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก', '', '']);
-      else c.entries.forEach((e) => day.push([d, 'ม.' + x.g, grpOf(isHead(e, x.g)), e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', c.by_name || ''])); }));
+      else teachOf(c).forEach((e) => day.push([d, 'ม.' + x.g, grpOf(false), e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', c.by_name || ''])); }));
+    R.heads.rows.forEach(({ d, es }) => es.forEach((e) => day.push([d, 'ทุกระดับ', grpOf(true), e.n, e.r || '', ST[e.s] ? ST[e.s][0] : '', e.note || '', (find(d, HG) || {}).by_name || ''])));
     add(day, 'รายวัน');
     X.writeFile(wb, `หน้าเสาธง-${gs.length > 1 ? 'ทั้งโรงเรียน' : 'ม' + gs[0]}-${from}-${to}.xlsx`);
   }

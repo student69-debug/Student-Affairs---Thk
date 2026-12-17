@@ -1283,9 +1283,9 @@ const tests = {
     const n = F.counts(ent);
     assert.deepEqual([n.present, n.absent, n.leave, n.official], [1, 1, 1, 1]); assert.equal(F.pct(n), 25);
     Store.profile = { id: 't', role: 'teacher', name: 'x' }; Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }]; Store.data.teacherGrades = [];
-    assert.equal(F.myStatus({ entries: ent }), 'absent'); assert.equal(F.myStatus(null), 'none'); assert.equal(F.myStatus({ entries: [ent[1]] }), 'notme');
     assert.ok(ctx.FlagApp.show(), 'homeroom teacher sees the menu');
     F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
+    assert.equal(F.myStatus('2026-12-07', 2), 'absent'); assert.equal(F.myStatus('2026-12-08', 2), 'none'); assert.equal(F.myStatus('2026-12-07', 3), 'none');
     const h = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
     assert.match(h, /fg-day fg-absent[^"]*" data-fg-day="2026-12-07"/, 'own status colours the day');
     assert.match(h, /data-fg-day="2026-12-08"/); assert.match(h, /class="fg-legend"/); assert.doesNotMatch(h, /วันทำการที่ยังไม่บันทึก/, 'not on a homeroom teacher\'s page');
@@ -1300,14 +1300,23 @@ const tests = {
     // heads apart (17 Dec 2026): h stamped by flag_save → own table in the summary and the report, marked in the daily names
     F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: [...ent, { u: 'hh', n: 'หัวหน้า <i>', s: 'absent', h: true }], by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
     const dh = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
-    assert.match(dh, /fg-grp">ครูที่ปรึกษา <span class="muted small">4 คน/); assert.match(dh, /fg-grp">หัวหน้าระดับ \/ รองหัวหน้าระดับ <span class="muted small">1 คน · มา 0%/); assert.doesNotMatch(dh, /หัวหน้า <i>/);
+    assert.match(dh, /fg-grp">ครูที่ปรึกษา <span class="muted small">4 คน/); assert.match(dh, /fg-grp">หัวหน้าระดับ \/ รองหัวหน้าระดับ \(ทุกระดับ\) <span class="muted small">1 คน · มา 0%/); assert.doesNotMatch(dh, /หัวหน้า <i>/);
     const rh2 = F.reportHtml('2026-12-07', '2026-12-08', 2);
-    assert.match(rh2, /2\.1 ครูที่ปรึกษา \(4 คน\)/); assert.match(rh2, /2\.2 หัวหน้าระดับ \/ รองหัวหน้าระดับ \(1 คน\)/); assert.match(rh2, /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/);
+    assert.match(rh2, /2\.1 ครูที่ปรึกษา \(4 คน\)/); assert.match(rh2, /2\.2 หัวหน้าระดับ \/ รองหัวหน้าระดับ \(ทุกระดับ\) \(1 คน\)/); assert.match(rh2, /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/);
     assert.match(rh2, /ครูที่ปรึกษา มา 25% · หัวหน้าระดับ \/ รองหัวหน้าระดับ มา 0%/);
+    // heads = one school-wide row (grade 0, 17 Dec 2026): shown in every grade, counted once in the whole-school report
+    F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' },
+      { id: 'h', day: '2026-12-07', grade: 0, entries: [{ u: 'hh', n: 'หัวหน้า <i>', s: 'absent', h: true }], by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
+    assert.match(F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2), /หัวหน้าระดับ \/ รองหัวหน้าระดับ \(ทุกระดับ\) <span class="muted small">1 คน/);
+    assert.match(F.summaryHtml({ d: '2026-12-07', v: 'd' }, 5), /หัวหน้า &lt;i&gt;/, 'a grade without its own check still shows the heads');
+    const hw = F.reportAll('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
+    assert.equal(hw.people.filter((p) => p.h).length, 1, 'heads once for the school'); assert.equal(hw.head.absent, 1); assert.equal(hw.teach.absent, 1);
+    Store.profile = { id: 'hh', role: 'grade_head', name: 'x' }; assert.equal(F.myStatus('2026-12-07', 4), 'absent', 'a head sees own status in any grade'); Store.profile = { id: 't', role: 'teacher', name: 'x' };
     // live register (17 Dec 2026): flag_heads wins over the saved mark, both ways
-    F.setHeads({ 2: ['t'] });
+    F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: [...ent, { u: 'hh', n: 'หัวหน้า <i>', s: 'absent', h: true }], by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
+    F.setHeads({ all: ['t'] });
     const lv = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
-    assert.match(lv, /หัวหน้าระดับ \/ รองหัวหน้าระดับ <span class="muted small">1 คน/); assert.match(F.reportHtml('2026-12-07', '2026-12-08', 2), /ครู &lt;b&gt; \(หัวหน้าระดับ\)/, 'made head in the register = head now');
+    assert.match(lv, /หัวหน้าระดับ \/ รองหัวหน้าระดับ \(ทุกระดับ\) <span class="muted small">1 คน/); assert.match(F.reportHtml('2026-12-07', '2026-12-08', 2), /ครู &lt;b&gt; \(หัวหน้าระดับ\)/, 'made head in the register = head now');
     assert.doesNotMatch(F.reportHtml('2026-12-07', '2026-12-08', 2), /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/, 'no longer head in the register = homeroom group');
     F.setHeads(null);
     F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
@@ -1883,7 +1892,7 @@ const tests = {
     assert.ok(src.includes('UNDO_MAX = 20') && src.includes('if (form.hist.length > UNDO_MAX) form.hist.shift()'));
     assert.equal((src.match(/remember\(\);/g) || []).length, 5, 'tap, all, clear, add, remove');
     assert.ok(src.includes('const notes = new Map(form.rows.map((r) => [keyOf(r), r.note]))'), 'notes typed after the step stay');
-    assert.ok(src.includes("hist: [], part: 'teach' }"), 'new form (another day / grade / after a save) starts with no history, on the homeroom tab');
+    assert.ok(src.includes("hist: [], part }"), 'new form (another day / grade / after a save) starts with no history, on the homeroom tab');
     // two tabs (17 Dec 2026): heads apart; ทุกคนมา / ยกเลิกทั้งหมด only on the open tab; add-name on the homeroom tab
     assert.ok(src.includes("const inPart = (r, p) => (p === 'head' ? !!r.head : !r.head);"));
     assert.ok(src.includes("partIdx().forEach((i) => { form.rows[i].s = 'present'; })") && src.includes("partIdx().forEach((i) => { form.rows[i].s = ''; })"));
