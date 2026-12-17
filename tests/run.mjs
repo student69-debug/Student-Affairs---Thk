@@ -2020,7 +2020,7 @@ const tests = {
     assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" title=[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
     assert.match(read('main.js'), /<a href="\.\.\/TK-Life\/" class="nav-hub">\$\{icon\('arrow-left'\)\}<span>กลับไปหน้าเลือกฝ่าย<\/span><\/a>/);
   },
-  'ทะเบียนครู: teachers in the school lists with no account (17 Dec 2026): titles / spaces ignored, pending shown apart, names escaped': () => {
+  'ทะเบียนครู: teachers in the school lists with no account (17 Dec 2026): titles / spaces ignored, pending shown apart, names escaped': async () => {
     const keep = { st: Store.data.students, us: Store.data.users, gs: Store.data.gradeStaff };
     Store.data.students = [{ id: '10001', grade: 1, room: 2, status: 'studying', advisor: 'นายสมชาย ใจดี, นางสาวมาลี <b>' }, { id: '10002', grade: 1, room: 1, status: 'studying', advisor: 'ครูวีระ กล้าหาญ' },
       { id: '10003', grade: 2, room: 1, status: 'left', advisor: 'นายออก ไปแล้ว' }];
@@ -2042,6 +2042,12 @@ const tests = {
     assert.equal(JSON.stringify(L3.map((x) => x.how).sort()), JSON.stringify(['', 'linked', 'middle'])); assert.equal(L3.find((x) => x.how === 'linked').uid, 'b');
     assert.equal(L3.find((x) => x.how === 'middle').near, 'นางสาวสุวรรณรัตน์ กลาง จันทร์อิ่ม'); assert.equal(L3.find((x) => x.how === 'linked').near, 'นางมาลี นามสกุลใหม่');
     assert.equal(L3.filter((x) => !x.how).length, 1, 'only the person without any account is left');
+    // จับคู่ห้องอัตโนมัติ uses the linked name too (17 Dec 2026)
+    const sr = Store.setRooms, sg = Store.setGrades, sent = {}; Store.setRooms = async (id, r) => { sent[id] = JSON.stringify(r); }; Store.setGrades = async () => {};
+    Store.data.teacherRooms = []; Store.data.teacherGrades = [];
+    const res = await ctx.Pages.autoRooms('b');
+    assert.equal(res.done, 1); assert.equal(sent.b, '[[2,7]]', 'rooms found through the linked name');
+    Store.setRooms = sr; Store.setGrades = sg;
     Store.data.students = keep.st; Store.data.users = keep.us; Store.data.gradeStaff = keep.gs;
   },
   'extra duties (17 Dec 2026): admin / inspector / counselor with grades in teacher_grades count as head of those grades; a teacher never': () => {

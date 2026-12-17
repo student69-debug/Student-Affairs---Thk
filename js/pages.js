@@ -411,7 +411,13 @@
         if (!u) { UI.toast('เลือกบัญชีจากรายการ'); return false; }
         const aka = [...new Set([...(u.aka || []), listName])].slice(-10);
         await Store.update('users', u.id, { aka });
-        UI.toast('จับคู่แล้ว · ' + u.name); App.render();
+        // a teacher / grade head without rooms gets the rooms of the linked name at once (same as จับคู่ห้องอัตโนมัติ)
+        const fresh = D().users.find((x) => x.id === u.id) || { ...u, aka };
+        let extra = '';
+        if (['teacher', 'grade_head'].includes(fresh.role) && !Store.roomsOf(fresh.id).length && userRooms({ ...fresh, aka }).length) {
+          await Store.setRooms(fresh.id, userRooms({ ...fresh, aka })); extra = ' · กำหนดห้องที่ปรึกษา ' + roomText(userRooms({ ...fresh, aka })) + ' ให้แล้ว';
+        }
+        UI.toast('จับคู่แล้ว · ' + u.name + extra); App.render();
       } });
   }
   function bindUnreg() {
@@ -1282,6 +1288,10 @@
     D().students.forEach((s) => { if (s.status === 'studying' && s.advisor && s.advisor.split(',').some((a) => normName(a) === key)) found.add(s.grade + '/' + s.room); });
     return [...found].map((k) => k.split('/').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
+  // an account's own name + the names the admin linked to it in the school lists (profiles.aka, 17 Dec 2026)
+  const namesOf = (u) => [u.name, ...((u && u.aka) || [])].filter(Boolean);
+  const userRooms = (u) => { const seen = new Set(); return namesOf(u).flatMap(roomsByName).filter(([g, r]) => !seen.has(g + '/' + r) && seen.add(g + '/' + r)).sort((a, b) => a[0] - b[0] || a[1] - b[1]); };
+  const userGrades = (u) => [...new Set(namesOf(u).flatMap((n) => gradesByName(n)))].sort();
   const roomText = (list) => list.map(([g, r]) => g + '/' + r).join(', ');
   function parseRooms(text) {
     const out = [], bad = [];
@@ -1294,7 +1304,7 @@
   function roomDialog(userId) {
     const u = D().users.find((x) => x.id === userId);
     const cur = Store.roomsOf(userId).map((t) => [t.grade, t.room]);
-    const sug = roomsByName(u.name);
+    const sug = userRooms(u);
     UI.dialog({ title: 'กำหนดห้องที่ปรึกษา', size: 'sm',
       body: `<div><b>${esc(u.name)}</b><div class="muted small">${esc(u.email || '')}</div></div>
         <div class="field"><label>ห้องที่ปรึกษา</label><input class="input" name="rooms" value="${esc(roomText(cur))}" placeholder="เช่น 1/2 หรือ 5/24, 5/25"><span class="help">คั่นหลายห้องด้วยจุลภาค · เว้นว่าง = ไม่มีห้อง</span></div>
@@ -1317,8 +1327,8 @@
   function gradeDialog(userId) {
     const u = D().users.find((x) => x.id === userId);
     const cur = Store.gradesOf(userId);
-    const sug = gradesByName(u.name);
-    const staff = (D().gradeStaff || []).filter((x) => sug.includes(x.grade) && normName(x.name) === normName(u.name));
+    const sug = userGrades(u);
+    const staff = (D().gradeStaff || []).filter((x) => sug.includes(x.grade) && namesOf(u).some((n) => normName(x.name) === normName(n)));
     UI.dialog({ title: u.role === 'grade_head' ? 'กำหนดระดับชั้นที่ดูแล' : 'หน้าที่เสริม: หัวหน้า / รองหัวหน้าระดับ', size: 'sm',
       body: `<div><b>${esc(u.name)}</b><div class="muted small">${esc(u.email || '')}</div></div>
         ${u.role === 'grade_head' ? '' : `<div class="notice info">${icon('info', 'i16')}<span>บทบาทหลักยังเป็น${esc(ROLES[u.role] || u.role)} · ระดับที่ติ๊กจะนับเป็นหัวหน้า / รองหัวหน้าระดับด้วย (รายชื่อเช็คชื่อหน้าเสาธง แจ้งเตือน ขั้นอนุญาต ปค.04 ตรวจระเบียบ) · ไม่ติ๊ก = ไม่เป็นหัวหน้าระดับ</span></div>`}
@@ -1614,12 +1624,12 @@
     const missed = [];
     for (const u of targets) {
       if (u.role === 'grade_head') {
-        const grades = gradesByName(u.name);
+        const grades = userGrades(u);
         if (grades.length) { await Store.setGrades(u.id, grades); done++; } else missed.push(u.name);
-        const rooms = roomsByName(u.name);
+        const rooms = userRooms(u);
         if (rooms.length && !Store.roomsOf(u.id).length) await Store.setRooms(u.id, rooms);
       } else {
-        const rooms = roomsByName(u.name);
+        const rooms = userRooms(u);
         if (rooms.length) { await Store.setRooms(u.id, rooms); done++; } else missed.push(u.name);
       }
     }
