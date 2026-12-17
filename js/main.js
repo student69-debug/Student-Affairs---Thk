@@ -492,7 +492,10 @@
     document.querySelector('.topbar .home-btn').hidden = path === '';
     document.title = page.title + ' · Student Life – Thk';
     // the app's name is already in the top bar (user, 4 Dec 2026): no big title here, the buttons take its place (title kept for screen readers)
-    const head = `<h2 class="sr-only">${esc(page.title)}</h2>` + (page.actions ? `<div class="page-head acts-only no-print"><div class="actions">${page.actions}</div></div>` : '');
+    // user, 17 Dec 2026: every app page gives the admin "สิทธิ์ครูในแอปนี้" (search a teacher, set this app's rights there)
+    { const am = /^apps\/([\w-]+)$/.exec(path);
+      if (am && Store.isAdmin() && Apps.all.some((a) => a.id === am[1])) page.actions = (page.actions || '') + `<button class="btn amber" data-action="app-perms" data-app="${esc(am[1])}">${UI.icon('user-cog')} สิทธิ์ครูในแอปนี้</button>`; }
+    const head = `<h2 class="sr-only">${esc(page.title)}</h2>` + (page.actions ?`<div class="page-head acts-only no-print"><div class="actions">${page.actions}</div></div>` : '');
     const contentEl = document.getElementById('content');
     contentEl.classList.toggle('anim', !samePage);  // charts animate when another page/app opens, not on refresh of the same page
     contentEl.innerHTML = head + page.html;
@@ -782,6 +785,7 @@
     'users-bulk-push': () => Pages.bulkPushDialog(),
     'users-bulk-delete': () => Pages.bulkDeleteDialog(),
     'apps-edit': (el) => Pages.appsDialog(el.dataset.id),
+    'app-perms': (el) => Pages.appPermsDialog(el.dataset.app),
     'student-apps': (el) => Pages.studentAppsSet(el.dataset.app, el.dataset.set),
     'api-issue': () => ApiKeys.issueDialog(),
     'api-revoke': (el) => ApiKeys.revoke(el.dataset.id, el.dataset.name),

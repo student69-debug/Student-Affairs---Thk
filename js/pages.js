@@ -1392,6 +1392,69 @@
         App.render();
       } });
   }
+  // user, 17 Dec 2026: inside each app the admin finds a teacher and sets that app's rights there (same profiles.app_access as ทะเบียนครู)
+  const POSTS = [['affairs_head', 'หัวหน้ากลุ่มบริหารกิจการนักเรียน', 'ลงนามขั้นถัดจากหัวหน้าระดับ'], ['deputy_director', 'ครูปฏิบัติหน้าที่รองผู้อำนวยการ', 'ลงนามขั้นสุดท้าย']];
+  const APP_DUTIES = {
+    nurse: [['nurse_staff', 'ครูห้องพยาบาล', 'บันทึกห้องพยาบาลให้นักเรียนทุกห้อง', true]],
+    counsel: [['counsel_staff', 'ครูให้คำปรึกษา', 'เปิด บันทึก และดูเคสของระดับชั้นที่เลือก (ไม่เลือก = ทุกระดับ)', true]],
+    behavior: POSTS.map(([k, t, s]) => [k, t, s + ' ปค.03']),
+    cert: [['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'รับคำร้องและรูปถ่าย พิมพ์หนังสือรับรอง'], ...POSTS.map(([k, t, s]) => [k, t, s + ' ปค.13'])],
+    cctv: [['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'แนบภาพและอนุมัติคำร้องของครูทุกคน']],
+    lost: [['lost_staff', 'เจ้าหน้าที่ของหาย', 'รับของที่นักเรียนนำมาส่ง และบันทึกการคืนของ']],
+  };
+  const PERM_MAX = 40;
+  function appPermsDialog(appId) {
+    const app = Apps.all.find((a) => a.id === appId);
+    if (!app || !Store.isAdmin()) return;
+    const duties = APP_DUTIES[appId] || [];
+    const people = () => D().users.filter((u) => !['parent', 'pending', 'intern', 'security'].includes(u.role) && (u.status || 'active') === 'active');
+    const sw = (k, on, dis) => `<span class="switch"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><span></span></span>`;
+    const row = (u) => {
+      const a = u.apps || {}, admin = u.role === 'admin';
+      const ds = duties.filter((d) => !d[3] || u.role === 'teacher');
+      return `<div class="list-row ap-row" data-u="${esc(u.id)}" style="flex-wrap:wrap">${UI.staffAvatar(u.id, u.name, 'sm')}
+        <div class="grow" style="min-width:150px"><div class="t">${esc(u.name || u.email)}</div><div class="s">${esc(ROLES[u.role] || u.role)}${u.email ? ' · ' + esc(u.email) : ''}</div></div>
+        <label class="ap-sw"><span class="small">${admin ? 'ใช้ได้ทุกแอป' : 'ใช้แอปนี้'}</span>${sw('app', admin || a[appId] !== false, admin)}</label>
+        ${ds.map(([k, t]) => `<label class="ap-sw"><span class="small">${esc(t)}</span>${sw(k, a[k] === true)}</label>`).join('')}
+        ${appId === 'counsel' && u.role === 'teacher' && a.counsel_staff === true ? `<div class="chips" style="flex-basis:100%">${[1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" data-g="${g}" ${counselGradesOf(a).includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('')}</div>` : ''}</div>`;
+    };
+    const roleOpts = Object.entries(ROLES).filter(([k]) => !['pending', 'intern', 'security'].includes(k));
+    const d = UI.dialog({ title: 'สิทธิ์ครูในแอป ' + app.name, size: 'lg', cancelLabel: 'ปิด',
+      body: `<div class="toolbar" style="flex-wrap:wrap;gap:8px"><input class="input" id="ap-q" placeholder="ค้นหาชื่อครู / อีเมล" style="flex:1;min-width:180px">
+          <select class="select" id="ap-role" style="width:auto"><option value="">ทุกบทบาท</option>${roleOpts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+          <select class="select" id="ap-only" style="width:auto"><option value="">ทุกคน</option><option value="off">เฉพาะคนที่ปิดแอปนี้</option>${duties.length ? '<option value="duty">เฉพาะคนที่มีหน้าที่ในแอปนี้</option>' : ''}</select></div>
+        <div class="muted small" id="ap-count" style="margin:6px 0"></div>
+        <div class="list" id="ap-list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)"></div>
+        <div class="notice" style="margin-top:10px">${UI.icon('shield', 'i16')}<span>บันทึกทันทีที่กดสวิตช์ · ปิด "ใช้แอปนี้" แล้วแอปหายจากเมนูของคนนั้น และฐานข้อมูลไม่ให้อ่านหรือบันทึกข้อมูลของแอปนี้ · สิทธิ์อื่นยังเป็นไปตามบทบาท (เช่น ครูที่ปรึกษาเห็นเฉพาะห้องตัวเอง) · ทุกการเปลี่ยนบันทึกในประวัติของทะเบียนครู</span></div>` });
+    const form = d.form, list = form.querySelector('#ap-list');
+    const draw = () => {
+      const k = normName(form.querySelector('#ap-q').value).toLowerCase(), r = form.querySelector('#ap-role').value, only = form.querySelector('#ap-only').value;
+      const all = people().filter((u) => (!r || u.role === r) && (!k || normName(u.name).toLowerCase().includes(k) || String(u.email || '').toLowerCase().includes(k))
+        && (only !== 'off' || (u.role !== 'admin' && (u.apps || {})[appId] === false)) && (only !== 'duty' || duties.some(([dk]) => (u.apps || {})[dk] === true)))
+        .sort((x, y) => String(x.name).localeCompare(String(y.name), 'th'));
+      list.innerHTML = all.slice(0, PERM_MAX).map(row).join('') || '<div class="card-body muted">ไม่พบชื่อครู</div>';
+      form.querySelector('#ap-count').textContent = all.length > PERM_MAX ? `แสดง ${PERM_MAX} จาก ${all.length} คน · พิมพ์ชื่อเพื่อค้นหา` : `${all.length} คน`;
+      UI.refreshIcons(); UI.hydratePhotos(list);
+    };
+    form.querySelector('#ap-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+    ['#ap-q', '#ap-role', '#ap-only'].forEach((s) => form.querySelector(s).addEventListener('input', draw));
+    list.addEventListener('change', async (e) => {
+      const el = e.target, rowEl = el.closest('[data-u]'); if (!rowEl) return;
+      const u = D().users.find((x) => x.id === rowEl.dataset.u); if (!u) return;
+      const a = { ...(u.apps || {}) }, k = el.dataset.k;
+      if (k === 'app') { if (el.checked) delete a[appId]; else a[appId] = false; }
+      else if (k) { if (el.checked) a[k] = true; else { delete a[k]; if (k === 'counsel_staff') delete a.counsel_grades; } }
+      else if (el.dataset.g) { const g = [...rowEl.querySelectorAll('[data-g]:checked')].map((x) => Number(x.dataset.g)); if (g.length) a.counsel_grades = g; else delete a.counsel_grades; }
+      rowEl.querySelectorAll('input').forEach((x) => { x.disabled = true; });
+      try {
+        await Store.update('users', u.id, { apps: a });
+        UI.toast('บันทึกแล้ว · ' + (u.name || u.email));
+      } catch (err) { UI.toast('บันทึกไม่สำเร็จ: ' + err.message, 'error'); }
+      const nu = D().users.find((x) => x.id === u.id) || u;
+      if (rowEl.isConnected) { rowEl.outerHTML = row(nu); UI.refreshIcons(); UI.hydratePhotos(list); }
+    });
+    draw();
+  }
   // one notification to every ticked account (admin_push_many skips pending / parent and checks the admin role)
   function bulkPushDialog() {
     const l = D().users.filter((u) => picked.has(u.id) && !['pending', 'parent', 'intern'].includes(u.role));
@@ -1624,5 +1687,5 @@
     });
   }
 
-  window.Pages = { studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { appPermsDialog, APP_DUTIES, studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

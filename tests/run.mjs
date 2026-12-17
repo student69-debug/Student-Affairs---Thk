@@ -1931,6 +1931,17 @@ const tests = {
     assert.match(h, /ใช้ได้เฉพาะเว็บ TK HR/);
     assert.doesNotMatch(h, /data-action="user-approve"|data-action="user-push"|<b>ทดสอบ/);
   },
+  'สิทธิ์ครูในแอปนี้ (17 Dec 2026): admin-only button on every app page, duties are real apps / known switches': () => {
+    const m = read('main.js');
+    assert.match(m, /am && Store\.isAdmin\(\) && Apps\.all\.some/, 'button only for admins on a real app');
+    assert.match(m, /'app-perms': \(el\) => Pages\.appPermsDialog/);
+    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director'];
+    for (const [app, list] of Object.entries(Pages.APP_DUTIES)) {
+      assert.ok(ctx.Apps.all.some((a) => a.id === app), app);
+      for (const d of list) assert.ok(known.includes(d[0]), d[0]);
+    }
+    assert.match(read('pages.js'), /function appPermsDialog[\s\S]*?Store\.isAdmin\(\)/);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;
