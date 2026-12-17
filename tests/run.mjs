@@ -1073,8 +1073,19 @@ const tests = {
     assert.equal(C.nameValue({ m_t: 'นางสาว', m_first: 'จีรนันท์', m_last: 'ส่องประเสริฐ' }, 'm'), 'นางสาวจีรนันท์ ส่องประเสริฐ');
     assert.equal(C.nameValue({ f_t: '-', f_first: 'จ.ส.อ.เจตน์', f_last: 'ก' }, 'f'), 'จ.ส.อ.เจตน์ ก');
     assert.equal(C.nameValue({ m_t: '', m_first: '', m_last: '' }, 'm'), '', 'blank stays blank');
+    // AI team review round 2: per-who aliases, ว่าที่ ร.ต.หญิง
+    assert.equal(JSON.stringify(C.splitName('ว่าที่ ร.ต.หญิงสมศรี ใจดี', 'm')), JSON.stringify({ t: 'ว่าที่ร้อยตรีหญิง', first: 'สมศรี', last: 'ใจดี' }));
+    assert.equal(C.splitName('น.ส.สมใจ ดี', 'f').t, '', 'a mother alias is not a father title');
+    // request ≠ registry: only for people who write the student, values compared without spaces / dashes
+    const st0 = Store.student, ia0 = Store.isAdmin;
+    Store.student = () => ({ id: '30001', mine: true, father: 'นายดนัย ส่องประเสริฐ', mother: null, studentPhone: '097-098-6838' });
+    const df = C.regDiff({ student_id: '30001', info: { grade: 1 }, father: 'นายดนัย  ส่องประเสริฐ', mother: 'นางสาวจีรนันท์ ส', phone: '0970986838' });
+    assert.equal(JSON.stringify(df.map((d) => d[0])), '["mother"]', 'only the mother differs');
+    Store.student = () => ({ id: '30001', mine: false, father: null, mother: null, studentPhone: null }); Store.isAdmin = () => false;
+    assert.equal(C.regDiff({ student_id: '30001', info: { grade: 1 }, father: 'นายก ข' }).length, 0, 'masked row = no box');
+    Store.student = st0; Store.isAdmin = ia0;
     const src = fs.readFileSync(new URL('../js/cert.js', import.meta.url), 'utf8'), par = fs.readFileSync(new URL('../js/parent.js', import.meta.url), 'utf8');
-    assert.match(src, /btn\('edit', 'แก้ไขข้อมูล'/); assert.match(src, /act\(x, 'edit'/);
+    assert.match(src, /btn\('edit', 'แก้ไขข้อมูล'/); assert.match(src, /p_action: 'edit', p: \{ seen: x\.updated_at/); assert.match(src, /r === 'same'/); assert.match(src, /rpc\('cert_to_registry'/);
     assert.match(par, /CertApp\.nameFields\('m', me\.mother\)/); assert.match(par, /CertApp\.nameValue\(v, 'm'\)/);
   },
   'ปค.13 certificate request (15 Dec 2026): forms escape every value, the certificate only when the score passed, the student card + bell, bin / bundle wired': () => {

@@ -16,13 +16,13 @@
   const NAMES = { head: 'นายเอกชัย ศรีอุดมศักดิ์', deputy: 'นายชาญณรงค์ รุ่งแสง', director: 'นางสาวชนัญชิดา ม่วงทอง', registrar: 'นายชาญณรงค์ รุ่งแสง' };
   /* ---------- father / mother name = title select + first + last (user, 17 Dec 2026) ---------- */
   const TITLES = { f: ['นาย', 'ว่าที่ร้อยตรี'], m: ['นาง', 'นางสาว', 'ว่าที่ร้อยตรีหญิง'] };
-  const ALIAS = { 'น.ส.': 'นางสาว', 'นส.': 'นางสาว', 'ว่าที่ ร.ต.': 'ว่าที่ร้อยตรี' };
+  const ALIAS = { f: { 'ว่าที่ ร.ต.': 'ว่าที่ร้อยตรี', 'ว่าที่ร.ต.': 'ว่าที่ร้อยตรี' }, m: { 'น.ส.': 'นางสาว', 'นส.': 'นางสาว', 'ว่าที่ ร.ต.หญิง': 'ว่าที่ร้อยตรีหญิง', 'ว่าที่ร.ต.หญิง': 'ว่าที่ร้อยตรีหญิง' } };
   // "นายดนัย ส่องประเสริฐ" / "น.ส. จีรนันท์ ส่องประเสริฐ" / "ดนัย ส่องประเสริฐ" → { t, first, last }; t '' = no title found
   function splitName(full, who) {
     let s = String(full || '').trim().replace(/\s+/g, ' '), t = '';
-    const known = [...Object.keys(ALIAS), ...TITLES[who]].sort((a, b) => b.length - a.length);
+    const known = [...Object.keys(ALIAS[who]), ...TITLES[who]].sort((a, b) => b.length - a.length); // longest first: นางสาว before นาง
     const hit = known.find((k) => s.startsWith(k));
-    if (hit) { t = ALIAS[hit] || hit; s = s.slice(hit.length).trim(); }
+    if (hit) { t = ALIAS[who][hit] || hit; s = s.slice(hit.length).trim(); }
     const [first = '', ...rest] = s.split(' ');
     return { t, first, last: rest.join(' ') };
   }
@@ -123,6 +123,36 @@
   const certDoc = (x) => (issued(x) ? { title: 'หนังสือรับรองความประพฤติ · ' + nameOf(x), html: certPage(x) } : null);
 
   /* ---------- one request: details + the next step ---------- */
+  /* ---------- request ≠ registry: "อัปเดตทะเบียน" (user, 17 Dec 2026) ---------- */
+  const digits = (v) => String(v || '').replace(/\D/g, '');
+  const same = (a, b) => String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
+  // only people the registry lets write the student (cert_to_registry checks the same in the database), with the full (unmasked) row
+  function regDiff(x) {
+    const s = Store.student(x.student_id);
+    if (!s || !(Store.isAdmin() || ownHead(x) || s.mine)) return [];
+    const out = [];
+    if (x.father && !same(x.father, s.father)) out.push(['father', 'ชื่อบิดา', s.father, x.father]);
+    if (x.mother && !same(x.mother, s.mother)) out.push(['mother', 'ชื่อมารดา', s.mother, x.mother]);
+    if (/^0\d{9}$/.test(digits(x.phone)) && digits(x.phone) !== digits(s.studentPhone)) out.push(['phone', 'เบอร์นักเรียน', s.studentPhone, x.phone]);
+    return out;
+  }
+  function regBox(x, ro) {
+    const df = regDiff(x); if (!df.length) return '';
+    return `<div class="notice warn" style="margin-top:12px;display:block">${icon('database', 'i16')} <b>ข้อมูลในคำร้องไม่ตรงกับทะเบียนนักเรียน</b>
+      <table class="tbl cert-reg" data-no-page style="margin:8px 0"><thead><tr><th></th><th>ในทะเบียน</th><th>ในคำร้อง</th></tr></thead><tbody>${df.map(([k, l, a, b]) =>
+        `<tr><td>${ro ? '' : `<label class="check"><input type="checkbox" data-reg="${k}" checked> </label>`}${esc(l)}</td><td>${esc(a || '—')}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table>
+      ${ro ? '' : `<button type="button" class="btn amber" data-cert-reg>${icon('refresh-cw', 'i16')}อัปเดตทะเบียน</button>`}</div>`;
+  }
+  async function toRegistry(x, d) {
+    const fields = [...d.form.querySelectorAll('[data-reg]:checked')].map((b) => b.dataset.reg);
+    if (!fields.length) return toast('ติ๊กเลือกข้อมูลที่จะอัปเดตก่อน');
+    if (!(await UI.confirm('บันทึกข้อมูลจากคำร้องลงทะเบียนนักเรียน (' + fields.length + ' รายการ)?', { title: 'อัปเดตทะเบียน', ok: 'อัปเดตทะเบียน' }))) return;
+    try {
+      const n = check(await Store.sb.rpc('cert_to_registry', { p_id: x.id, p_fields: fields }));
+      await Store.refresh('students'); toast(n ? 'อัปเดตทะเบียนแล้ว ' + n + ' รายการ' : 'ทะเบียนตรงกับคำร้องแล้ว');
+      d.close(); setTimeout(() => view(x.id), 50);
+    } catch (e) { toast('อัปเดตไม่สำเร็จ: ' + e.message); }
+  }
   function view(id) {
     const x = list.find((y) => y.id === id); if (!x) return;
     const ro = Store.readOnly();
@@ -149,10 +179,12 @@
             ${x.score != null ? `<dt>คะแนนพฤติกรรม</dt><dd>${Number(x.score)} · ${x.score_pass ? '<span class="badge b-success">ผ่านเกณฑ์</span>' : '<span class="badge b-danger">ไม่ผ่านเกณฑ์</span>'}</dd>` : ''}
             ${x.reject_note ? `<dt>เหตุผล</dt><dd>${esc(x.reject_note)}</dd>` : ''}
             ${x.student_sign ? `<dt>ลายมือชื่อนักเรียน</dt><dd>${UI.picImg('cert-photos', x.student_sign, 'class="pk-sign" alt="ลายมือชื่อนักเรียน"')}</dd>` : ''}</dl></div></div>
+        ${regBox(x, ro)}
         ${acts.length ? `<div class="actions" style="margin-top:12px;flex-wrap:wrap">${acts.join('')}</div>` : ''}
         <details style="margin-top:12px"><summary class="muted small">ขั้นตอนที่ผ่านมา</summary>${log}</details>` });
     UI.hydratePhotos(d.form);
     d.form.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => step(x, b.dataset.cert)));
+    const rb = d.form.querySelector('[data-cert-reg]'); if (rb) rb.addEventListener('click', () => toRegistry(x, d));
   }
   // a file of this request (photo or a signature), copied to Drive like every picture
   async function upload(x, kind, blob) {
@@ -179,9 +211,11 @@
         ${nameFields('f', x.father)}${nameFields('m', x.mother)}
         <div class="field"><label>เบอร์โทรศัพท์ <span class="req">*</span></label><input class="input" name="phone" ${UI.numAttrs('phone')} required value="${esc(UI.numValue('phone', x.phone || ''))}"></div></div>`,
       onSubmit: async (v) => {
-        await act(x, 'edit', { purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
-          father: nameValue(v, 'f'), mother: nameValue(v, 'm'), phone: UI.numValue('phone', v.phone) });
-        toast('แก้ไขข้อมูลแล้ว');
+        const r = check(await Store.sb.rpc('cert_action', { p_id: x.id, p_action: 'edit', p: { seen: x.updated_at, purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
+          father: nameValue(v, 'f'), mother: nameValue(v, 'm'), phone: UI.numValue('phone', v.phone) } }));
+        if (r === 'same') { toast('ไม่มีข้อมูลที่เปลี่ยน'); return; }
+        await load(); App.render(); toast('แก้ไขข้อมูลแล้ว');
+        setTimeout(() => view(x.id), 400); // after this dialog closes: reopen with the new values, the registry box shows what still differs
       } });
     if (a === 'reject') return dialog({ title: 'คำร้องไม่ผ่าน', size: 'sm', submitLabel: 'บันทึกไม่ผ่าน', submitClass: 'accent',
       body: '<div class="field"><label>เหตุผล (นักเรียนเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required placeholder="เช่น รูปถ่ายไม่ใช่รูปนักเรียน แต่งกายไม่ถูกระเบียบ"></textarea></div>',
@@ -273,6 +307,6 @@
         after: () => { document.querySelectorAll('#content [data-cert-open]').forEach((b) => b.addEventListener('click', () => view(b.dataset.certOpen))); } };
     },
   };
-  window.CertApp = { nameFields, nameValue, splitName, STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, certDoc, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
+  window.CertApp = { regDiff, nameFields, nameValue, splitName, STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, certDoc, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
   Apps.all.push(app);
 })();
