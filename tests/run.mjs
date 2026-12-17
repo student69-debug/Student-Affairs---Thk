@@ -1304,6 +1304,12 @@ const tests = {
     const rh2 = F.reportHtml('2026-12-07', '2026-12-08', 2);
     assert.match(rh2, /2\.1 ครูที่ปรึกษา \(4 คน\)/); assert.match(rh2, /2\.2 หัวหน้าระดับ \/ รองหัวหน้าระดับ \(1 คน\)/); assert.match(rh2, /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/);
     assert.match(rh2, /ครูที่ปรึกษา มา 25% · หัวหน้าระดับ \/ รองหัวหน้าระดับ มา 0%/);
+    // live register (17 Dec 2026): flag_heads wins over the saved mark, both ways
+    F.setHeads({ 2: ['t'] });
+    const lv = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
+    assert.match(lv, /หัวหน้าระดับ \/ รองหัวหน้าระดับ <span class="muted small">1 คน/); assert.match(F.reportHtml('2026-12-07', '2026-12-08', 2), /ครู &lt;b&gt; \(หัวหน้าระดับ\)/, 'made head in the register = head now');
+    assert.doesNotMatch(F.reportHtml('2026-12-07', '2026-12-08', 2), /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/, 'no longer head in the register = homeroom group');
+    F.setHeads(null);
     F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
     const all = F.reportAll('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
     assert.equal(all.grades.length, 6); assert.equal(all.people.length, 4); assert.equal(all.grades[1].done.length, 1); assert.equal(all.grades[0].miss.length, 0); assert.equal(all.grades[0].hol.length, 2, 'ม.1 did not check = holiday for ม.1, even on a day ม.2 checked (16 Dec 2026)');
