@@ -1636,3 +1636,5 @@ td>.sr-tel{margin-top:0}
 .ap-sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}
 .ap-row .chips{padding-left:52px}
 @media (max-width:640px){.ap-row .ap-sw{flex-basis:100%;justify-content:space-between}.ap-row .chips{padding-left:0}}
+/* back to TK Life's department chooser (17 Dec 2026) */
+.nav a.nav-hub{background:rgba(255,255,255,.1);margin-bottom:6px}

@@ -9,6 +9,7 @@
     // ทะเบียนนักเรียน: admins and grade heads (own grades) · ทะเบียนครู: admins only
     const reg = admin || ['grade_head', 'executive'].includes(Store.user().role);
     return `
+      <a href="../TK-Life/" class="nav-hub">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>
       ${link('', 'layout-dashboard', 'หน้าแรก', is(''))}
       ${link('search', 'search', 'ค้นหานักเรียน', is('search') || is('student'))}
       ${reg ? link('registry', 'database', 'ทะเบียนนักเรียน', is('registry')) : ''}

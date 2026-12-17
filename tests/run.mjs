@@ -1957,6 +1957,10 @@ const tests = {
     assert.equal(Store.dutyOk('leave_gate', 4), true); assert.equal(Store.dutyOk('leave_gate', 5), false); assert.equal(Store.dutyOk('leave_step1', 4), false);
     assert.match(read('pages.js'), /FINE_KEYS\.forEach\(\(k\) => \{ if \(cur\[k\] !== undefined\) apps\[k\] = cur\[k\]/);
   },
+  'back to TK Life (17 Dec 2026): phone bar หน้าแรก and the sidebar link go to the department chooser': () => {
+    assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" data-tb=""[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
+    assert.match(read('main.js'), /<a href="\.\.\/TK-Life\/" class="nav-hub">\$\{icon\('arrow-left'\)\}<span>กลับไปหน้าเลือกฝ่าย<\/span><\/a>/);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;
