@@ -1972,10 +1972,14 @@ const tests = {
     Store.data.settings.apps = { leave: true };
     Store.profile.apps = { leave_gate: true, leave_gate_grades: [4] };
     assert.equal(Store.dutyOk('leave_gate', 4), true); assert.equal(Store.dutyOk('leave_gate', 5), false); assert.equal(Store.dutyOk('leave_step1', 4), false);
-    assert.match(read('pages.js'), /FINE_KEYS\.forEach\(\(k\) => \{ if \(cur\[k\] !== undefined\) apps\[k\] = cur\[k\]/);
+    // AI team review (17 Dec 2026): H1 the apps dialog starts from the saved object (other sites' keys stay); H3 [] = no grade yet; M3 a left-on switch stays visible
+    assert.match(read('pages.js'), /const apps = \{ \.\.\.cur \}, shown = /); assert.ok(!/FINE_KEYS/.test(read('pages.js')));
+    assert.match(read('pages.js'), /if \(gk && STRICT\(k\)\) a\[gk\] = \[\]/); assert.match(read('pages.js'), /u\.role === 'teacher' \|\| a\[d\[0\]\] === true/);
+    Store.profile.apps = { discipline: true, disc_check: true, disc_check_grades: [] }; assert.equal(Store.dutyOk('disc_check', 1), false, '[] = no grade'); assert.equal(Store.dutyOk('disc_check'), false, '[] = no duty yet');
+    Store.profile.apps = { disc_check: true }; assert.equal(Store.dutyOk('disc_check', 6), true, 'no list = every grade');
   },
   'back to TK Life (17 Dec 2026): phone bar หน้าแรก and the sidebar link go to the department chooser': () => {
-    assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" data-tb=""[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
+    assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" title=[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
     assert.match(read('main.js'), /<a href="\.\.\/TK-Life\/" class="nav-hub">\$\{icon\('arrow-left'\)\}<span>กลับไปหน้าเลือกฝ่าย<\/span><\/a>/);
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
