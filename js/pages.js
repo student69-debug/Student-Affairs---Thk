@@ -632,7 +632,8 @@
             list.length = 0; keyed.forEach(([, u]) => list.push(u));
           }
           $('tf-out').innerHTML = `<div class="card-body muted small" style="padding:10px 20px;border-bottom:1px solid var(--ink-200)">${list.length} คน · ติ๊กหน้าชื่อเพื่อแก้หลายคนพร้อมกัน</div>` + usersTable(list, true, picked);
-          document.querySelectorAll('#tf-tabs [data-rt]').forEach((b) => b.classList.toggle('on', b.dataset.rt === r));
+          // tab counts follow the chosen กลุ่มสาระ (17 Dec 2026)
+          document.querySelectorAll('#tf-tabs [data-rt]').forEach((b) => { b.classList.toggle('on', b.dataset.rt === r); const n = b.querySelector('span'); if (n) n.textContent = staff.filter((u) => inRole(u, b.dataset.rt) && deptOk(u)).length; });
           bar();
           UI.refreshIcons();
         };
