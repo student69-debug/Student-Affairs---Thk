@@ -1288,6 +1288,19 @@ const tests = {
     F.today('2000-01-03', []); assert.deepEqual([...ctx.FlagApp.forMe()], [], 'yesterday\'s load does not count');
     Store.profile = { id: 'a', role: 'admin', name: 'a' }; F.today(td, []); assert.deepEqual([...ctx.FlagApp.forMe()], []);
   },
+  'เมนูสำรวจ: summary by room = all studying students of the room under its teachers\' choice; two advisors who differ = newer counts (17 Dec 2026)': () => {
+    const P = ctx.PollApp, p = { id: 'p1', choices: [{ id: 'none', label: 'ไม่มี' }, { id: 'bbq', label: 'หมูกระทะ' }] };
+    const studs = [...Array(30)].map((_, i) => ({ grade: 1, room: 1 + (i % 3) })).concat([...Array(5)].map(() => ({ grade: 2, room: 1 })));
+    const ans = [{ poll_id: 'p1', grade: 1, room: 1, choice: 'bbq', at: '2026-12-10T01:00:00Z' }, { poll_id: 'p1', grade: 1, room: 1, choice: 'none', at: '2026-12-11T01:00:00Z' },
+      { poll_id: 'p1', grade: 1, room: 2, choice: 'bbq', at: '2026-12-10T01:00:00Z' }, { poll_id: 'p1', grade: 1, room: 2, choice: 'bbq', at: '2026-12-11T01:00:00Z' },
+      { poll_id: 'p1', grade: 2, room: 1, choice: 'bbq', student_id: '1' }, { poll_id: 'other', grade: 1, room: 3, choice: 'bbq' }];
+    const s = P._test.roomSummary(p, ans, studs);
+    assert.equal(s.byChoice.none, 10); assert.equal(s.byChoice['none#'], 1); assert.equal(s.byChoice.bbq, 10); assert.equal(s.byChoice['bbq#'], 1);
+    assert.equal(s.byChoice._none, 15); assert.equal(s.byChoice['_none#'], 2);
+    assert.equal(s.roomsDone, 2); assert.equal(s.rooms, 4); assert.equal(s.studsDone, 20); assert.equal(s.studs, 35);
+    assert.equal(s.byGrade[1].done, 2); assert.equal(s.byGrade[1].rooms, 3); assert.equal(s.byGrade[2]._none, 5);
+    assert.equal(s.differ.length, 1); assert.equal(s.differ[0].room, 1);
+  },
   'เมนูสำรวจ: counts per choice and grade, rooms not answered, bell = own unanswered rooms, menu only while open (8 Dec 2026)': () => {
     const P = ctx.PollApp, a = ctx.Apps.get('poll');
     assert.equal(typeof a.report, 'function'); assert.equal(a.name, 'สำรวจ');

@@ -71,6 +71,26 @@
     const answered = Object.values(byChoice).reduce((x, y) => x + y, 0);
     return { byChoice, byGrade, rooms: Object.values(byRoom).sort((a, b) => a.grade - b.grade || a.room - b.room), answered, total: studs.length };
   }
+  // one answer per room (owner, 17 Dec 2026: "สรุปเป็นยอดนักเรียนในแต่ละห้องรวมกัน"): the room counts all its studying students under its
+  // teachers' choice; two advisors who chose differently = the newer answer counts and the room is listed as "ตอบไม่ตรงกัน"
+  function roomSummary(p, ans, studs) {
+    const ch = (p.choices || []).map((c) => c.id), blank = () => Object.fromEntries([...ch, '_none'].flatMap((k) => [[k, 0], [k + '#', 0]]));
+    const rooms = new Map();
+    studs.forEach((s) => { const k = Number(s.grade) + '/' + Number(s.room); if (!rooms.has(k)) rooms.set(k, { grade: Number(s.grade), room: Number(s.room), n: 0 }); rooms.get(k).n++; });
+    const byRoom = {};
+    ans.filter((a) => a.poll_id === p.id && !a.student_id && ch.includes(a.choice)).forEach((a) => (byRoom[a.grade + '/' + a.room] = byRoom[a.grade + '/' + a.room] || []).push(a));
+    const byChoice = blank(), byGrade = {}, differ = [];
+    let roomsDone = 0, studsDone = 0;
+    [...rooms.values()].sort((x, y) => x.grade - y.grade || x.room - y.room).forEach((r) => {
+      const list = (byRoom[r.grade + '/' + r.room] || []).slice().sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
+      const key = list.length ? list[0].choice : '_none';
+      if (new Set(list.map((x) => x.choice)).size > 1) differ.push({ ...r, list });
+      const g = byGrade[r.grade] = byGrade[r.grade] || { ...blank(), rooms: 0, done: 0, studs: 0 };
+      g.rooms++; g.studs += r.n; g[key] += r.n; g[key + '#']++; byChoice[key] += r.n; byChoice[key + '#']++;
+      if (list.length) { g.done++; roomsDone++; studsDone += r.n; }
+    });
+    return { byChoice, byGrade, differ, roomsDone, studsDone, rooms: rooms.size, studs: studs.length };
+  }
   const allRooms = () => {
     const m = new Map();
     Store.activeStudents().forEach((s) => { const k = s.grade + '/' + s.room; if (!m.has(k)) m.set(k, { grade: Number(s.grade), room: Number(s.room) }); });
@@ -134,6 +154,19 @@
 
   // ---- summary (admin, grade heads, executive) ----
   const tbl = (head, rows) => `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  function roomPart(p) {
+    const s = roomSummary(p, answers, Store.activeStudents()), ch = p.choices || [], tones = ['', 'green', 'amber', 'red'];
+    const cards = `<div class="grid g5">${Apps.stat('school', 'ห้องที่ทำสำรวจแล้ว', `${s.roomsDone} / ${s.rooms}`, 'ห้อง', 'blue', `นักเรียน ${s.studsDone} จาก ${s.studs} คน`)}
+      ${ch.map((c, i) => Apps.stat('users', `${i + 1}. ${c.label}`, s.byChoice[c.id], 'คน', tones[i % 4], `${s.byChoice[c.id + '#']} ห้อง`)).join('')}
+      ${Apps.stat('clock', 'ห้องที่ยังไม่ตอบ', s.byChoice._none, 'คน', 'red', `${s.byChoice['_none#']} ห้อง`)}</div>`;
+    const cell = (r, k) => `<td>${r[k]}<span class="muted small"> · ${r[k + '#']} ห้อง</span></td>`;
+    const grades = Object.keys(s.byGrade).sort((a, b) => a - b);
+    return `<h4>${icon('school', 'i16')} สรุปตามห้อง (นับนักเรียนทั้งห้องตามที่ครูที่ปรึกษาเลือก)</h4>${cards}
+      ${tbl(['ระดับชั้น', 'ทำสำรวจแล้ว', ...ch.map((c, i) => `${i + 1}. ${esc(c.label)} (คน)`), 'ยังไม่ตอบ (คน)', 'นักเรียนทั้งหมด'],
+        grades.map((g) => { const r = s.byGrade[g]; return `<tr><td>ม.${g}</td><td>${r.done} / ${r.rooms} ห้อง</td>${ch.map((c) => cell(r, c.id)).join('')}${cell(r, '_none')}<td>${r.studs}</td></tr>`; })
+          .concat([`<tr><th>รวม</th><th>${s.roomsDone} / ${s.rooms} ห้อง</th>${ch.map((c) => `<th>${s.byChoice[c.id]}</th>`).join('')}<th>${s.byChoice._none}</th><th>${s.studs}</th></tr>`]))}
+      ${s.differ.length ? `<details class="pl-miss"><summary>ห้องที่ครูที่ปรึกษา 2 คนตอบไม่ตรงกัน ${s.differ.length} ห้อง (นับตามคำตอบล่าสุด)</summary>${tbl(['ห้อง', 'คำตอบ'], s.differ.map((r) => `<tr><td>ม.${r.grade}/${r.room}</td><td>${r.list.map((a) => `${esc(a.by_name || '')}: ${esc(label(p, a.choice))}`).join('<br>')}</td></tr>`))}</details>` : ''}`;
+  }
   function teacherPart(p) {
     const ar = allRooms(), s = summary(p, answers, ar), ch = p.choices || [], rows = tAns(answers, p).sort((a, b) => a.grade - b.grade || a.room - b.room);
     const tr = Store.data.teacherRooms || [];
@@ -165,7 +198,7 @@
     return `<div class="card">${pollHead(p)}<div class="card-body">
       ${p.event_date ? `<p>วันจัดกิจกรรม ${fmtDate(p.event_date)}</p>` : ''}
       <div class="form-actions" style="justify-content:flex-start"><button class="btn green" data-pl-xlsx="${esc(p.id)}">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div>
-      ${forT(p) ? teacherPart(p) : ''}${forS(p) ? studentPart(p) : ''}</div></div>`;
+      ${forT(p) ? roomPart(p) + teacherPart(p) : ''}${forS(p) ? studentPart(p) : ''}</div></div>`;
   }
   async function exportXlsx(p) {
     const X = await UI.loadXlsx(), ch = p.choices || [], wb = X.utils.book_new(), add = (rows, name) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name);
@@ -182,6 +215,11 @@
       Object.keys(s.byGrade).sort().forEach((g) => sum.push([`ม.${g}`, ...ch.map((c) => s.byGrade[g][c.id]), s.byGrade[g]._none]));
       sum.push(['รวม', ...ch.map((c) => s.byChoice[c.id]), s.missing.length]);
       add(sum, 'สรุปครู');
+      const rs = roomSummary(p, answers, Store.activeStudents());
+      const rsum = [['ระดับชั้น', 'ห้องที่ทำสำรวจแล้ว', 'ห้องทั้งหมด', ...ch.flatMap((c) => [`${c.label} (คน)`, `${c.label} (ห้อง)`]), 'ยังไม่ตอบ (คน)', 'ยังไม่ตอบ (ห้อง)', 'นักเรียนทั้งหมด']];
+      Object.keys(rs.byGrade).sort((a, b) => a - b).forEach((g) => { const r = rs.byGrade[g]; rsum.push([`ม.${g}`, r.done, r.rooms, ...ch.flatMap((c) => [r[c.id], r[c.id + '#']]), r._none, r['_none#'], r.studs]); });
+      rsum.push(['รวม', rs.roomsDone, rs.rooms, ...ch.flatMap((c) => [rs.byChoice[c.id], rs.byChoice[c.id + '#']]), rs.byChoice._none, rs.byChoice['_none#'], rs.studs]);
+      add(rsum, 'สรุปตามห้อง');
     }
     if (forS(p)) {
       const studs = Store.activeStudents().slice().sort((a, b) => a.grade - b.grade || a.room - b.room || (a.no || 0) - (b.no || 0)), s = studentSummary(p, answers, studs);
@@ -270,6 +308,6 @@
         } };
     },
   };
-  window.PollApp = { load, forMe, show, formHtml, formValue, loaded: () => loaded, _test: { summary, studentSummary, set: (p, a) => { polls = p; answers = a; loaded = true; } } };
+  window.PollApp = { load, forMe, show, formHtml, formValue, loaded: () => loaded, _test: { summary, studentSummary, roomSummary, set: (p, a) => { polls = p; answers = a; loaded = true; } } };
   Apps.all.push(app);
 })();
