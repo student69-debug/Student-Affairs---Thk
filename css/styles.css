@@ -1644,3 +1644,5 @@ td>.sr-tel{margin-top:0}
 @media (max-width:640px){.ct-name{grid-template-columns:1fr 1fr}.ct-name>select{grid-column:1/-1}}
 /* ปค.13 request ≠ registry box: label stays on one line (17 Dec 2026) */
 .cert-reg td:first-child{white-space:nowrap}
+/* flag check: homeroom / heads tabs inside the form (17 Dec 2026) */
+.fg-parts{margin:12px 0 10px}

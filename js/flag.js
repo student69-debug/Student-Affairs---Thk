@@ -89,7 +89,7 @@
     }
     // homeroom (ม.x/y) from the roster (the head cannot read other teachers' rooms), else what the saved check stamped
     rows.forEach((r) => { const p = roster.find((x) => x.u && x.u === r.u) || {}; r.head = !!p.head; r.room = p.r || ((old && old.entries.find((e) => e.u && e.u === r.u)) || {}).r || ''; });
-    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '', hist: [] }; // hist: undo steps, gone with the form (new day / grade / after a save)
+    form = { day, grade, rows, seen: old ? old.updated_at : null, old: !!old, by: old ? old.by_name : '', hist: [], part: 'teach' }; // hist: undo steps, gone with the form (new day / grade / after a save)
   }
   // undo (user, 15 Dec 2026): a step = copy of the rows (plain fields) before a tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove a name; max 20
   const UNDO_MAX = 20;
@@ -102,6 +102,14 @@
     const notes = new Map(form.rows.map((r) => [keyOf(r), r.note])); // notes typed after the step stay
     form.rows = prev.map((r) => (notes.has(keyOf(r)) ? { ...r, note: notes.get(keyOf(r)) } : r));
   }
+  // two tabs (user, 17 Dec 2026): homeroom teachers (+ names typed by hand) / grade heads and deputies; one check, saved together
+  const PARTS = [['teach', 'ครูที่ปรึกษา'], ['head', 'หัวหน้าระดับ / รองหัวหน้าระดับ']];
+  const inPart = (r, p) => (p === 'head' ? !!r.head : !r.head);
+  const partIdx = () => form.rows.map((r, i) => i).filter((i) => inPart(form.rows[i], form.part));
+  function partsHtml() {
+    return `<div class="tabs fg-parts" role="tablist">${PARTS.map(([k, l]) => { const rs = form.rows.filter((r) => inPart(r, k)), done = rs.filter((r) => r.s).length;
+      return `<button type="button" role="tab" class="${form.part === k ? 'on' : ''}" aria-selected="${form.part === k}" data-fg-part="${k}">${l} <span class="badge ${rs.length && done === rs.length ? 'b-success' : 'b-neutral'}">${done}/${rs.length}</span></button>`; }).join('')}</div>`;
+  }
   function formHtml() {
     // heads / admins add or edit any day back to 60 days (user, 11 Dec 2026); the usual time is today 08:00–08:55
     const f = form, now = f.day === today() && winOpen(), ro = Store.readOnly() || f.day < addDays(today(), -60) || f.day > today();
@@ -110,20 +118,21 @@
       <div>${f.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
       <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${f.old ? 'แก้ไขย้อนหลัง · ครูในระดับไม่ได้รับแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ระดับนี้ไม่ได้เช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ครูในระดับได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
       ${sumBar(n, 'fg-live')}
+      ${partsHtml()}
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>${undoBtn()}
         <span class="muted small">แล้วค่อยแก้เฉพาะคนที่ไม่มา / ลา / ไปราชการ · กดปุ่มที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>`}
-      ${f.rows.length ? `<div class="fg-list">${f.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
+      ${partIdx().length ? `<div class="fg-list">${partIdx().map((i) => f.rows[i]).map((r, k, a, i = partIdx()[k]) => `<div class="fg-row" data-i="${i}">
         <div class="fg-name">${esc(r.n)}${r.head ? ' <span class="badge b-info">หัวหน้า/รองระดับ</span>' : ''}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : r.u ? '<div class="fg-room muted">ไม่มีห้องที่ปรึกษา</div>' : ''}</div>
         <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((k) => `<button type="button" class="fg-b fg-${k}${r.s === k ? ' on' : ''}" data-s="${k}" aria-pressed="${r.s === k}" ${ro ? 'disabled' : ''}>${ST[k][0]}</button>`).join('')}</div>
         <input class="input fg-note" maxlength="200" placeholder="หมายเหตุ" value="${esc(r.note)}" aria-label="หมายเหตุของ ${esc(r.n)}" ${ro ? 'disabled' : ''}>
         ${!r.u && !ro ? `<button type="button" class="btn ghost sm fg-del" title="เอาชื่อนี้ออก" aria-label="เอาชื่อ ${esc(r.n)} ออก">${icon('x', 'i16')}</button>` : ''}</div>`).join('')}</div>`
-        : empty('ยังไม่มีรายชื่อครูของระดับนี้ (ครูที่ปรึกษาที่สมัครแล้ว + หัวหน้าระดับ) · เพิ่มชื่อเองได้ด้านล่าง', 'users')}
-      ${ro ? '' : `<div class="fg-add"><input class="input" id="fg-new" maxlength="120" placeholder="เพิ่มชื่อครูที่ยังไม่มีในระบบ"><button type="button" class="btn blue" data-fg-add>${icon('user-plus', 'i16')}เพิ่มชื่อ</button></div>
+        : empty(f.part === 'head' ? 'ยังไม่มีหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ในระบบ' : 'ยังไม่มีรายชื่อครูที่ปรึกษาของระดับนี้ · เพิ่มชื่อเองได้ด้านล่าง', 'users')}
+      ${ro ? '' : `${f.part === 'teach' ? `<div class="fg-add"><input class="input" id="fg-new" maxlength="120" placeholder="เพิ่มชื่อครูที่ยังไม่มีในระบบ"><button type="button" class="btn blue" data-fg-add>${icon('user-plus', 'i16')}เพิ่มชื่อ</button></div>` : ''}
         <div class="form-actions"><button type="button" class="btn primary" data-fg-save>${icon('save', 'i16')}บันทึก</button></div>`}</div></div>`;
   }
   function bindForm(root) {
     const card = root.querySelector('.fg-form'); if (!card) return;
-    const live = () => { const n = counts(form.rows.map((r) => ({ s: r.s || 'none' }))); card.querySelector('#fg-live').outerHTML = sumBar(n, 'fg-live'); };
+    const live = () => { const n = counts(form.rows.map((r) => ({ s: r.s || 'none' }))); card.querySelector('#fg-live').outerHTML = sumBar(n, 'fg-live'); const pt = card.querySelector('.fg-parts'); if (pt) pt.outerHTML = partsHtml(); };
     card.addEventListener('click', (e) => {
       const b = e.target.closest('.fg-b');
       if (b) {
@@ -133,10 +142,12 @@
         row.querySelectorAll('.fg-b').forEach((x) => { const on = x.dataset.s === r.s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
         live(); return;
       }
+      const pb = e.target.closest('[data-fg-part]'); if (pb) { form.part = pb.dataset.fgPart; App.render(); return; }
       if (e.target.closest('[data-fg-undo]')) { undo(); App.render(); return; }
       if (e.target.closest('.fg-del')) { remember(); form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
-      if (e.target.closest('[data-fg-all]')) { remember(); form.rows.forEach((r) => { r.s = 'present'; }); App.render(); return; }
-      if (e.target.closest('[data-fg-clear]')) { remember(); form.rows.forEach((r) => { r.s = ''; }); App.render(); return; } // notes kept
+      // ทุกคนมา / ยกเลิกทั้งหมด act on the open tab only (17 Dec 2026)
+      if (e.target.closest('[data-fg-all]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = 'present'; }); App.render(); return; }
+      if (e.target.closest('[data-fg-clear]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = ''; }); App.render(); return; } // notes kept
       if (e.target.closest('[data-fg-add]')) {
         const inp = card.querySelector('#fg-new'), v = inp.value.trim();
         if (!v) { inp.focus(); return; }
@@ -150,7 +161,11 @@
   async function save(btn) {
     const left = form.rows.filter((r) => !r.s);
     if (!form.rows.length) { toast('ยังไม่มีรายชื่อ', 'error'); return; }
-    if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return; }
+    if (left.length) {
+      const other = !left.some((r) => inPart(r, form.part)); // everyone on this tab is done: open the tab still waiting
+      if (other) { form.part = form.part === 'head' ? 'teach' : 'head'; App.render(); }
+      toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน${other ? ' ในแท็บ ' + PARTS.find(([k]) => k === form.part)[1] : ''}: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return;
+    }
     const n = counts(form.rows);
     const ok = await UI.confirm(`บันทึกเช็คชื่อ ม.${form.grade} วันที่ ${thDate(form.day)}?`, {
       title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',

@@ -1869,7 +1869,11 @@ const tests = {
     assert.ok(src.includes('UNDO_MAX = 20') && src.includes('if (form.hist.length > UNDO_MAX) form.hist.shift()'));
     assert.equal((src.match(/remember\(\);/g) || []).length, 5, 'tap, all, clear, add, remove');
     assert.ok(src.includes('const notes = new Map(form.rows.map((r) => [keyOf(r), r.note]))'), 'notes typed after the step stay');
-    assert.ok(src.includes("hist: [] }"), 'new form (another day / grade / after a save) starts with no history');
+    assert.ok(src.includes("hist: [], part: 'teach' }"), 'new form (another day / grade / after a save) starts with no history, on the homeroom tab');
+    // two tabs (17 Dec 2026): heads apart; ทุกคนมา / ยกเลิกทั้งหมด only on the open tab; add-name on the homeroom tab
+    assert.ok(src.includes("const inPart = (r, p) => (p === 'head' ? !!r.head : !r.head);"));
+    assert.ok(src.includes("partIdx().forEach((i) => { form.rows[i].s = 'present'; })") && src.includes("partIdx().forEach((i) => { form.rows[i].s = ''; })"));
+    assert.ok(src.includes("${f.part === 'teach' ? `<div class=\"fg-add\">"), 'add a typed name only on the homeroom tab');
     assert.ok(src.includes('b.disabled = !n') && src.includes("${n ? '' : 'disabled'}"), 'disabled at 0');
   },
   'discipline review undo (15 Dec 2026): a step only when the choices changed, read from the state before the tap, capped, untick still works': () => {
