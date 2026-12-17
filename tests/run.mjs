@@ -2020,6 +2020,17 @@ const tests = {
     assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" title=[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
     assert.match(read('main.js'), /<a href="\.\.\/TK-Life\/" class="nav-hub">\$\{icon\('arrow-left'\)\}<span>กลับไปหน้าเลือกฝ่าย<\/span><\/a>/);
   },
+  'ทะเบียนครู: teachers in the school lists with no account (17 Dec 2026): titles / spaces ignored, pending shown apart, names escaped': () => {
+    const keep = { st: Store.data.students, us: Store.data.users, gs: Store.data.gradeStaff };
+    Store.data.students = [{ id: '10001', grade: 1, room: 2, status: 'studying', advisor: 'นายสมชาย ใจดี, นางสาวมาลี <b>' }, { id: '10002', grade: 1, room: 1, status: 'studying', advisor: 'ครูวีระ กล้าหาญ' },
+      { id: '10003', grade: 2, room: 1, status: 'left', advisor: 'นายออก ไปแล้ว' }];
+    Store.data.users = [{ id: 'a', role: 'teacher', name: 'สมชาย  ใจดี' }, { id: 'b', role: 'pending', name: 'x', request: { name: 'นาย วีระ กล้าหาญ' } }];
+    Store.data.gradeStaff = [{ name: 'นางหัวหน้า ระดับหก', grade: 6, title: 'หัวหน้าระดับ' }];
+    const L = ctx.Pages.unregistered();
+    assert.equal(JSON.stringify(L.map((x) => [x.name, x.pending, x.rooms.join(), x.heads.join()])), JSON.stringify([['ครูวีระ กล้าหาญ', true, 'ม.1/1', ''], ['นางสาวมาลี <b>', false, 'ม.1/2', ''], ['นางหัวหน้า ระดับหก', false, '', 'หัวหน้าระดับ ม.6']]));
+    assert.ok(!read('../js/pages.js').includes('<td>${x.name}</td>'), 'names go through esc()');
+    Store.data.students = keep.st; Store.data.users = keep.us; Store.data.gradeStaff = keep.gs;
+  },
   'extra duties (17 Dec 2026): admin / inspector / counselor with grades in teacher_grades count as head of those grades; a teacher never': () => {
     const keepP = Store.profile, keepG = Store.data.teacherGrades, keepR = Store.data.teacherRooms;
     Store.data.teacherRooms = []; Store.data.teacherGrades = [{ userId: 'i', grade: 4 }, { userId: 't', grade: 5 }];

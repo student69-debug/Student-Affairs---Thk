@@ -351,6 +351,45 @@
         <td>${x.missing.length ? `<details><summary class="small" style="cursor:pointer">${x.missing.length} ห้อง: ${x.missing.map((r) => 'ม.' + x.grade + '/' + r.room).join(', ')}</summary>
           <div class="small" style="margin-top:6px">${x.missing.map((r) => `<div>ม.${x.grade}/${r.room} · ${r.advisor ? esc(r.advisor) : '<span class="muted">ยังไม่มีชื่อครูที่ปรึกษาในทะเบียน</span>'}</div>`).join('')}</div></details>` : '<span class="badge b-success">ครบทุกห้อง</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
+  // teachers in the school's lists (registry advisor names, grade-head list) with no account yet (user, 17 Dec 2026:
+  // "ครูที่ปรึกษาคนใดที่ยังไม่ได้ลงทะเบียน … ตรวจสอบได้ง่ายว่าใครยังไม่เข้ามาในระบบ"); exact name match without titles / spaces, like the approval match
+  function unregistered() {
+    const people = new Map(); // normName → { name, rooms: Set, heads: Set }
+    const add = (name, f) => { const k = normName(name); if (k.length < 4) return; const x = people.get(k) || { name: String(name).trim(), rooms: new Set(), heads: new Set() }; f(x); people.set(k, x); };
+    D().students.forEach((s) => { if (s.status === 'studying' && s.advisor) s.advisor.split(',').forEach((a) => add(a, (x) => x.rooms.add(s.grade * 100 + Number(s.room)))); });
+    (D().gradeStaff || []).forEach((g) => add(g.name, (x) => x.heads.add((g.title ? g.title + ' ' : '') + 'ม.' + g.grade)));
+    const acc = new Map(); // normName → 'ok' | 'pending'
+    D().users.filter((u) => !['parent', 'security', 'intern'].includes(u.role) && !inactive(u)).forEach((u) => {
+      const st = u.role === 'pending' ? 'pending' : 'ok';
+      [u.name, u.request && u.request.name].filter(Boolean).forEach((n) => { const k = normName(n); if (acc.get(k) !== 'ok') acc.set(k, st); });
+    });
+    const out = [];
+    people.forEach((x, k) => { const st = acc.get(k); if (st === 'ok') return;
+      const rooms = [...x.rooms].sort((a, b) => a - b);
+      out.push({ name: x.name, pending: st === 'pending', grade: rooms.length ? Math.floor(rooms[0] / 100) : 0,
+        rooms: rooms.map((r) => 'ม.' + Math.floor(r / 100) + '/' + (r % 100)), heads: [...x.heads] }); });
+    return out.sort((a, b) => (a.grade || 9) - (b.grade || 9) || (a.rooms[0] || '').localeCompare(b.rooms[0] || '', 'th', { numeric: true }) || a.name.localeCompare(b.name, 'th'));
+  }
+  function unregHtml() {
+    const L = unregistered(), none = L.filter((x) => !x.pending).length;
+    const row = (x) => `<tr><td>${esc(x.name)}</td><td>${x.rooms.length ? esc(x.rooms.join(', ')) : '<span class="muted">—</span>'}</td><td>${x.heads.length ? esc(x.heads.join(', ')) : '<span class="muted">—</span>'}</td>
+      <td>${x.pending ? '<span class="badge b-warning">สมัครแล้ว รออนุมัติ</span>' : '<span class="badge b-danger">ยังไม่สมัคร</span>'}</td></tr>`;
+    return `<div class="card" id="tf-unreg"><div class="card-head"><div><h3>ครูที่ยังไม่ลงทะเบียนเข้าระบบ</h3>
+      <div class="muted small">จากรายชื่อครูที่ปรึกษาในทะเบียนนักเรียนและรายชื่อหัวหน้า / รองหัวหน้าระดับ · ยังไม่สมัคร ${none} คน · สมัครแล้วรออนุมัติ ${L.length - none} คน · เทียบชื่อ-สกุลแบบตรงกัน (ชื่อสะกดต่างกันอาจขึ้นว่ายังไม่สมัคร)</div></div>
+      ${L.length ? `<button type="button" class="btn green sm" data-unreg-csv>${icon('download', 'i16')}ส่งออก CSV</button>` : ''}</div>
+      ${L.length ? `<div class="card-body"><details><summary style="cursor:pointer">ดูรายชื่อ ${L.length} คน (เรียงตามระดับ / ห้อง)</summary>
+        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl" data-no-page><thead><tr><th>ชื่อ - สกุล (ตามรายชื่อโรงเรียน)</th><th>ห้องที่ปรึกษา</th><th>หัวหน้า / รองระดับ</th><th>สถานะ</th></tr></thead>
+        <tbody>${L.map(row).join('')}</tbody></table></div></details></div>` : `<div class="card-body"><span class="badge b-success">ทุกคนในรายชื่อลงทะเบียนแล้ว</span></div>`}</div>`;
+  }
+  function bindUnreg() {
+    const b = document.querySelector('[data-unreg-csv]');
+    if (!b) return;
+    b.addEventListener('click', () => {
+      const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+      const rows = [['ชื่อ - สกุล', 'ห้องที่ปรึกษา', 'หัวหน้า / รองระดับ', 'สถานะ']].concat(unregistered().map((x) => [x.name, x.rooms.join(' '), x.heads.join(' '), x.pending ? 'สมัครแล้ว รออนุมัติ' : 'ยังไม่สมัคร']));
+      UI.download('ครูที่ยังไม่ลงทะเบียน.csv', rows.map((r) => r.map(q).join(',')).join('\n'));
+    });
+  }
   // usage report (user, 2 Dec 2026: "เก็บรายงานการใช้แต่ละวัน … ช่วงเวลาไหนพีค ทำให้เว็บช้า และหาวิธีแก้"): counts per hour only
   const bkk = (iso) => new Date(new Date(iso).getTime() + 7 * 36e5); // read with getUTC* = Bangkok wall clock
   const secs = (ms) => (ms / 1000).toFixed(1);
@@ -487,6 +526,7 @@
         ${Apps.stat('user-x', GROUPS.idle7[0], nOf('idle7'), 'คน', 'red', 'นับวันที่เปิดใช้ระบบ เริ่มเก็บ 28 พ.ย. 2569', href('idle7'))}
       </div>
       ${coverHtml()}
+      ${unregHtml()}
       <div class="card" id="tf-list">
       <div class="tabs role-tabs" id="tf-tabs">${[['', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['teacher', 'ครูที่ปรึกษา'], ['grade_head', 'หัวหน้าระดับ'], ['inspector', 'สารวัตร'], ['counselor', 'แนะแนว'], ['admin', 'ผู้ดูแล'], ['other', 'อื่น ๆ'], ['out', 'ย้ายออก / ลาออก / เกษียณ'], ['dup', 'ชื่อซ้ำ']]
         .map(([k, l]) => `<button type="button" class="${(q.role || '') === k ? 'on' : ''}" data-rt="${k}">${l} <span class="muted small">${nOf(k)}</span></button>`).join('')}</div>
@@ -506,6 +546,7 @@
       <div id="tf-out"></div>
       <div class="card-body muted small" style="border-top:1px solid var(--ink-200)">${icon('user-plus', 'i16')} เพิ่มครู: ให้ครูกด "สมัครใช้งาน" ที่หน้าเข้าสู่ระบบ แล้วเลือกบทบาทให้ในตารางนี้ · ทุกการเปลี่ยนแปลงถูกบันทึกในแท็บประวัติ</div></div>`,
       after: () => {
+        bindUnreg();
         const $ = (id) => document.getElementById(id);
         const draw = () => {
           const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value;
@@ -1709,5 +1750,5 @@
     });
   }
 
-  window.Pages = { appPermsDialog, APP_DUTIES, studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { unregistered, appPermsDialog, APP_DUTIES, studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();
