@@ -1017,7 +1017,11 @@
     counselStaff() { return this.profile.role === 'teacher' && !!(this.profile.apps && this.profile.apps.counsel_staff === true) && this.appOk('counsel'); },
     // grades chosen by the admin (empty = every grade); the database applies the same rule (private.counsel_student_ok)
     // ตรวจระเบียบวินัย fine rights (17 Dec 2026): disc_check / disc_review switches + optional grades (none = every grade); the DB checks the same (private.disc_grade_ok)
-    discOk(key, g) { const a = this.profile.apps || {}; if (a[key] !== true || !this.appOk('discipline')) return false; const l = Array.isArray(a[key + '_grades']) ? a[key + '_grades'].map(Number) : []; return g == null || !l.length || l.includes(Number(g)); },
+    discOk(key, g) { return this.dutyOk(key, g); },
+    // fine-rights switches (17 Dec 2026): disc_check / disc_review (discipline), beh_record / beh_task / beh_head (behavior); the DB checks the same
+    dutyOk(key, g) { const a = (this.profile && this.profile.apps) || {}; if (a[key] !== true || !this.appOk(key.startsWith('beh_') ? 'behavior' : 'discipline')) return false; const l = Array.isArray(a[key + '_grades']) ? a[key + '_grades'].map(Number) : []; return g == null || !l.length || l.includes(Number(g)); },
+    // students a teacher with the ผู้บันทึกพฤติกรรม switch may pick (own + the switch's grades); null = the normal list
+    behPick() { return this.profile.role === 'teacher' && this.dutyOk('beh_record') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || this.dutyOk('beh_record', s.grade))) : null; },
     discStudents() { return this.profile.role === 'teacher' && this.discOk('disc_check') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || s.taught || this.discOk('disc_check', s.grade))) : this.activeStudents(); },
     counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []; },
     counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && (!g.length || g.includes(Number(s.grade)))); },
@@ -1025,7 +1029,7 @@
     healthStudents() { return this.seesAll() || this.nurseStaff() ? this.nurseStudents() : this.myStudents(); },
     canHealth() { return this.isAdmin() || this.nurseStaff(); }, // 30 Nov 2026: allergies only by nurse-room teachers / admins (homeroom teachers read)
     canNurse() { return this.isAdmin() || this.nurseStaff(); }, // nurse visits written only by them (the database refuses everyone else)
-    canBehave() { return ['admin', 'grade_head', 'inspector'].includes(this.profile && this.profile.role); }, // behaviour points (homeroom teachers read own room)
+    canBehave() { return ['admin', 'grade_head', 'inspector'].includes(this.profile && this.profile.role) || this.dutyOk('beh_record'); }, // behaviour points (homeroom teachers read own room)
     activeStudents() { return this.data.students.filter((s) => s.status === 'studying'); },
     // students whose full record the signed-in user may see (all for admin/counselor, own rooms for teachers)
     myStudents() { return this.data.students.filter((s) => s.status === 'studying' && s.mine); },

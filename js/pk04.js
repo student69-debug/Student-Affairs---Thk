@@ -11,9 +11,9 @@
   const HOUSES = ['เหลือง', 'เขียว', 'ฟ้า', 'ชมพู', 'แสด']; // คณะสี (user, 9 Dec 2026)
   const role = () => (Store.user() || {}).role;
   const me = () => (Store.user() || {}).id;
-  const canFile = () => ['admin', 'grade_head', 'inspector'].includes(role());
+  const canFile = () => ['admin', 'grade_head', 'inspector'].includes(role()) || Store.dutyOk('beh_record');
   // mirrors pk04_task_review (buttons only)
-  const canReview = (sid) => { const s = Store.student(sid); return Store.isAdmin() || (role() === 'grade_head' && !!s && Store.myGrades().includes(Number(s.grade))); };
+  const canReview = (sid) => { const s = Store.student(sid); return Store.isAdmin() || (role() === 'grade_head' && !!s && Store.myGrades().includes(Number(s.grade))) || (!!s && Store.dutyOk('beh_task', s.grade)); };
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   let list = [], tasks = [], waiting = [], loaded = false;
 
@@ -114,7 +114,7 @@
     const days = (k) => `<div class="pk-days" data-k="${k}"><label class="chip-check"><input type="checkbox" name="on_${k}"> ${KIND[k]}</label>
       <span class="pk-n" hidden><input class="input mono" type="number" name="${k}_days" min="1" max="60" inputmode="numeric" placeholder="จำนวน"> วัน</span></div>`;
     const d = dialog({ title: 'แบบบันทึกพฤติกรรมการกระทำความผิดของนักเรียน (ปค.04)', size: 'lg', submitLabel: 'ถัดไป',
-      body: `<div class="form-grid">${UI.studentField('student', sid)}
+      body: `<div class="form-grid">${UI.studentField('student', sid, false, Store.behPick())}
         <div class="field full" id="pk-info"></div>
         <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="day" value="${today()}" min="${min}" max="${today()}" required></div>
         <div class="field"><label>คณะสี</label><select class="select" name="house"><option value="">— เลือกคณะสี —</option>${HOUSES.map((h) => `<option>${h}</option>`).join('')}</select></div>

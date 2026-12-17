@@ -167,7 +167,7 @@
       const options = (list) => ruleGroups(list).map(([cat, l]) => `<optgroup label="${esc(cat)}">${opt(l)}</optgroup>`).join('');
       const d = dialog({
         title: restoreOnly ? 'บันทึกกิจกรรมคืนคะแนน' : 'บันทึกพฤติกรรม', accent: true, submitLabel: 'ยืนยันการบันทึก', submitClass: 'accent',
-        body: `<div class="form-grid">${studentField('student', sid)}
+        body: `<div class="form-grid">${studentField('student', sid, false, Store.behPick())}
           ${restoreOnly ? '' : `<div class="field full"><label>ประเภท <span class="req">*</span></label><div class="kind-pick" role="radiogroup" aria-label="ประเภทพฤติกรรม">
             <label class="kind minus"><input type="radio" name="kind" value="minus" checked>${icon('minus-circle', 'i16')}ตัดคะแนน <small>(${ofKind('minus').length} ข้อ)</small></label>
             <label class="kind plus"><input type="radio" name="kind" value="plus">${icon('plus-circle', 'i16')}เพิ่มคะแนน / ความดี <small>(${ofKind('plus').length} ข้อ)</small></label></div></div>`}

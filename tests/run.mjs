@@ -1935,7 +1935,7 @@ const tests = {
     const m = read('main.js');
     assert.match(m, /am && Store\.isAdmin\(\) && Apps\.all\.some/, 'button only for admins on a real app');
     assert.match(m, /'app-perms': \(el\) => Pages\.appPermsDialog/);
-    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review'];
+    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review', 'beh_record', 'beh_task', 'beh_head'];
     for (const [app, list] of Object.entries(Pages.APP_DUTIES)) {
       assert.ok(ctx.Apps.all.some((a) => a.id === app), app);
       for (const d of list) assert.ok(known.includes(d[0]), d[0]);
@@ -1946,7 +1946,13 @@ const tests = {
     Store.data.settings.apps = { discipline: true };
     assert.equal(Store.discOk('disc_check', 3), true); assert.equal(Store.discOk('disc_check', 4), false); assert.equal(Store.discOk('disc_review', 6), true);
     Store.profile.apps = {}; assert.equal(Store.discOk('disc_review', 1), false);
-    assert.match(read('pages.js'), /\['disc_check', 'disc_review', 'disc_check_grades', 'disc_review_grades'\]\.forEach\(\(k\) => \{ if \(cur\[k\] !== undefined\) apps\[k\] = cur\[k\]/);
+    // behaviour fine rights (17 Dec 2026)
+    Store.data.settings.apps = { discipline: true, behavior: true };
+    Store.profile = { id: 't', role: 'teacher', apps: { beh_record: true, beh_record_grades: [2], beh_head: true } };
+    assert.equal(Store.canBehave(), true); assert.equal(Store.dutyOk('beh_record', 2), true); assert.equal(Store.dutyOk('beh_record', 3), false); assert.equal(Store.dutyOk('beh_head', 5), true);
+    Store.profile.apps = { behavior: false, beh_record: true }; assert.equal(Store.dutyOk('beh_record', 2), false, 'app off = no switch');
+    Store.profile.apps = {}; assert.equal(Store.canBehave(), false);
+    assert.match(read('pages.js'), /\['disc_check', 'disc_review', 'disc_check_grades', 'disc_review_grades', 'beh_record', 'beh_task', 'beh_head', 'beh_record_grades', 'beh_task_grades', 'beh_head_grades'\]\.forEach\(\(k\) => \{ if \(cur\[k\] !== undefined\) apps\[k\] = cur\[k\]/);
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
