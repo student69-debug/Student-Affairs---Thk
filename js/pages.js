@@ -600,6 +600,8 @@
         <select class="select" id="tf-role" aria-label="บทบาท"><option value="">ทุกบทบาท</option>${roleOpts.map(([k, l]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${count(k)})</option>`).join('')}
           <optgroup label="กลุ่ม">${Object.entries(GROUPS).map(([k, [l]]) => `<option value="${k}" ${q.role === k ? 'selected' : ''}>${esc(l)} (${nOf(k)})</option>`).join('')}</optgroup></select>
         <select class="select" id="tf-grade" aria-label="ระดับชั้น"><option value="">ทุกระดับชั้น</option>${[1, 2, 3, 4, 5, 6].map((g) => `<option value="${g}" ${+q.grade === g ? 'selected' : ''}>ม.${g}</option>`).join('')}</select>
+        ${(() => { const ds = Store.deptMap ? [...new Set(Store.deptMap.values())].sort((a, b) => a.localeCompare(b, 'th')) : []; // กลุ่มสาระ (17 Dec 2026)
+          return `<select class="select" id="tf-dept" aria-label="กลุ่มสาระ" ${Store.deptMap ? '' : 'disabled'}><option value="">${Store.deptMap ? 'ทุกกลุ่มสาระ' : 'กำลังโหลดกลุ่มสาระ…'}</option>${ds.map((d) => `<option value="${esc(d)}" ${q.dept === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}${Store.deptMap ? `<option value="-" ${q.dept === '-' ? 'selected' : ''}>ไม่มีกลุ่มสาระ</option>` : ''}</select>`; })()}
       </div>
       <div class="bulk-bar" id="tf-bulk" hidden><b id="tf-n"></b>
         <button type="button" class="btn secondary sm" data-action="users-bulk-role">${icon('user-cog', 'i16')}เปลี่ยนบทบาท</button>
@@ -615,12 +617,13 @@
         if (!Store.deptMap) Store.staffDepts().then(() => { if (App.hash().startsWith('#/teachers')) App.render(); });
         const $ = (id) => document.getElementById(id);
         const draw = () => {
-          const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value;
+          const t = $('tf-q').value.trim().toLowerCase(), r = $('tf-role').value, g = +$('tf-grade').value, dp = $('tf-dept').value;
           Apps.markStats(href(r));
           // user, 16 Dec 2026: keep the chosen grade / search / role in the address, so a redraw after an action (or a reload) keeps them
-          const keep = Apps.hashOf('#/teachers', { role: r, grade: g || '', q: $('tf-q').value.trim() });
+          const keep = Apps.hashOf('#/teachers', { role: r, grade: g || '', q: $('tf-q').value.trim(), dept: dp });
           App.setRoute(keep.endsWith('?') ? '#/teachers' : keep);
-          const list = staff.filter((u) => inRole(u, r) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
+          const deptOk = (u) => { if (!dp || !Store.deptMap) return true; const d = Store.deptMap.get(u.id); return dp === '-' ? !d : d === dp; };
+          const list = staff.filter((u) => inRole(u, r) && deptOk(u) && (!t || (u.name || '').toLowerCase().includes(t) || (u.email || '').toLowerCase().includes(t)));
           if (r === 'dup') list.sort((a, b) => keyOf(a).localeCompare(keyOf(b), 'th') || (a.role === 'pending') - (b.role === 'pending'));
           if (g) {
             // chosen grade: homeroom teachers of that grade by room, then grade heads of it; others are left out
@@ -634,7 +637,7 @@
           UI.refreshIcons();
         };
         const bar = () => { $('tf-bulk').hidden = !picked.size; $('tf-n').textContent = `เลือก ${picked.size} คน`; };
-        ['tf-q', 'tf-role', 'tf-grade'].forEach((id) => $(id).addEventListener('input', draw));
+        ['tf-q', 'tf-role', 'tf-grade', 'tf-dept'].forEach((id) => $(id).addEventListener('input', draw));
         $('tf-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rt]'); if (!b) return; $('tf-role').value = b.dataset.rt; draw(); });
         $('tf-out').addEventListener('change', (e) => {
           const t = e.target;

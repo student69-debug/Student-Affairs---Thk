@@ -2040,6 +2040,7 @@ const tests = {
     Store.deptMap = new Map([['a', 'คณิต <b>']]);
     const ut = ctx.Pages.usersTable([{ id: 'a', role: 'teacher', name: 'ก', email: 'a@x' }], true);
     assert.match(ut, /dept-line[^]*คณิต &lt;b&gt;/); assert.doesNotMatch(ut, /คณิต <b>/); Store.deptMap = null;
+    assert.match(read('../js/pages.js'), /id="tf-dept"/); assert.match(read('../js/pages.js'), /dp === '-' \? !d : d === dp/);
     // middle name and a name the admin linked (profiles.aka) count as registered, shown apart with the reason
     Store.data.students = [{ id: '10001', grade: 2, room: 7, status: 'studying', advisor: 'นางสาวสุวรรณรัตน์ จันทร์อิ่ม, นางมาลี ชื่อเดิม, นายไม่มี บัญชีเลย' }];
     Store.data.users = [{ id: 'a', role: 'teacher', name: 'นางสาวสุวรรณรัตน์ กลาง จันทร์อิ่ม' }, { id: 'b', role: 'teacher', name: 'นางมาลี นามสกุลใหม่', aka: ['นางมาลี ชื่อเดิม'] }];
