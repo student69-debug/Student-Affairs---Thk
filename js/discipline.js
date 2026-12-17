@@ -38,7 +38,7 @@
   const decOf = (c, sid) => ((c.decisions || []).find((d) => d.student_id === sid) || {}).decision || '';
   const failed = (c) => (c.status === 'draft' ? [] : c.results || []).filter((r) => stateOf(r) === 'fail').map((r) => ({ studentId: r.student_id, topics: Object.keys(r.r).filter((k) => r.r[k] === 'fail'), note: r.note || '', decision: decOf(c, r.student_id), check: c, day: c.day, at: c.at, term: c.term }));
   const roomStudents = (c) => {
-    const st = Store.activeStudents().filter((s) => s.grade === Number(c.grade) && s.room === Number(c.room));
+    const st = Store.discStudents().filter((s) => s.grade === Number(c.grade) && s.room === Number(c.room));
     (c.results || []).forEach((r) => { const s = Store.student(r.student_id); if (s && !st.includes(s)) st.push(s); }); // left the room since
     return st.sort((a, b) => a.no - b.no);
   };
@@ -55,13 +55,17 @@
   const editable = (grade, rm, day) => rooms().some(([g, r]) => g === Number(grade) && r === Number(rm)) && day >= new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10) && day <= today();
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
   // grade heads / deputies of the check's grade and admins decide (discipline_review checks the same)
-  const canReview = (x) => !!x.status && x.status !== 'draft' && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))));
+  const canReview = (x) => !!x.status && x.status !== 'draft' && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))) || Store.discOk('disc_review', x.grade));
   // rooms this person may inspect: homeroom teachers their own rooms, everyone else every room
   function rooms() {
     const own = Store.myRooms().map((t) => [Number(t.grade), Number(t.room)]);
-    if (Store.user().role === 'teacher') return own;
     const set = new Map();
     own.forEach(([g, r]) => set.set(g * 100 + r, [g, r]));
+    if (Store.user().role === 'teacher') { // + rooms of the grades the admin opened with the ผู้ตรวจระเบียบ switch
+      if (!Store.discOk('disc_check')) return own;
+      Store.discStudents().forEach((s) => { if (Store.discOk('disc_check', s.grade)) set.set(s.grade * 100 + s.room, [s.grade, s.room]); });
+      return [...set.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    }
     Store.activeStudents().forEach((s) => set.set(s.grade * 100 + s.room, [s.grade, s.room]));
     return [...set.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
@@ -278,7 +282,7 @@
     // the grade head chooses warn / deduct for every student who failed (no points are taken)
     openReview(id) {
       const c = all().find((x) => x.id === id);
-      if (!c || !canReview(c)) { toast('ตรวจสอบได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ หรือผู้ดูแล'); return; }
+      if (!c || !canReview(c)) { toast('ตรวจสอบได้เฉพาะหัวหน้าระดับ / รองหัวหน้าระดับของระดับนี้ ผู้ตรวจสอบผลที่ผู้ดูแลตั้ง หรือผู้ดูแล'); return; }
       const fs = failed(c), n = counts(c), ab = absentOf(c);
       const rf = dialog({ title: `ตรวจสอบผลตรวจระเบียบ ${room(c)} · ${fmtDate(c.day)}`, size: 'lg', accent: true, undo: false, submitLabel: 'ยืนยันผลตรวจสอบ', submitClass: 'accent',
         body: `<div class="form-grid">
@@ -346,7 +350,7 @@
     },
     page(q) {
       const base = '#/apps/discipline';
-      const reviewer = Store.isAdmin() || Store.user().role === 'grade_head';
+      const reviewer = Store.isAdmin() || Store.user().role === 'grade_head' || Store.discOk('disc_review');
       const tab = q.tab || (reviewer ? 'review' : 'room'); // grade heads / admins open on รอตรวจสอบ (user, 3 Dec 2026)
       const month = monthOf(q), mq = q.from || q.to ? { from: q.from, to: q.to } : { month };
       const cur = this.filter(mq), f = cur.fs, wait = this.forMe();
@@ -362,7 +366,7 @@
       const tabs = Apps.tabsBar([...(reviewer ? [reviewTab] : []), ['room', 'ตรวจห้อง'], ['people', 'นักเรียนที่ไม่ผ่าน']], tab, base);
       const out = (html, after) => ({ title: this.name, html: cards + search + tabs + html, after: () => { bindS(); if (after) after(); } });
       if (tab === 'trash') return out(Apps.trashView('discipline', 'ผลตรวจระเบียบวินัย'));
-      const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role === 'teacher' ? 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา' : 'คุณตรวจได้ทุกห้อง'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · แก้ไขได้ภายใน 60 วัน (กดรูปดินสอ) ถ้าหัวหน้าระดับยืนยันแล้ว ผลจะกลับไปให้ตรวจสอบใหม่</span></div>`;
+      const scope = `<div class="notice">${icon('shield-check', 'i16')}<span>${Store.user().role !== 'teacher' ? 'คุณตรวจได้ทุกห้อง' : Store.discOk('disc_check') ? 'คุณตรวจได้ห้องที่ปรึกษา และทุกห้องของระดับที่ผู้ดูแลเปิดให้' : 'คุณตรวจและเห็นผลได้เฉพาะห้องที่ปรึกษา'} · ห้องละ 1 ครั้งต่อวัน · ส่งแล้วหัวหน้าระดับ / รองหัวหน้าระดับเลือกตักเตือนหรือตัดคะแนน (ไม่หักคะแนนพฤติกรรม) · แก้ไขได้ภายใน 60 วัน (กดรูปดินสอ) ถ้าหัวหน้าระดับยืนยันแล้ว ผลจะกลับไปให้ตรวจสอบใหม่</span></div>`;
       if (tab === 'review') {
         const done = all().filter((c) => c.status === 'reviewed' && canReview(c)).sort(byDay).slice(0, 50);
         return out(`<div class="card" id="dc-review"><div class="card-head"><h3>รอคุณตรวจสอบ</h3><span class="muted small">${wait.length} ห้อง</span></div>${this.checksTable(wait.sort(byDay))}</div>

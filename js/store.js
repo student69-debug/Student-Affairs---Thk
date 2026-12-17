@@ -1016,6 +1016,9 @@
     // ครูให้คำปรึกษา (user, 27 Nov 2026): a teacher the admin chose works the counselling app for every grade (database: private.counsel_staff)
     counselStaff() { return this.profile.role === 'teacher' && !!(this.profile.apps && this.profile.apps.counsel_staff === true) && this.appOk('counsel'); },
     // grades chosen by the admin (empty = every grade); the database applies the same rule (private.counsel_student_ok)
+    // ตรวจระเบียบวินัย fine rights (17 Dec 2026): disc_check / disc_review switches + optional grades (none = every grade); the DB checks the same (private.disc_grade_ok)
+    discOk(key, g) { const a = this.profile.apps || {}; if (a[key] !== true || !this.appOk('discipline')) return false; const l = Array.isArray(a[key + '_grades']) ? a[key + '_grades'].map(Number) : []; return g == null || !l.length || l.includes(Number(g)); },
+    discStudents() { return this.profile.role === 'teacher' && this.discOk('disc_check') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || s.taught || this.discOk('disc_check', s.grade))) : this.activeStudents(); },
     counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []; },
     counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && (!g.length || g.includes(Number(s.grade)))); },
     // whose allergies / chronic illness this person may read, and may edit (both enforced in the database)
