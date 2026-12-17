@@ -1297,6 +1297,14 @@ const tests = {
     assert.equal(R.done.length, 1); assert.equal(R.people.length, 4); assert.equal(R.people.find((p) => p.n === 'ครู <b>').absent, 1);
     const rh = F.reportHtml('2026-12-07', '2026-12-08', 2);
     assert.doesNotMatch(rh, /ครู <b>/); assert.match(rh, /ไม่มา: ครู &lt;b&gt;/); assert.match(rh, /ม\.2\/&lt;i&gt;3/);
+    // heads apart (17 Dec 2026): h stamped by flag_save → own table in the summary and the report, marked in the daily names
+    F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: [...ent, { u: 'hh', n: 'หัวหน้า <i>', s: 'absent', h: true }], by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
+    const dh = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
+    assert.match(dh, /fg-grp">ครูที่ปรึกษา <span class="muted small">4 คน/); assert.match(dh, /fg-grp">หัวหน้าระดับ \/ รองหัวหน้าระดับ <span class="muted small">1 คน · มา 0%/); assert.doesNotMatch(dh, /หัวหน้า <i>/);
+    const rh2 = F.reportHtml('2026-12-07', '2026-12-08', 2);
+    assert.match(rh2, /2\.1 ครูที่ปรึกษา \(4 คน\)/); assert.match(rh2, /2\.2 หัวหน้าระดับ \/ รองหัวหน้าระดับ \(1 คน\)/); assert.match(rh2, /หัวหน้า &lt;i&gt; \(หัวหน้าระดับ\)/);
+    assert.match(rh2, /ครูที่ปรึกษา มา 25% · หัวหน้าระดับ \/ รองหัวหน้าระดับ มา 0%/);
+    F.set([{ id: '1', day: '2026-12-07', grade: 2, entries: ent, by_name: 'หัวหน้า', updated_at: '2026-12-07T01:00:00Z' }]);
     const all = F.reportAll('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
     assert.equal(all.grades.length, 6); assert.equal(all.people.length, 4); assert.equal(all.grades[1].done.length, 1); assert.equal(all.grades[0].miss.length, 0); assert.equal(all.grades[0].hol.length, 2, 'ม.1 did not check = holiday for ม.1, even on a day ม.2 checked (16 Dec 2026)');
     const wh = F.reportHtml('2026-12-07', '2026-12-08', [1, 2, 3, 4, 5, 6]);
