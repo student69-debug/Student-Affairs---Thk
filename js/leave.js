@@ -8,7 +8,7 @@
   const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? d.replace(/(...)(...)(....)/, '$1-$2-$3') : String(p || ''); };
   // copying a phone into the registry: admins, and grade heads / deputies of the student's own grade (row level security on students says the same)
   // 4 Dec 2026: the homeroom teacher of the room too (database: leave_phone_to_registry checks again)
-  const canPhone = (s) => !!s && (Store.isAdmin() || Store.homeroomOf(s) || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(s.grade))));
+  const canPhone = (s) => !!s && (Store.isAdmin() || Store.homeroomOf(s) || (Store.headRole() && Store.myGrades().includes(Number(s.grade))));
   const D = () => Store.data;
   const all = () => D().leave || [];
   const picked = new Set(); // ticked requests (admin: delete many at once, 2 Dec 2026)
@@ -31,7 +31,7 @@
   const gradeOf = (x) => { const s = x && Store.student(x.studentId); return s ? Number(s.grade) : null; };
   // + the fine-rights switches of 17 Dec 2026 (leave_step1 / leave_step2 / leave_gate, per grade; the database checks the same)
   const headOf = (x) => Store.isAdmin() || ['grade_head', 'inspector'].includes(role()) || (gradeOf(x) != null && Store.dutyOk('leave_step2', gradeOf(x))); // + สารวัตรนักเรียน standing in for any grade (27 Nov 2026)
-  const ownHead = (s) => !!s && role() === 'grade_head' && Store.myGrades().includes(Number(s.grade));
+  const ownHead = (s) => !!s && Store.headRole() && Store.myGrades().includes(Number(s.grade));
   // any grade head / deputy may stand in for the homeroom teacher (user, 9 Dec 2026); another grade's head always gives a reason
   const step1 = (x) => { const s = Store.student(x.studentId); return !!s && (Store.homeroomOf(s) || role() === 'grade_head' || Store.dutyOk('leave_step1', s.grade)); };
   const standIn = (x) => { const s = Store.student(x.studentId); return !!s && !Store.homeroomOf(s) && (role() === 'grade_head' || Store.dutyOk('leave_step1', s.grade)); };

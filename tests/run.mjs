@@ -2020,6 +2020,17 @@ const tests = {
     assert.match(read('../index.html'), /<a href="\.\.\/TK-Life\/" title=[^>]*><i data-lucide="house"><\/i><span>หน้าแรก<\/span><\/a>/);
     assert.match(read('main.js'), /<a href="\.\.\/TK-Life\/" class="nav-hub">\$\{icon\('arrow-left'\)\}<span>กลับไปหน้าเลือกฝ่าย<\/span><\/a>/);
   },
+  'extra duties (17 Dec 2026): admin / inspector / counselor with grades in teacher_grades count as head of those grades; a teacher never': () => {
+    const keepP = Store.profile, keepG = Store.data.teacherGrades, keepR = Store.data.teacherRooms;
+    Store.data.teacherRooms = []; Store.data.teacherGrades = [{ userId: 'i', grade: 4 }, { userId: 't', grade: 5 }];
+    Store.profile = { id: 'i', role: 'inspector', name: 'x' };
+    assert.ok(Store.headRole()); assert.ok(Store.canPhoto({ grade: 4, room: 1 })); assert.ok(!Store.canPhoto({ grade: 3, room: 1 }));
+    Store.profile = { id: 't', role: 'teacher', name: 'x' };
+    assert.ok(!Store.headRole(), 'a leftover grade row of a teacher is not a head duty'); assert.ok(!Store.canPhoto({ grade: 5, room: 1 }));
+    const src = read('../js/pages.js');
+    assert.match(src, /หน้าที่เสริม: หัวหน้า \/ รองหัวหน้าระดับ/); assert.match(src, /r === 'grade_head' && LEAD\.includes\(u\.role\)/);
+    Store.profile = keepP; Store.data.teacherGrades = keepG; Store.data.teacherRooms = keepR;
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

@@ -1046,11 +1046,14 @@
     seesAll() { const r = this.profile && this.profile.role; return r === 'admin' || r === 'counselor'; },
     // reads every student in full (since 26 Nov 2026 grade heads too); writing is still limited, see canWrite
     readsAll() { const r = this.profile && this.profile.role; return r === 'admin' || r === 'counselor' || r === 'grade_head' || r === 'executive'; },
+    // head duty (teacher_grades) counts for grade heads and, as an extra duty, admin / inspector / counselor (17 Dec 2026; DB private.head_role)
+    headRole() { return ['grade_head', 'admin', 'inspector', 'counselor'].includes(this.profile && this.profile.role); },
     readOnly() { return !!(this.profile && this.profile.role === 'executive'); }, // ผู้บริหาร: reads all, the database refuses every write
     // may add records with personal data for this student (care, health…): grade heads only in their own grades or homeroom (the database checks again)
     canWrite(s) {
       if (!s || !this.profile) return false;
       if (this.seesAll()) return true;
+      if (this.headRole() && this.myGrades().includes(Number(s.grade))) return true;
       if (this.profile.role === 'grade_head') return this.myGrades().includes(Number(s.grade)) || this.homeroomOf(s);
       return !!s.mine;
     },
@@ -1060,7 +1063,7 @@
     canPhoto(s) {
       if (!s || !this.profile) return false;
       if (this.isAdmin()) return true;
-      if (this.profile.role === 'grade_head' && this.myGrades().includes(Number(s.grade))) return true;
+      if (this.headRole() && this.myGrades().includes(Number(s.grade))) return true;
       return this.homeroomOf(s);
     },
     homeroomOf(s) { return this.myRooms().some((t) => Number(t.grade) === Number(s.grade) && Number(t.room) === Number(s.room)); },

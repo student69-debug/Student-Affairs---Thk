@@ -13,7 +13,7 @@
   const me = () => (Store.user() || {}).id;
   const canFile = () => ['admin', 'grade_head', 'inspector'].includes(role()) || Store.dutyOk('beh_record');
   // mirrors pk04_task_review (buttons only)
-  const canReview = (sid) => { const s = Store.student(sid); return Store.isAdmin() || (role() === 'grade_head' && !!s && Store.myGrades().includes(Number(s.grade))) || (!!s && Store.dutyOk('beh_task', s.grade)); };
+  const canReview = (sid) => { const s = Store.student(sid); return Store.isAdmin() || (Store.headRole() && !!s && Store.myGrades().includes(Number(s.grade))) || (!!s && Store.dutyOk('beh_task', s.grade)); };
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   let list = [], tasks = [], waiting = [], loaded = false;
 

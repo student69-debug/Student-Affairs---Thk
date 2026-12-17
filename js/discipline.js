@@ -55,7 +55,7 @@
   const editable = (grade, rm, day) => rooms().some(([g, r]) => g === Number(grade) && r === Number(rm)) && day >= new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10) && day <= today();
   const canDel = (x) => Store.isAdmin() || x.byUser === Store.user().id;
   // grade heads / deputies of the check's grade and admins decide (discipline_review checks the same)
-  const canReview = (x) => !!x.status && x.status !== 'draft' && (Store.isAdmin() || (Store.user().role === 'grade_head' && Store.myGrades().includes(Number(x.grade))) || Store.discOk('disc_review', x.grade));
+  const canReview = (x) => !!x.status && x.status !== 'draft' && (Store.isAdmin() || (Store.headRole() && Store.myGrades().includes(Number(x.grade))) || Store.discOk('disc_review', x.grade));
   // rooms this person may inspect: homeroom teachers their own rooms, everyone else every room
   function rooms() {
     const own = Store.myRooms().map((t) => [Number(t.grade), Number(t.room)]);

@@ -25,7 +25,7 @@
   }
   // mirrors the database (buttons only; inquiry_action decides)
   const mine = (x) => x.by_user === me() || Store.isAdmin();
-  const ownHead = (x) => { const s = Store.student(x.student_id); return (role() === 'grade_head' && !!s && Store.myGrades().includes(Number(s.grade))) || (!!s && Store.dutyOk('beh_head', s.grade)); };
+  const ownHead = (x) => { const s = Store.student(x.student_id); return (Store.headRole() && !!s && Store.myGrades().includes(Number(s.grade))) || (!!s && Store.dutyOk('beh_head', s.grade)); };
   const canHead = (x) => (Store.isAdmin() || role() === 'grade_head' || ownHead(x)) && x.investigator_by !== me();
   function waitsOnMe(x) {
     if (x.status === 'opinion') return x.by_user === me();
