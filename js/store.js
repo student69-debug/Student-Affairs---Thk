@@ -1019,7 +1019,12 @@
     // ตรวจระเบียบวินัย fine rights (17 Dec 2026): disc_check / disc_review switches + optional grades (none = every grade); the DB checks the same (private.disc_grade_ok)
     discOk(key, g) { return this.dutyOk(key, g); },
     // fine-rights switches (17 Dec 2026): disc_check / disc_review (discipline), beh_record / beh_task / beh_head (behavior); the DB checks the same
-    dutyOk(key, g) { const a = (this.profile && this.profile.apps) || {}; if (a[key] !== true || !this.appOk(key.startsWith('beh_') ? 'behavior' : 'discipline')) return false; const l = Array.isArray(a[key + '_grades']) ? a[key + '_grades'].map(Number) : []; return g == null || !l.length || l.includes(Number(g)); },
+    dutyOk(key, g) { const a = (this.profile && this.profile.apps) || {}; if (a[key] !== true || !this.appOk(key.startsWith('beh_') ? 'behavior' : key.startsWith('leave_') ? 'leave' : 'discipline')) return false; const l = Array.isArray(a[key + '_grades']) ? a[key + '_grades'].map(Number) : []; return g == null || !l.length || l.includes(Number(g)); },
+    // กลุ่มสาระ per account from THK-Academic's ss_people (user_id, dept; staff read); a Map, cached for the page; failure = empty
+    staffDepts() {
+      if (!this._depts) this._depts = sb.from('ss_people').select('user_id,dept').then((r) => new Map((r.data || []).filter((x) => x.dept).map((x) => [x.user_id, x.dept])), () => new Map());
+      return this._depts;
+    },
     // students a teacher with the ผู้บันทึกพฤติกรรม switch may pick (own + the switch's grades); null = the normal list
     behPick() { return this.profile.role === 'teacher' && this.dutyOk('beh_record') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || this.dutyOk('beh_record', s.grade))) : null; },
     discStudents() { return this.profile.role === 'teacher' && this.discOk('disc_check') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || s.taught || this.discOk('disc_check', s.grade))) : this.activeStudents(); },

@@ -28,22 +28,24 @@
   // step 2 = a grade head / deputy of ANY grade (they may be teaching) or the head of student affairs, never the person who gave step 1;
   // the gate = ฝ่ายปกครอง or any grade head / deputy (user, 27 Nov 2026)
   const role = () => Store.user().role;
-  const headOf = () => Store.isAdmin() || ['grade_head', 'inspector'].includes(role()); // + สารวัตรนักเรียน standing in for any grade (27 Nov 2026)
+  const gradeOf = (x) => { const s = x && Store.student(x.studentId); return s ? Number(s.grade) : null; };
+  // + the fine-rights switches of 17 Dec 2026 (leave_step1 / leave_step2 / leave_gate, per grade; the database checks the same)
+  const headOf = (x) => Store.isAdmin() || ['grade_head', 'inspector'].includes(role()) || (gradeOf(x) != null && Store.dutyOk('leave_step2', gradeOf(x))); // + สารวัตรนักเรียน standing in for any grade (27 Nov 2026)
   const ownHead = (s) => !!s && role() === 'grade_head' && Store.myGrades().includes(Number(s.grade));
   // any grade head / deputy may stand in for the homeroom teacher (user, 9 Dec 2026); another grade's head always gives a reason
-  const step1 = (x) => { const s = Store.student(x.studentId); return !!s && (Store.homeroomOf(s) || role() === 'grade_head'); };
-  const standIn = (x) => { const s = Store.student(x.studentId); return !!s && !Store.homeroomOf(s) && role() === 'grade_head'; };
+  const step1 = (x) => { const s = Store.student(x.studentId); return !!s && (Store.homeroomOf(s) || role() === 'grade_head' || Store.dutyOk('leave_step1', s.grade)); };
+  const standIn = (x) => { const s = Store.student(x.studentId); return !!s && !Store.homeroomOf(s) && (role() === 'grade_head' || Store.dutyOk('leave_step1', s.grade)); };
   const head2 = (x) => headOf(x) && x.advisorBy !== Store.user().id;
-  const step2 = () => Store.isAdmin() || ['inspector', 'grade_head'].includes(role());
+  const step2 = (x) => Store.isAdmin() || ['inspector', 'grade_head'].includes(role()) || (gradeOf(x) != null && Store.dutyOk('leave_gate', gradeOf(x)));
   // who is waited on (for the reminder): the homeroom teacher (or the grade head when the room has one listed advisor),
   // then the grade head / head of student affairs, then the gate for approved passes
   const advisorsOf = (s) => new Set(String((s && s.advisor) || '').split(/\s*[,/]\s*/).map((t) => t.trim()).filter(Boolean)).size;
   function waitsOnMe(x) {
     const s = Store.student(x.studentId);
-    if (x.status === 'pending') return !!s && (Store.homeroomOf(s) || (ownHead(s) && advisorsOf(s) <= 1));
+    if (x.status === 'pending') return !!s && (Store.homeroomOf(s) || (ownHead(s) && advisorsOf(s) <= 1) || Store.dutyOk('leave_step1', s.grade));
     // any grade head may give step 2, but the reminder goes to the heads of the student's own grade (and admins)
-    if (x.status === 'advisor_ok') return head2(x) && (ownHead(s) || Store.isAdmin());
-    if (x.status === 'approved' || (x.status === 'out' && x.returns !== false)) return role() === 'inspector';
+    if (x.status === 'advisor_ok') return head2(x) && (ownHead(s) || Store.isAdmin() || (!!s && Store.dutyOk('leave_step2', s.grade)));
+    if (x.status === 'approved' || (x.status === 'out' && x.returns !== false)) return role() === 'inspector' || (!!s && Store.dutyOk('leave_gate', s.grade));
     return false;
   }
   const OPEN = ['pending', 'advisor_ok', 'approved', 'out'];
@@ -54,8 +56,8 @@
   function signsHtml(x) {
     const sub = standInDone(x);
     const one = (path, name, who) => (path ? `<div class="lv-sign" title="${esc(who + ' · ' + (name || ''))}"><img data-lv-sign="${esc(path)}" alt="ลายมือชื่อ ${esc(name || '')}"><span>${esc(who)}</span></div>` : '');
-    const ins = (x.log || []).some((l) => l.action === 'approve2' && l.role === 'inspector');
-    const h = one(x.parentSign, x.pickupName, 'ผู้ปกครอง') + one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : 'หัวหน้าระดับ');
+    const a2 = (x.log || []).find((l) => l.action === 'approve2'), ins = !!a2 && a2.role === 'inspector', sub2 = !!a2 && !!a2.role && !['inspector', 'grade_head', 'admin'].includes(a2.role);
+    const h = one(x.parentSign, x.pickupName, 'ผู้ปกครอง') + one(x.advisorSign, x.advisorName, sub ? 'แทนครูที่ปรึกษา' : 'ครูที่ปรึกษา') + one(x.approveSign, x.approveName, ins ? 'สารวัตร (แทนหัวหน้าระดับ)' : sub2 ? 'แทนหัวหน้าระดับ' : 'หัวหน้าระดับ');
     return h ? `<div class="lv-signs">${h}</div>` : '';
   }
   // the photo of who picks up, taken by the student when filing (user, 4 Dec 2026)
@@ -83,10 +85,10 @@
     const b = (a, l, cls = 'secondary', ic = 'check') => `<button class="btn ${cls} sm" data-action="leave-act" data-act="${a}" data-id="${esc(x.id)}">${icon(ic, 'i16')}${l}</button>`;
     const out = [];
     if (x.status === 'pending' && step1(x)) out.push(b('approve1', standIn(x) ? 'เห็นควรอนุญาต (แทนครูที่ปรึกษา)' : 'เห็นควรอนุญาต', 'primary'));
-    if (x.status === 'advisor_ok' && head2(x)) out.push(b('approve2', role() === 'inspector' ? 'อนุญาต (แทนหัวหน้าระดับ)' : 'อนุญาต (หัวหน้าระดับ)', 'primary'));
+    if (x.status === 'advisor_ok' && head2(x)) out.push(b('approve2', role() === 'inspector' || (role() !== 'grade_head' && !Store.isAdmin()) ? 'อนุญาต (แทนหัวหน้าระดับ)' : 'อนุญาต (หัวหน้าระดับ)', 'primary'));
     if ((x.status === 'pending' && step1(x)) || (x.status === 'advisor_ok' && head2(x))) out.push(b('reject', 'ไม่อนุญาต', 'ghost', 'x'));
-    if (x.status === 'approved' && step2()) out.push(b('out', 'บันทึกออก', 'accent', 'log-out'));
-    if (x.status === 'out' && step2() && x.returns !== false) out.push(b('back', 'บันทึกกลับ', 'secondary', 'log-in'));
+    if (x.status === 'approved' && step2(x)) out.push(b('out', 'บันทึกออก', 'accent', 'log-out'));
+    if (x.status === 'out' && step2(x) && x.returns !== false) out.push(b('back', 'บันทึกกลับ', 'secondary', 'log-in'));
     if (['pending', 'advisor_ok', 'approved'].includes(x.status) && (x.byUser === Store.user().id || Store.isAdmin())) out.push(b('cancel', 'ยกเลิก', 'ghost', 'ban'));
     return out.join('');
   }
@@ -182,7 +184,7 @@
           <td class="small">${esc(PICKUP[x.pickup] || '')}${x.pickupName ? `<div class="muted">${esc(x.pickupName)}${x.pickupRelation ? ' (' + esc(x.pickupRelation) + ')' : ''}</div>` : ''}${this.phoneHtml(x, true)}</td>
           <td>${badge(x.status)}${(x.photos || []).length ? ` <span class="muted small">${icon('camera', 'i16')}${x.photos.length}</span>` : ''}${signsHtml(x)}</td>
           <td class="small">${x.outAt ? 'ออก ' + time(x.outAt) : '—'}${x.backAt ? '<br>กลับ ' + time(x.backAt) : x.status === 'out' && x.returns === false ? '<br><span class="muted">กลับบ้าน</span>' : ''}</td>
-          <td class="no-print" style="text-align:right;white-space:nowrap"><div class="actions" style="justify-content:flex-end">${actions(x)}<button class="icon-btn" title="ดูรายละเอียด / รูปถ่าย" data-action="leave-view" data-id="${esc(x.id)}">${icon('eye', 'i16')}</button>${Apps.reportBtn('leave', 'pass', x.id)}${window.Docs && ['approved', 'out', 'returned'].includes(x.status) && (step2() || Store.isAdmin()) ? Docs.button('leave', x.id) : ''}${(Store.isAdmin() || x.byUser === Store.user().id) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="leave-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></td></tr>`).join('')}
+          <td class="no-print" style="text-align:right;white-space:nowrap"><div class="actions" style="justify-content:flex-end">${actions(x)}<button class="icon-btn" title="ดูรายละเอียด / รูปถ่าย" data-action="leave-view" data-id="${esc(x.id)}">${icon('eye', 'i16')}</button>${Apps.reportBtn('leave', 'pass', x.id)}${window.Docs && ['approved', 'out', 'returned'].includes(x.status) && (step2(x) || Store.isAdmin()) ? Docs.button('leave', x.id) : ''}${(Store.isAdmin() || x.byUser === Store.user().id) ? `<button class="icon-btn" title="ลบ (เก็บไว้ 30 วัน)" data-action="leave-del" data-id="${esc(x.id)}">${icon('trash-2', 'i16')}</button>` : ''}</div></td></tr>`).join('')}
         </tbody></table></div>`;
     },
     // แบบ ปค.22: two identical halves (for the gate guard / for the parent), filled from the request and its approvals
@@ -303,7 +305,7 @@ ${this.phoneHtml(x, false)}${pickupPicHtml(x)}
       const r = this.report('detail', id);
       const d = dialog({ title: 'คำขอออกนอกโรงเรียน', size: 'lg', footer: `<button type="button" class="btn ghost" data-close>ปิด</button>`,
         body: `${Apps.reportSheet(r)}${(x.photos || []).length ? `<h3 style="margin:12px 0 6px">รูปถ่าย</h3><div class="ph-view">${x.photos.map((p) => `<a target="_blank" rel="noopener" data-lv-link="${esc(p)}"><img alt="รูปประกอบ" data-lv="${esc(p)}"></a>`).join('')}</div><div class="muted small">ลิงก์ใช้ได้ 1 ชั่วโมง · ห้ามส่งต่อ</div>` : ''}
-          ${OPEN.includes(x.status) && (x.byUser === Store.user().id || step1(x) || step2()) && (x.photos || []).length < 5 ? `<div class="field"><label>เพิ่มรูปถ่าย</label><input class="input" type="file" id="lv-add" accept="image/*" multiple style="padding-top:6px"></div>` : ''}` });
+          ${OPEN.includes(x.status) && (x.byUser === Store.user().id || step1(x) || step2(x)) && (x.photos || []).length < 5 ? `<div class="field"><label>เพิ่มรูปถ่าย</label><input class="input" type="file" id="lv-add" accept="image/*" multiple style="padding-top:6px"></div>` : ''}` });
       if ((x.photos || []).length) {
         const urls = await Store.leaveUrls(x.photos);
         d.form.querySelectorAll('[data-lv]').forEach((img) => { const u = urls.get(img.dataset.lv); if (u) { img.src = u; img.parentElement.href = u; } });

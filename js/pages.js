@@ -1137,7 +1137,7 @@
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
     if (u.role === 'pending' || u.role === 'intern') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
-    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}${u.apps && u.apps.disc_check === true ? '<span class="badge b-navy">ผู้ตรวจระเบียบ</span>' : ''}${u.apps && u.apps.disc_review === true ? '<span class="badge b-navy">ผู้ตรวจสอบผลระเบียบ</span>' : ''}${u.apps && u.apps.beh_record === true ? '<span class="badge b-navy">ผู้บันทึกพฤติกรรม</span>' : ''}${u.apps && u.apps.beh_task === true ? '<span class="badge b-navy">ผู้อนุมัติ ปค.04</span>' : ''}${u.apps && u.apps.beh_head === true ? '<span class="badge b-navy">ผู้ลงนาม ปค.03</span>' : ''}
+    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}${Object.entries(FINE_BADGE).filter(([k]) => u.apps && u.apps[k] === true).map(([, t]) => `<span class="badge b-navy">${esc(t)}</span>`).join('')}
       ${admin ? `<button class="icon-btn" title="กำหนดแอปที่ใช้ได้" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
   }
   // grades a counselling teacher handles (user, 27 Nov 2026); none = every grade
@@ -1173,7 +1173,7 @@
       onSubmit: async (v) => {
         const apps = {};
         Apps.all.forEach((a) => { if (!v['app_' + a.id]) apps[a.id] = false; });
-        ['disc_check', 'disc_review', 'disc_check_grades', 'disc_review_grades', 'beh_record', 'beh_task', 'beh_head', 'beh_record_grades', 'beh_task_grades', 'beh_head_grades'].forEach((k) => { if (cur[k] !== undefined) apps[k] = cur[k]; }); // set in the app's own "สิทธิ์ครูในแอปนี้" (17 Dec 2026)
+        FINE_KEYS.forEach((k) => { if (cur[k] !== undefined) apps[k] = cur[k]; }); // set in the app's own "สิทธิ์ครูในแอปนี้" (17 Dec 2026)
         if (v.nurse_staff) apps.nurse_staff = true;
         if (v.affairs_head) apps.affairs_head = true;
         if (v.deputy_director) apps.deputy_director = true;
@@ -1403,9 +1403,14 @@
     // user, 17 Dec 2026 (approved proposal): DB checks in private.duty_grades / beh_student_ok; grades none = every grade
     behavior: [['beh_record', 'ผู้บันทึกพฤติกรรม', 'บันทึก ตัด / คืนคะแนน และกรอก ปค.04 ให้นักเรียนในระดับที่เลือก', false, 'beh_record_grades'], ['beh_task', 'ผู้อนุมัติรายงานตัว / บำเพ็ญประโยชน์ (ปค.04)', 'อนุมัติรูปที่นักเรียนส่งในระดับที่เลือก และได้รับแจ้งเตือน', false, 'beh_task_grades'], ['beh_head', 'ผู้ลงนาม ปค.03 แทนหัวหน้าระดับ', 'ลงนามขั้นหัวหน้าระดับ (ตัดคะแนน) ในระดับที่เลือก ไม่ใช่เคสที่ตัวเองสอบสวน', false, 'beh_head_grades'], ...POSTS.map(([k, t, s]) => [k, t, s + ' ปค.03'])],
     cert: [['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'รับคำร้องและรูปถ่าย พิมพ์หนังสือรับรอง'], ...POSTS.map(([k, t, s]) => [k, t, s + ' ปค.13'])],
+    // user, 17 Dec 2026 (approved proposal): DB checks in leave_step1 / leave_head / leave_action (gate) via private.beh_student_ok
+    leave: [['leave_step1', 'ผู้อนุมัติขั้นที่ 1 (แทนครูที่ปรึกษา)', 'เห็นควรอนุญาตให้นักเรียนในระดับที่เลือก (ต้องใส่เหตุผลที่อนุมัติแทน) และได้รับแจ้งเตือนคำขอใหม่', false, 'leave_step1_grades'], ['leave_step2', 'ผู้อนุมัติขั้นที่ 2 (แทนหัวหน้าระดับ)', 'อนุญาตให้นักเรียนในระดับที่เลือก (ต้องคนละคนกับขั้นที่ 1) และได้รับแจ้งเตือน', false, 'leave_step2_grades'], ['leave_gate', 'ผู้บันทึกออก / กลับที่ประตู', 'บันทึกออกและกลับของนักเรียนในระดับที่เลือก และได้รับแจ้งเตือนเมื่ออนุญาตครบ', false, 'leave_gate_grades']],
     cctv: [['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'แนบภาพและอนุมัติคำร้องของครูทุกคน']],
     lost: [['lost_staff', 'เจ้าหน้าที่ของหาย', 'รับของที่นักเรียนนำมาส่ง และบันทึกการคืนของ']],
   };
+  // switches set only in the app's own "สิทธิ์ครูในแอปนี้" (with their grade lists): the ทะเบียนครู dialog keeps them on save
+  const FINE_KEYS = ['discipline', 'behavior', 'leave'].flatMap((a) => APP_DUTIES[a].filter((d) => d[4] && d[0] !== 'counsel_staff').flatMap((d) => [d[0], d[4]]));
+  const FINE_BADGE = { disc_check: 'ผู้ตรวจระเบียบ', disc_review: 'ผู้ตรวจสอบผลระเบียบ', beh_record: 'ผู้บันทึกพฤติกรรม', beh_task: 'ผู้อนุมัติ ปค.04', beh_head: 'ผู้ลงนาม ปค.03', leave_step1: 'อนุมัติออก ขั้น 1', leave_step2: 'อนุมัติออก ขั้น 2', leave_gate: 'บันทึกออกที่ประตู' };
   const PERM_MAX = 40;
   function appPermsDialog(appId) {
     const app = Apps.all.find((a) => a.id === appId);
@@ -1417,24 +1422,26 @@
       const a = u.apps || {}, admin = u.role === 'admin';
       const ds = duties.filter((d) => !d[3] || u.role === 'teacher');
       return `<div class="list-row ap-row" data-u="${esc(u.id)}" style="flex-wrap:wrap">${UI.staffAvatar(u.id, u.name, 'sm')}
-        <div class="grow" style="min-width:150px"><div class="t">${esc(u.name || u.email)}</div><div class="s">${esc(ROLES[u.role] || u.role)}${u.email ? ' · ' + esc(u.email) : ''}</div></div>
+        <div class="grow" style="min-width:150px"><div class="t">${esc(u.name || u.email)}</div><div class="s">${esc(ROLES[u.role] || u.role)}${depts.get(u.id) ? ' · กลุ่มสาระ' + esc(depts.get(u.id)) : ''}${u.email ? ' · ' + esc(u.email) : ''}</div></div>
         <label class="ap-sw"><span class="small">${admin ? 'ใช้ได้ทุกแอป' : 'ใช้แอปนี้'}</span>${sw('app', admin || a[appId] !== false, admin)}</label>
         ${ds.map(([k, t]) => `<label class="ap-sw"><span class="small">${esc(t)}</span>${sw(k, a[k] === true)}</label>`).join('')}
         ${ds.filter((d) => d[4] && a[d[0]] === true).map(([k, t, , , gk]) => { const cur = Array.isArray(a[gk]) ? a[gk].map(Number) : [];
           return `<div class="chips" style="flex-basis:100%"><span class="small muted">${esc(t)}:</span>${[1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" data-gk="${gk}" data-g="${g}" ${cur.includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('')}<span class="small muted">ไม่เลือก = ทุกระดับ</span></div>`; }).join('')}</div>`;
     };
     const roleOpts = Object.entries(ROLES).filter(([k]) => !['pending', 'intern', 'security'].includes(k));
+    let depts = new Map(); // กลุ่มสาระ from THK-Academic's ss_people (same database, staff read; user, 17 Dec 2026)
     const d = UI.dialog({ title: 'สิทธิ์ครูในแอป ' + app.name, size: 'lg', cancelLabel: 'ปิด',
       body: `<div class="toolbar" style="flex-wrap:wrap;gap:8px"><input class="input" id="ap-q" placeholder="ค้นหาชื่อครู / อีเมล" style="flex:1;min-width:180px">
           <select class="select" id="ap-role" style="width:auto"><option value="">ทุกบทบาท</option>${roleOpts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+          <select class="select" id="ap-dept" style="width:auto"><option value="">ทุกกลุ่มสาระ</option></select>
           <select class="select" id="ap-only" style="width:auto"><option value="">ทุกคน</option><option value="off">เฉพาะคนที่ปิดแอปนี้</option>${duties.length ? '<option value="duty">เฉพาะคนที่มีหน้าที่ในแอปนี้</option>' : ''}</select></div>
         <div class="muted small" id="ap-count" style="margin:6px 0"></div>
         <div class="list" id="ap-list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)"></div>
         <div class="notice" style="margin-top:10px">${UI.icon('shield', 'i16')}<span>บันทึกทันทีที่กดสวิตช์ · ปิด "ใช้แอปนี้" แล้วแอปหายจากเมนูของคนนั้น และฐานข้อมูลไม่ให้อ่านหรือบันทึกข้อมูลของแอปนี้ · สิทธิ์อื่นยังเป็นไปตามบทบาท (เช่น ครูที่ปรึกษาเห็นเฉพาะห้องตัวเอง) · ทุกการเปลี่ยนบันทึกในประวัติของทะเบียนครู</span></div>` });
     const form = d.form, list = form.querySelector('#ap-list');
     const draw = () => {
-      const k = normName(form.querySelector('#ap-q').value).toLowerCase(), r = form.querySelector('#ap-role').value, only = form.querySelector('#ap-only').value;
-      const all = people().filter((u) => (!r || u.role === r) && (!k || normName(u.name).toLowerCase().includes(k) || String(u.email || '').toLowerCase().includes(k))
+      const k = normName(form.querySelector('#ap-q').value).toLowerCase(), r = form.querySelector('#ap-role').value, only = form.querySelector('#ap-only').value, dp = form.querySelector('#ap-dept').value;
+      const all = people().filter((u) => (!r || u.role === r) && (!dp || (dp === '-' ? !depts.get(u.id) : depts.get(u.id) === dp)) && (!k || normName(u.name).toLowerCase().includes(k) || String(u.email || '').toLowerCase().includes(k))
         && (only !== 'off' || (u.role !== 'admin' && (u.apps || {})[appId] === false)) && (only !== 'duty' || duties.some(([dk]) => (u.apps || {})[dk] === true)))
         .sort((x, y) => String(x.name).localeCompare(String(y.name), 'th'));
       list.innerHTML = all.slice(0, PERM_MAX).map(row).join('') || '<div class="card-body muted">ไม่พบชื่อครู</div>';
@@ -1442,7 +1449,12 @@
       UI.refreshIcons(); UI.hydratePhotos(list);
     };
     form.querySelector('#ap-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
-    ['#ap-q', '#ap-role', '#ap-only'].forEach((s) => form.querySelector(s).addEventListener('input', draw));
+    ['#ap-q', '#ap-role', '#ap-only', '#ap-dept'].forEach((s) => form.querySelector(s).addEventListener('input', draw));
+    Store.staffDepts().then((m) => {
+      depts = m; if (!form.isConnected || !m.size) return;
+      form.querySelector('#ap-dept').insertAdjacentHTML('beforeend', [...new Set(m.values())].sort((a, b) => a.localeCompare(b, 'th')).map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join('') + '<option value="-">ไม่มีกลุ่มสาระ</option>');
+      draw();
+    });
     list.addEventListener('change', async (e) => {
       const el = e.target, rowEl = el.closest('[data-u]'); if (!rowEl) return;
       const u = D().users.find((x) => x.id === rowEl.dataset.u); if (!u) return;
