@@ -1638,3 +1638,7 @@ td>.sr-tel{margin-top:0}
 @media (max-width:640px){.ap-row .ap-sw{flex-basis:100%;justify-content:space-between}.ap-row .chips{padding-left:0}}
 /* back to TK Life's department chooser (17 Dec 2026) */
 .nav a.nav-hub{background:rgba(255,255,255,.1);margin-bottom:6px}
+/* ปค.13 father / mother: title + first + last (17 Dec 2026) */
+.ct-name{display:grid;grid-template-columns:minmax(150px,auto) 1fr 1fr;gap:6px}
+.ct-name>*{min-width:0}
+@media (max-width:640px){.ct-name{grid-template-columns:1fr 1fr}.ct-name>select{grid-column:1/-1}}

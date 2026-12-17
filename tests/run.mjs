@@ -1060,6 +1060,23 @@ const tests = {
     assert.match(pages, /\['homeroom', 'ครูที่ปรึกษา'\]/); assert.match(pages, /rpc\('grade_homerooms'\)/);
     assert.match(pages, /a\.map\(\(n\) => `<div>\$\{esc\(n\)\}<\/div>`\)/, 'homeroom names escaped');
   },
+  'ปค.13 father / mother (17 Dec 2026): title split from the registry, mother title required, first signer gets an edit button': () => {
+    const C = ctx.CertApp;
+    assert.equal(JSON.stringify(C.splitName('น.ส. จีรนันท์ ส่องประเสริฐ', 'm')), JSON.stringify({ t: 'นางสาว', first: 'จีรนันท์', last: 'ส่องประเสริฐ' }));
+    assert.equal(JSON.stringify(C.splitName('นายดนัย ส่องประเสริฐ', 'f')), JSON.stringify({ t: 'นาย', first: 'ดนัย', last: 'ส่องประเสริฐ' }));
+    assert.equal(JSON.stringify(C.splitName('จีรนันท์ ส่องประเสริฐ', 'm')), JSON.stringify({ t: '', first: 'จีรนันท์', last: 'ส่องประเสริฐ' }));
+    assert.match(C.nameFields('m', 'จีรนันท์ ส่องประเสริฐ'), /<option value="" selected>— เลือกคำนำหน้า —/, 'mother: no title in the registry = must choose');
+    assert.match(C.nameFields('m', 'นางจีรนันท์ ส'), /<option selected>นาง<\/option>/);
+    assert.match(C.nameFields('f', ''), /<option selected>นาย<\/option>/, 'father defaults to นาย when empty');
+    assert.ok(!/<b>/.test(C.nameFields('f', 'นาย<b>x</b> y')), 'escaped');
+    assert.throws(() => C.nameValue({ m_t: '', m_first: 'จีรนันท์', m_last: 'ส' }, 'm'), /คำนำหน้ามารดา/);
+    assert.equal(C.nameValue({ m_t: 'นางสาว', m_first: 'จีรนันท์', m_last: 'ส่องประเสริฐ' }, 'm'), 'นางสาวจีรนันท์ ส่องประเสริฐ');
+    assert.equal(C.nameValue({ f_t: '-', f_first: 'จ.ส.อ.เจตน์', f_last: 'ก' }, 'f'), 'จ.ส.อ.เจตน์ ก');
+    assert.equal(C.nameValue({ m_t: '', m_first: '', m_last: '' }, 'm'), '', 'blank stays blank');
+    const src = fs.readFileSync(new URL('../js/cert.js', import.meta.url), 'utf8'), par = fs.readFileSync(new URL('../js/parent.js', import.meta.url), 'utf8');
+    assert.match(src, /btn\('edit', 'แก้ไขข้อมูล'/); assert.match(src, /act\(x, 'edit'/);
+    assert.match(par, /CertApp\.nameFields\('m', me\.mother\)/); assert.match(par, /CertApp\.nameValue\(v, 'm'\)/);
+  },
   'ปค.13 certificate request (15 Dec 2026): forms escape every value, the certificate only when the score passed, the student card + bell, bin / bundle wired': () => {
     const C = ctx.CertApp._test;
     const x = { id: 'c1', student_id: '30001', at: '2026-12-15T02:00:00Z', info: { prefix: 'ด.ช.', first: '<b>ก</b>', last: 'ข', grade: 3, room: 2, no: 5 }, birth_date: '2011-05-01',

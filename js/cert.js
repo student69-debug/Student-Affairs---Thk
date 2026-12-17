@@ -11,9 +11,42 @@
   const STATUS = { submitted: ['รอรับรูป / รับคำร้อง', 'b-warning'], accepted: ['รอหัวหน้าระดับลงนาม', 'b-info'], affairs: ['รอหัวหน้ากลุ่มฯ ลงนาม', 'b-info'],
     deputy: ['รอรองผู้อำนวยการลงนาม', 'b-info'], issued: ['อนุญาตแล้ว · พิมพ์เสนอ ผอ.', 'b-navy'],
     ready: ['รอมารับ', 'b-success'], done: ['รับแล้ว · จบงาน', 'b-neutral'], rejected: ['ไม่ผ่าน', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'] };
-  const STEP = { submit: 'นักเรียนยื่นคำร้อง (เซ็นแล้ว)', receive: 'รับรูปถ่าย · รับคำร้อง', opinion: 'ครูผู้ดำเนินการลงนาม', affairs: 'หัวหน้ากลุ่มบริหารกิจการนักเรียนลงนาม', deputy: 'รองผู้อำนวยการลงนาม', issue: 'สร้างหนังสือรับรอง', ready: 'ผอ. ลงนามแล้ว · รอมารับ', done: 'นักเรียนมารับ · จบงาน', reject: 'ไม่ผ่าน', cancel: 'นักเรียนยกเลิก' };
+  const STEP = { edit: 'ครูแก้ไขข้อมูลนักเรียน', submit: 'นักเรียนยื่นคำร้อง (เซ็นแล้ว)', receive: 'รับรูปถ่าย · รับคำร้อง', opinion: 'ครูผู้ดำเนินการลงนาม', affairs: 'หัวหน้ากลุ่มบริหารกิจการนักเรียนลงนาม', deputy: 'รองผู้อำนวยการลงนาม', issue: 'สร้างหนังสือรับรอง', ready: 'ผอ. ลงนามแล้ว · รอมารับ', done: 'นักเรียนมารับ · จบงาน', reject: 'ไม่ผ่าน', cancel: 'นักเรียนยกเลิก' };
   // names printed on the forms (ปค.13 + หนังสือรับรอง); deputy = the ปค.04 decision of 4 Dec 2026
   const NAMES = { head: 'นายเอกชัย ศรีอุดมศักดิ์', deputy: 'นายชาญณรงค์ รุ่งแสง', director: 'นางสาวชนัญชิดา ม่วงทอง', registrar: 'นายชาญณรงค์ รุ่งแสง' };
+  /* ---------- father / mother name = title select + first + last (user, 17 Dec 2026) ---------- */
+  const TITLES = { f: ['นาย', 'ว่าที่ร้อยตรี'], m: ['นาง', 'นางสาว', 'ว่าที่ร้อยตรีหญิง'] };
+  const ALIAS = { 'น.ส.': 'นางสาว', 'นส.': 'นางสาว', 'ว่าที่ ร.ต.': 'ว่าที่ร้อยตรี' };
+  // "นายดนัย ส่องประเสริฐ" / "น.ส. จีรนันท์ ส่องประเสริฐ" / "ดนัย ส่องประเสริฐ" → { t, first, last }; t '' = no title found
+  function splitName(full, who) {
+    let s = String(full || '').trim().replace(/\s+/g, ' '), t = '';
+    const known = [...Object.keys(ALIAS), ...TITLES[who]].sort((a, b) => b.length - a.length);
+    const hit = known.find((k) => s.startsWith(k));
+    if (hit) { t = ALIAS[hit] || hit; s = s.slice(hit.length).trim(); }
+    const [first = '', ...rest] = s.split(' ');
+    return { t, first, last: rest.join(' ') };
+  }
+  // who = 'f' | 'm'; the mother's title must be chosen (no default) unless the registry already had one
+  function nameFields(who, value) {
+    const n = splitName(value, who), opts = TITLES[who];
+    const sel = (t) => (who === 'f' ? t || (n.first ? '' : 'นาย') : t);
+    const cur = sel(n.t);
+    return `<div class="field full"><label>${who === 'f' ? 'บิดา' : 'มารดา'} (คำนำหน้า · ชื่อ · นามสกุล)</label><div class="ct-name">
+      <select class="select" name="${who}_t" aria-label="คำนำหน้า${who === 'f' ? 'บิดา' : 'มารดา'}">
+        <option value=""${cur ? '' : ' selected'}>${who === 'm' ? '— เลือกคำนำหน้า —' : '— คำนำหน้า / ยศ —'}</option>
+        ${opts.map((o) => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('')}
+        <option value="-">อื่น ๆ (พิมพ์ยศ / คำนำหน้าในช่องชื่อ)</option></select>
+      <input class="input" name="${who}_first" maxlength="60" placeholder="ชื่อ" value="${esc(n.first)}">
+      <input class="input" name="${who}_last" maxlength="60" placeholder="นามสกุล" value="${esc(n.last)}"></div></div>`;
+  }
+  // form values → "นายดนัย ส่องประเสริฐ"; throws a Thai message when the mother has a name but no title
+  function nameValue(v, who) {
+    const first = String(v[who + '_first'] || '').trim(), last = String(v[who + '_last'] || '').trim(), t = v[who + '_t'] || '';
+    if (!first && !last) return '';
+    if (!first) throw new Error('กรอกชื่อ' + (who === 'f' ? 'บิดา' : 'มารดา'));
+    if (who === 'm' && !t) throw new Error('เลือกคำนำหน้ามารดา (นาง / นางสาว)');
+    return ((t === '-' ? '' : t) + first + (last ? ' ' + last : '')).trim();
+  }
   let list = [], loaded = false, loading = null;
   const post = (k) => !!(Store.profile && Store.profile.apps && Store.profile.apps[k] === true);
   const role = () => (Store.user() || {}).role;
@@ -96,8 +129,8 @@
     const btn = (a, label, cls, ic) => `<button type="button" class="btn ${cls}" data-cert="${a}">${icon(ic, 'i16')}${label}</button>`;
     const h = handler(x), rej = h ? [btn('reject', 'ไม่ผ่าน', 'ghost', 'circle-x')] : [], pr = (l) => btn('print', l, 'ghost', 'printer');
     const acts = ro ? [] : {
-      submitted: h ? [btn('receive', 'รับรูปถ่าย · รับคำร้อง', 'primary', 'inbox'), ...rej] : [],
-      accepted: [...(canHead(x) ? [btn('opinion', 'ลงนามความเห็นครูผู้ดำเนินการ', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
+      submitted: h ? [btn('receive', 'รับรูปถ่าย · รับคำร้อง', 'primary', 'inbox'), btn('edit', 'แก้ไขข้อมูล', 'blue', 'pencil'), ...rej] : [],
+      accepted: [...(canHead(x) ? [btn('opinion', 'ลงนามความเห็นครูผู้ดำเนินการ', 'primary', 'signature')] : []), ...(h || canHead(x) ? [btn('edit', 'แก้ไขข้อมูล', 'blue', 'pencil')] : []), pr('ดู ปค.13'), ...rej],
       affairs: [...(post('affairs_head') ? [btn('affairs', 'ลงนาม (หัวหน้ากลุ่มบริหารกิจการนักเรียน)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
       deputy: [...(post('deputy_director') ? [btn('deputy', 'ลงนาม (รองผู้อำนวยการ)', 'primary', 'signature')] : []), pr('ดู ปค.13'), ...rej],
       issued: [btn('printc', 'พิมพ์หนังสือรับรอง', 'blue', 'printer'), pr('พิมพ์ ปค.13'), ...(h ? [btn('ready', 'เสร็จสิ้น (ผอ. ลงนามแล้ว)', 'green', 'circle-check')] : []), ...rej],
@@ -137,6 +170,19 @@
   async function step(x, a) {
     if (a === 'print') return Apps.showReport(docs(x));
     if (a === 'printc') return certDoc(x) && Apps.showReport(certDoc(x));
+    if (a === 'edit') return dialog({ title: 'แก้ไขข้อมูลที่นักเรียนกรอก', size: 'lg', submitLabel: 'บันทึกการแก้ไข',
+      body: `<p style="margin-top:0"><b>${esc(nameOf(x))}</b> · ${esc(klass(x))}</p>
+        <div class="notice small">${icon('info', 'i16')}<span>แก้ได้จนกว่าหัวหน้าระดับ / รองหัวหน้าระดับจะลงนามความเห็น · ชื่อ-ชั้นของนักเรียนแก้ที่ทะเบียนนักเรียน</span></div>
+        <div class="form-grid"><div class="field full"><label>ขอใบรับรองเพื่อ <span class="req">*</span></label><input class="input" name="purpose" maxlength="300" required value="${esc(x.purpose || '')}"></div>
+        <div class="field"><label>วันเกิดนักเรียน <span class="req">*</span></label><input class="input" type="date" name="birth_date" required value="${esc(x.birth_date || '')}"></div>
+        <div class="field"><label>ต้องใช้ใบรับรองวันที่</label><input class="input" type="date" name="need_date" value="${esc(x.need_date || '')}"></div>
+        ${nameFields('f', x.father)}${nameFields('m', x.mother)}
+        <div class="field"><label>เบอร์โทรศัพท์ <span class="req">*</span></label><input class="input" name="phone" ${UI.numAttrs('phone')} required value="${esc(UI.numValue('phone', x.phone || ''))}"></div></div>`,
+      onSubmit: async (v) => {
+        await act(x, 'edit', { purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
+          father: nameValue(v, 'f'), mother: nameValue(v, 'm'), phone: UI.numValue('phone', v.phone) });
+        toast('แก้ไขข้อมูลแล้ว');
+      } });
     if (a === 'reject') return dialog({ title: 'คำร้องไม่ผ่าน', size: 'sm', submitLabel: 'บันทึกไม่ผ่าน', submitClass: 'accent',
       body: '<div class="field"><label>เหตุผล (นักเรียนเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" maxlength="300" required placeholder="เช่น รูปถ่ายไม่ใช่รูปนักเรียน แต่งกายไม่ถูกระเบียบ"></textarea></div>',
       onSubmit: async (v) => { await act(x, 'reject', { note: v.note.trim() }); toast('บันทึกแล้ว · นักเรียนเห็นเหตุผล'); } });
@@ -227,6 +273,6 @@
         after: () => { document.querySelectorAll('#content [data-cert-open]').forEach((b) => b.addEventListener('click', () => view(b.dataset.certOpen))); } };
     },
   };
-  window.CertApp = { STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, certDoc, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
+  window.CertApp = { nameFields, nameValue, splitName, STATUS, load, forMe, staff, view, waitsOnMe, loaded: () => loaded, _test: { pk13Half, certPage, docs, certDoc, TH_DIGIT, set: (l) => { list = l; loaded = true; } } };
   Apps.all.push(app);
 })();

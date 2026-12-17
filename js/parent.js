@@ -246,17 +246,17 @@
           <datalist id="pv-cert-why"><option value="สมัครเรียนต่อ"><option value="สมัครทุนการศึกษา"><option value="สมัครงาน"><option value="ย้ายสถานศึกษา"><option value="ประกอบการขอรับรางวัล"></datalist></div>
         <div class="field"><label>วันเกิดนักเรียน <span class="req">*</span></label><input class="input" type="date" name="birth_date" max="${today}" required></div>
         <div class="field"><label>ต้องใช้ใบรับรองวันที่</label><input class="input" type="date" name="need_date" min="${today}"></div>
-        <div class="field"><label>ชื่อ-นามสกุลบิดา</label><input class="input" name="father" maxlength="120" value="${esc(me.father || '')}"></div>
-        <div class="field"><label>ชื่อ-นามสกุลมารดา</label><input class="input" name="mother" maxlength="120" value="${esc(me.mother || '')}"></div>
+        ${window.CertApp.nameFields('f', me.father)}${window.CertApp.nameFields('m', me.mother)}
         <div class="field"><label>เบอร์โทรศัพท์ที่ติดต่อได้ <span class="req">*</span></label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', me.phone || ''))}" required></div>
         ${L().signField('นักเรียน')}</div>`,
       onSubmit: async (v) => {
         if (pad.empty()) { UI.toast('ลงลายมือชื่อนักเรียนก่อนส่ง'); return false; }
+        const father = window.CertApp.nameValue(v, 'f'), mother = window.CertApp.nameValue(v, 'm'); // throws before any upload
         const rid = crypto.randomUUID(), path = `${rid}/sign-student-${Date.now().toString(36)}.jpg`;
         const up = await Store.sb.storage.from('cert-photos').upload(path, await pad.blob(), { contentType: 'image/jpeg' });
         if (up.error) throw new Error('ส่งลายมือชื่อไม่สำเร็จ: ' + up.error.message);
         const r = await Store.sb.rpc('parent_cert_save', { p: { id: rid, student_id: id, purpose: v.purpose.trim(), birth_date: v.birth_date, need_date: v.need_date || null,
-          father: v.father.trim(), mother: v.mother.trim(), phone: UI.numValue('phone', v.phone), sign: path } });
+          father, mother, phone: UI.numValue('phone', v.phone), sign: path } });
         if (r.error) throw new Error(r.error.message);
         Store.driveSync('cert-photos', path); // Drive copy, like every picture
         UI.toast('ส่งคำร้องแล้ว · นำรูปถ่ายไปให้หัวหน้าระดับ / ห้องปกครอง');
