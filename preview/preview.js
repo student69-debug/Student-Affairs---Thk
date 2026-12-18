@@ -5,19 +5,21 @@
     ['admin', 'ผู้ดูแลระบบ', 'เห็นทุกเมนู ทุกระดับชั้น', 'shield-check'],
     ['teacher', 'ครูที่ปรึกษา', 'เห็นเฉพาะห้องที่ปรึกษา', 'user'],
     ['grade_head', 'หัวหน้าระดับ', 'ดูทุกระดับ แก้ได้ระดับของตัวเอง', 'users'],
+    ['counsel', 'ครูศูนย์ให้คำปรึกษาฯ', 'ครูที่ปรึกษา ม.1 ที่ผู้ดูแลติ๊กเพิ่ม ม.3', 'messages-square'],
     ['parent', 'นักเรียน / ผู้ปกครอง', 'หน้านักเรียนบนมือถือ', 'smartphone'],
   ];
   const want = new URLSearchParams(location.search).get('pv'); // a link straight into one role: ?pv=teacher
   if (want && ROLES.some((r) => r[0] === want)) sessionStorage.setItem('pv-role', want);
   const role = sessionStorage.getItem('pv-role');
-  const NAME = { admin: 'ครูผู้ดูแล ทดลองระบบ', teacher: 'ครูที่ปรึกษา ทดลองระบบ', grade_head: 'หัวหน้าระดับ ทดลองระบบ', parent: 'ด.ช.อนุชา คงดี' };
+  const NAME = { admin: 'ครูผู้ดูแล ทดลองระบบ', teacher: 'ครูที่ปรึกษา ทดลองระบบ', grade_head: 'หัวหน้าระดับ ทดลองระบบ', counsel: 'ครูศูนย์ให้คำปรึกษา ทดลองระบบ', parent: 'ด.ช.อนุชา คงดี' };
   const settingsRow = { id: 1, year: 2569, term: 2, base_score: 100, warn_below: 81, alert_below: 60, school_loc: { lat: 14.07, lng: 100.61 },
     apps: { care: true, counsel: true, behavior: true, drugs: true, nurse: true, leave: true, discipline: true, cctv: true, lost: true, poll: true, flag: true, cert: true },
     parent_view: {}, restore_roles: {}, terms: { '1/2569': { start: '2026-05-16', end: '2026-10-31' }, '2/2569': { start: '2026-11-01', end: '2027-05-15' } } };
   const child = { id: '69101', prefix: 'ด.ช.', first: 'อนุชา', last: 'คงดี', grade: 1, room: 1, no: 1, advisor: 'ครูประยุทธ ศรีวงศ์', score: 92, baseScore: 100, term: '2/2569',
     behavior: [{ id: 'b1', at: '2026-12-01T03:00:00Z', title: 'ช่วยงานโรงเรียน', points: 2 }, { id: 'b2', at: '2026-12-05T03:00:00Z', title: 'มาสาย', points: -10 }], counsel: [], health: [], visits: [], screening: null };
   window.PREVIEW_READ = (name) => {
-    if (name === 'profiles' && role) return [{ id: 'u1', name: NAME[role], email: 'preview@example.com', role, app_access: {}, staff_status: 'active' }];
+    if (name === 'profiles' && role) return [{ id: 'u1', name: NAME[role], email: 'preview@example.com', role: role === 'counsel' ? 'teacher' : role,
+      app_access: role === 'counsel' ? { counsel_staff: true, counsel_grades: [3] } : {}, staff_status: 'active' }];
     if (name === 'app_settings') return settingsRow;
     if (name === 'rpc:student_online_now') return { total: 0, grades: {} };
     if (name === 'rpc:parent_bundle') return { _err: {}, view: { enabled: true, students: [child] }, leaves: [], nurse: [], pk04: [], inquiries: [],
@@ -54,9 +56,18 @@
     const s0 = D.students.find((s) => s.status === 'studying') || D.students[0];
     D.teacherRooms = role === 'admin' ? [] : [{ userId: 'u1', grade: s0.grade, room: s0.room }];
     D.teacherGrades = role === 'grade_head' ? [{ userId: 'u1', grade: s0.grade }] : [];
-    if (role === 'teacher') D.students = D.students.filter((s) => s.grade === s0.grade && s.room === s0.room);
+    const all = D.students;
+    if (role === 'teacher' || role === 'counsel') D.students = all.filter((s) => s.grade === s0.grade && s.room === s0.room);
     D.students.forEach((s) => { s.mine = true; });
     Store.directory = D.students;
+    if (role === 'counsel') { // every name of the counselling grades (own room's grade + ticked ม.3), like students_list gives them
+      Store.directory = all.filter((s) => s.grade === s0.grade || s.grade === 3);
+      const pick = Store.directory.filter((s) => s.status === 'studying'), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      D.cases = pick.filter((s, i) => i % 3 === 0).slice(0, 5).map((s, i) => ({ id: 'pc' + i, studentId: s.id, openDate: day(-20 + i * 3), types: [['K1', 'K2', 'K3', 'K1', 'K2'][i]],
+        severity: ['ปลอดภัย', 'เฝ้าระวัง', 'ควรพบผู้เชี่ยวชาญ', 'เฝ้าระวัง', 'ปลอดภัย'][i], plan: i === 4 ? 'ยุติให้คำปรึกษา' : 'นัดหมายครั้งถัดไป',
+        nextAppt: i === 4 ? '' : day(i - 1), nextTime: '10:00', owner: 'preview@example.com', consent: [], updatedAt: new Date().toISOString(), apptStatus: 'scheduled', apptAfter: 1,
+        sessions: [{ no: 1, date: day(-20 + i * 3), notes: ['พูดคุยสร้างสัมพันธภาพ (ข้อความสมมติ)', '', '', ''], check: [] }] }));
+    }
     if (!D.users.some((u) => u.id === 'u1')) D.users.unshift({ id: 'u1', name: NAME[role], email: 'preview@example.com', role, apps: {} });
     App.render();
   };
