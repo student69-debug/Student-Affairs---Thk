@@ -1286,7 +1286,7 @@
         // start from what is saved: keys of other sites (acad_admin, hub_admin…) and the per-app duties stay (AI team review H1, 17 Dec 2026)
         const apps = { ...cur }, shown = (n) => !!form.querySelector(`[name="${n}"]`);
         Apps.all.forEach((a) => { if (!shown('app_' + a.id)) return; if (v['app_' + a.id]) delete apps[a.id]; else apps[a.id] = false; });
-        ['nurse_staff', 'affairs_head', 'deputy_director', 'cctv_staff', 'lost_staff', 'cert_staff'].forEach((k) => { if (!shown(k)) return; if (v[k]) apps[k] = true; else delete apps[k]; });
+        ['nurse_staff', 'affairs_head', 'deputy_director', 'cctv_staff', 'lost_staff', 'cert_staff'].forEach((k) => { if (!shown(k) || (k === 'nurse_staff' && !v.app_nurse)) return; if (v[k]) apps[k] = true; else delete apps[k]; }); // nurse app off: switch locked, kept as saved
         if (shown('counsel_staff') && v.app_counsel) { // app off: the switch / grades are locked and kept as saved (owner, 18 Dec 2026)
           delete apps.counsel_staff; delete apps.counsel_grades;
           if (v.counsel_staff) { apps.counsel_staff = true; const g = [1, 2, 3, 4, 5, 6].filter((x) => v['cg_' + x]); if (g.length) apps.counsel_grades = g; }
@@ -1296,9 +1296,12 @@
       } });
     // counselling app off for this person → the centre-teacher switch and grade ticks do nothing (the database ignores them too: private.counsel_staff needs app_ok)
     setTimeout(() => {
-      const f = document.querySelector('.dialog [name="app_counsel"]'), form = f && f.form; if (!form) return;
-      const lock = () => form.querySelectorAll('[name="counsel_staff"], [name^="cg_"]').forEach((x) => { x.disabled = !f.checked; const row = x.closest('.list-row'); if (row) row.style.opacity = f.checked ? '' : '.45'; });
-      f.addEventListener('change', lock); lock();
+      // same for the nurse app and its ครูห้องพยาบาล switch (private.nurse_staff needs app_ok('nurse'))
+      [['app_counsel', '[name="counsel_staff"], [name^="cg_"]'], ['app_nurse', '[name="nurse_staff"]']].forEach(([n, sel]) => {
+        const f = document.querySelector(`.dialog [name="${n}"]`), form = f && f.form; if (!form) return;
+        const lock = () => form.querySelectorAll(sel).forEach((x) => { x.disabled = !f.checked; const row = x.closest('.list-row'); if (row) row.style.opacity = f.checked ? '' : '.45'; });
+        f.addEventListener('change', lock); lock();
+      });
     }, 0);
   }
 
