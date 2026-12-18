@@ -517,13 +517,17 @@ const tests = {
     assert.doesNotMatch(ctx.UI.telLinks('<b>x</b>'), /href=|<b>/);
     assert.equal((ctx.UI.telLinks('') .match(/href=/g) || []).length, 0);
   },
-  'counselling teacher: grades chosen by the admin limit the student picker, none = every grade': () => {
+  'counselling teacher (ศูนย์ให้คำปรึกษาฯ, 18 Dec 2026): ticked grades + own homeroom grades, none ticked = own grades only': () => {
     Store.directory = [{ id: '60001', grade: 1, room: 1, status: 'studying' }, { id: '60002', grade: 3, room: 1, status: 'studying' }, { id: '60003', grade: 4, room: 2, status: 'studying' }];
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true, counsel_grades: [3, 4, 'x', 9] } };
-    assert.deepEqual(Store.counselGrades(), [3, 4]);
+    assert.equal(JSON.stringify(Store.counselGrades()), '[3,4]');
     assert.deepEqual(Store.counselStudents().map((s) => s.id), ['60002', '60003']);
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } };
-    assert.equal(Store.counselStudents().length, 3);
+    assert.equal(Store.counselStudents().length, 0, 'no ticks, no rooms = nobody');
+    const saveRooms = Store.myRooms; Store.myRooms = () => [{ grade: 1, room: 1 }];
+    assert.equal(Store.counselStudents().map((s) => s.id).join(), '60001', 'own homeroom grade');
+    Store.profile.apps.counsel_grades = [4]; assert.equal(JSON.stringify(Store.counselGrades().sort()), '[1,4]');
+    Store.myRooms = saveRooms;
   },
   'counselling teacher: only a teacher with the switch, and the room filter of the care lists': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } }; assert.equal(Store.counselStaff(), true);

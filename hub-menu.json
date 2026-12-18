@@ -7,7 +7,7 @@
   { "label": "เยี่ยมบ้าน", "icon": "house", "route": "apps/care?tab=visit", "words": "บ้าน พิกัด แผนเยี่ยม แผนที่" },
   { "label": "ตรวจระเบียบวินัย", "icon": "shirt", "route": "apps/discipline", "words": "แต่งกาย ทรงผม" },
   { "label": "ของหายได้คืน", "icon": "package-search", "route": "apps/lost", "words": "เก็บของได้" },
-  { "label": "ให้คำปรึกษา", "icon": "messages-square", "route": "apps/counsel", "words": "เคส นัดหมาย แนะแนว" },
+  { "label": "ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน", "icon": "messages-square", "route": "apps/counsel", "words": "เคส นัดหมาย แนะแนว" },
   { "label": "กิจกรรมหน้าเสาธง", "icon": "flag", "route": "apps/flag", "words": "เช็คชื่อครู เข้าแถว" },
   { "label": "ใบรับรองความประพฤติ", "icon": "award", "route": "apps/cert", "words": "ปค.13 คำร้อง หนังสือรับรอง" },
   { "label": "ภาพวงจรปิด", "icon": "video", "route": "apps/cctv", "words": "กล้อง สแกนหน้า คำร้อง" },

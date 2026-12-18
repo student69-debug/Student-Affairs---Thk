@@ -1022,15 +1022,15 @@
     dutyOk(key, g) { const a = (this.profile && this.profile.apps) || {}; if (a[key] !== true || !this.appOk(key.startsWith('beh_') ? 'behavior' : key.startsWith('leave_') ? 'leave' : 'discipline')) return false; const gl = a[key + '_grades']; if (!Array.isArray(gl)) return true; const l = gl.map(Number); return g == null ? l.length > 0 : l.includes(Number(g)); }, // no list = every grade, [] = none yet (17 Dec 2026)
     // กลุ่มสาระ per account from THK-Academic's ss_people (user_id, dept; staff read); a Map, cached for the page; failure = empty
     staffDepts() {
-      if (!this._depts) this._depts = sb.from('ss_people').select('user_id,dept').then((r) => { if (r.error) throw r.error; return (this.deptMap = new Map((r.data || []).filter((x) => x.dept).map((x) => [x.user_id, x.dept]))); })
+      if (!this._depts) this._depts = sb.from('ss_people').select('user_id,dept').then((r) => { if (r.error) throw r.error; return (this.deptMap = new Map((r.data || []).filter((x) => x.dept).map((x) => [x.user_id, x.dept === 'กิจกรรมพัฒนาผู้เรียน' ? 'กิจกรรมพัฒนาผู้เรียน (แนะแนว)' : x.dept]))); })
         .catch(() => { this._depts = null; if (!this.deptMap) this.deptMap = new Map(); return new Map(); }); // a failed load is tried again next time (L1); deptMap = what ทะเบียนครู shows (17 Dec 2026)
       return this._depts;
     },
     // students a teacher with the ผู้บันทึกพฤติกรรม switch may pick (own + the switch's grades); null = the normal list
     behPick() { return this.profile.role === 'teacher' && this.dutyOk('beh_record') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || this.dutyOk('beh_record', s.grade))) : null; },
     discStudents() { return this.profile.role === 'teacher' && this.discOk('disc_check') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || s.taught || this.discOk('disc_check', s.grade))) : this.activeStudents(); },
-    counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []; },
-    counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && (!g.length || g.includes(Number(s.grade)))); },
+    counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return [...new Set([...(Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []), ...this.myRooms().map((t) => Number(t.grade))])]; }, // ticked + own homeroom grades (DB private.counsel_grades, 18 Dec 2026)
+    counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && g.includes(Number(s.grade))); },
     // whose allergies / chronic illness this person may read, and may edit (both enforced in the database)
     healthStudents() { return this.seesAll() || this.nurseStaff() ? this.nurseStudents() : this.myStudents(); },
     canHealth() { return this.isAdmin() || this.nurseStaff(); }, // 30 Nov 2026: allergies only by nurse-room teachers / admins (homeroom teachers read)

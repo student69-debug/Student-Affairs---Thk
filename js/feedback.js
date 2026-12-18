@@ -14,7 +14,7 @@
   // the page the message was sent from, without query text or student ids
   const pageNow = () => ((window.App && App.hash) ? App.hash() : (location.hash || '#/')).split('?')[0].replace(/\d{4,}/g, '…').slice(0, 120);
   const PAGES = [[/^#\/?$/, 'หน้าแรก'], [/^#\/search/, 'ค้นหานักเรียน'], [/^#\/student/, 'หน้านักเรียน'], [/^#\/registry/, 'ทะเบียนนักเรียน'], [/^#\/teachers/, 'ทะเบียนครู'],
-    [/^#\/apps\/behavior/, 'พฤติกรรม'], [/^#\/apps\/care/, 'ดูแลช่วยเหลือ'], [/^#\/apps\/counsel/, 'ให้คำปรึกษา'], [/^#\/apps\/drugs/, 'บุหรี่ / สารเสพติด'], [/^#\/apps\/nurse/, 'ห้องพยาบาล'],
+    [/^#\/apps\/behavior/, 'พฤติกรรม'], [/^#\/apps\/care/, 'ดูแลช่วยเหลือ'], [/^#\/apps\/counsel/, 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน'], [/^#\/apps\/drugs/, 'บุหรี่ / สารเสพติด'], [/^#\/apps\/nurse/, 'ห้องพยาบาล'],
     [/^#\/apps/, 'แอป'], [/^#\/reports/, 'รายงาน'], [/^#\/settings/, 'ตั้งค่า']];
   const pageName = (p) => { const m = PAGES.find(([re]) => re.test(p || '')); return m ? m[1] : (p || '-'); };
 

@@ -121,7 +121,7 @@
     }
     if (!isC() && isR() && !q.tab) {
       const list = cases();
-      return { title: 'ให้คำปรึกษา', html: `<div class="notice">${icon('eye', 'i16')}<span>หัวหน้าระดับดูเคสได้ทุกระดับชั้น (ดูอย่างเดียว) · กดแถวเพื่ออ่านทั้งเคส</span></div>
+      return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', html: `<div class="notice">${icon('eye', 'i16')}<span>หัวหน้าระดับดูเคสได้ทุกระดับชั้น (ดูอย่างเดียว) · กดแถวเพื่ออ่านทั้งเคส</span></div>
         <div class="card"><div class="card-head"><h3>เคสให้คำปรึกษา</h3><span class="muted small">${list.length} เคส · เปิดอยู่ ${open(list).length}</span></div>${caseTable(list)}</div>` };
     }
     if (!isC()) {
@@ -130,7 +130,7 @@
       if (q.tab === 'trash') return { title: 'ให้คำปรึกษา · ที่ลบไว้', actions: binBtn, html: trashPage() };
       const mine = new Set(Store.myStudents().map((s) => s.id));
       const list = progress().filter((p) => mine.has(p.studentId));
-      return { title: 'ให้คำปรึกษา', actions: binBtn, html: `<div class="notice">${icon('info', 'i16')}<span>หน้านี้แสดงความคืบหน้าของนักเรียนในความดูแลของคุณที่อยู่ในความดูแลของงานแนะแนว — รายละเอียดเคสเห็นเฉพาะครูแนะแนว</span></div>
+      return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions: binBtn, html: `<div class="notice">${icon('info', 'i16')}<span>หน้านี้แสดงความคืบหน้าของนักเรียนในความดูแลของคุณที่อยู่ในความดูแลของงานแนะแนว — รายละเอียดเคสเห็นเฉพาะครูแนะแนว</span></div>
         <div class="card" id="appts"><div class="card-head"><h3>นักเรียนในความดูแลของงานแนะแนว</h3><span class="muted small">${list.filter((p) => !p.closed).length} เคสที่ยังเปิด</span></div>${progressTable(list, true)}</div>` };
     }
     if (q.case) return editorPage(q);
@@ -143,12 +143,12 @@
     const tabs = cardsHtml() + dashHtml(cases()) + search + tabsDiv; // charts on every tab (user, 3 Dec 2026)
     const actions = `<button class="btn primary" data-action="go" data-href="#/apps/counsel?case=new">${icon('folder-plus')}เปิดเคสใหม่</button>`;
     let html = '';
-    if (tab === 'overview') return { title: 'ให้คำปรึกษา', actions, html: tabs + overview(), after: bindS };
-    else if (tab === 'cases') return { title: 'ให้คำปรึกษา', actions, html: tabs + casesList(q), after: () => { bindS(); bindCasesFilter(); } };
-    else if (tab === 'io') return { title: 'ให้คำปรึกษา', actions, html: tabs + ioPage(), after: () => { bindS(); bindIo(); } };
+    if (tab === 'overview') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + overview(), after: bindS };
+    else if (tab === 'cases') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + casesList(q), after: () => { bindS(); bindCasesFilter(); } };
+    else if (tab === 'io') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + ioPage(), after: () => { bindS(); bindIo(); } };
     else if (tab === 'trash') html = trashPage();
     else html = guide();
-    return { title: 'ให้คำปรึกษา', actions, html: tabs + html, after: bindS };
+    return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + html, after: bindS };
   }
 
   // summary cards stay on top of every tab (app standard, like the care app); each opens its list below
@@ -527,7 +527,7 @@
     // the bell: open cases of mine whose appointment is today or overdue without an outcome
     apptDue: () => (Store.data.cases || []).filter((c) => c.owner === (Store.user() || {}).email && ['today', 'overdue'].includes(apptState(c))),
     sample, csvObjects,
-    id: 'counsel', name: 'ให้คำปรึกษา', short: 'ให้คำปรึกษา', icon: 'messages-square', rule: 'rule',
+    id: 'counsel', name: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', short: 'ศูนย์ให้คำปรึกษาฯ', icon: 'messages-square', rule: 'rule',
     summary, events, studentTab, openRecord, page, cases, progress, KTYPES,
     // whole case with every session, as saved (counsellors and admins only get the full content from the database)
     report(kind, id) {

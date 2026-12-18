@@ -1248,13 +1248,13 @@
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
     if (u.role === 'pending' || u.role === 'intern') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
-    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูให้คำปรึกษา ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}${Object.entries(FINE_BADGE).filter(([k]) => u.apps && u.apps[k] === true).map(([k, t]) => { const gl = u.apps[k + '_grades'], none = Array.isArray(gl) && !gl.length; // [] = no grade yet: no right (17 Dec 2026)
+    return `<div class="chips">${blocked.length ? Apps.all.filter((a) => !blocked.includes(a)).map((a) => `<span class="badge b-info">${esc(a.short)}</span>`).join('') || '<span class="badge b-danger">ไม่มีแอป</span>' : '<span class="badge b-success">ทุกแอป</span>'}${u.role === 'teacher' && u.apps && u.apps.nurse_staff === true ? '<span class="badge b-navy">ครูห้องพยาบาล</span>' : ''}${u.role === 'teacher' && u.apps && u.apps.counsel_staff === true ? `<span class="badge b-navy">ครูศูนย์ให้คำปรึกษาฯ ${esc(counselGradesText(u.apps))}</span>` : ''}${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}${Object.entries(FINE_BADGE).filter(([k]) => u.apps && u.apps[k] === true).map(([k, t]) => { const gl = u.apps[k + '_grades'], none = Array.isArray(gl) && !gl.length; // [] = no grade yet: no right (17 Dec 2026)
       return `<span class="badge ${none ? 'b-warning' : 'b-navy'}">${esc(t)}${none ? ' · ยังไม่เลือกระดับ' : Array.isArray(gl) ? ' ' + esc(gl.map((g) => 'ม.' + g).join(' ')) : ''}</span>`; }).join('')}
       ${admin ? `<button class="icon-btn" title="กำหนดแอปที่ใช้ได้" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
   }
   // grades a counselling teacher handles (user, 27 Nov 2026); none = every grade
   const counselGradesOf = (apps) => (Array.isArray(apps && apps.counsel_grades) ? apps.counsel_grades.map(Number).filter((g) => g >= 1 && g <= 6) : []);
-  const counselGradesText = (apps) => { const g = counselGradesOf(apps); return g.length ? g.map((x) => 'ม.' + x).join(', ') : 'ทุกระดับชั้น'; };
+  const counselGradesText = (apps) => { const g = counselGradesOf(apps); return g.length ? g.map((x) => 'ม.' + x).join(', ') + ' + ห้องที่ปรึกษา' : 'ระดับห้องที่ปรึกษา'; };
   function appsDialog(userId) {
     const u = D().users.find((x) => x.id === userId);
     const cur = u.apps || {};
@@ -1266,10 +1266,10 @@
           <span class="switch"><input type="checkbox" name="app_${a.id}" ${cur[a.id] === false ? '' : 'checked'}><span></span></span></label>`).join('')}
           ${u.role === 'teacher' ? `<label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('stethoscope')}</span><div class="grow"><div class="t">ครูห้องพยาบาล</div><div class="s">บันทึกห้องพยาบาลให้นักเรียนทุกห้อง เห็นชื่อ ชั้น และห้องของนักเรียนทั้งโรงเรียนในแอปนี้ (ต้องเปิดแอปห้องพยาบาล)</div></div>
           <span class="switch"><input type="checkbox" name="nurse_staff" ${cur.nurse_staff === true ? 'checked' : ''}><span></span></span></label>
-          <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('messages-square')}</span><div class="grow"><div class="t">ครูให้คำปรึกษา</div><div class="s">เปิด บันทึก และดูเคสให้คำปรึกษาของนักเรียนในระดับชั้นที่เลือกด้านล่าง รวมรายละเอียดลับ เหมือนครูแนะแนว (ต้องเปิดแอปให้คำปรึกษา) · แอปอื่นยังเห็นเฉพาะห้องตัวเอง</div></div>
+          <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('messages-square')}</span><div class="grow"><div class="t">ครูศูนย์ให้คำปรึกษาฯ</div><div class="s">ดูสรุปผล เปิด บันทึก และดูเคสให้คำปรึกษาของนักเรียนระดับห้องที่ปรึกษาตัวเอง และระดับชั้นที่เลือกด้านล่าง รวมรายละเอียดลับ เหมือนครูแนะแนว (ต้องเปิดแอปให้คำปรึกษา) · แอปอื่นยังเห็นเฉพาะห้องตัวเอง</div></div>
           <span class="switch"><input type="checkbox" name="counsel_staff" ${cur.counsel_staff === true ? 'checked' : ''}><span></span></span></label>
           <div class="list-row" style="display:block"><div class="t" style="margin-bottom:6px">ระดับชั้นที่ให้คำปรึกษา</div><div class="chips">${[1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" name="cg_${g}" ${counselGradesOf(cur).includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('')}</div>
-          <div class="s muted small" style="margin-top:6px">ไม่เลือกเลย = ทุกระดับชั้น · ไม่ขึ้นกับห้องที่เป็นครูประจำชั้น</div></div>` : ''}
+          <div class="s muted small" style="margin-top:6px">ระดับของห้องที่ปรึกษาได้อัตโนมัติ · เลือกเพิ่มได้</div></div>` : ''}
           ${!['parent', 'pending', 'intern'].includes(u.role) ? `<div class="list-row" style="display:block"><div class="t">ตำแหน่งลงนามบันทึกการสอบสวน (ปค.03)</div><div class="s muted small">ลงนามขั้นที่ 3 และ 4 ของความผิดที่ไม่ใช่ความผิดเบา · ควรมีคนละ 1 คนขึ้นไป</div></div>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('signature')}</span><div class="grow"><div class="t">หัวหน้ากลุ่มบริหารกิจการนักเรียน</div></div>
           <span class="switch"><input type="checkbox" name="affairs_head" ${cur.affairs_head === true ? 'checked' : ''}><span></span></span></label>
@@ -1513,7 +1513,7 @@
   const POSTS = [['affairs_head', 'หัวหน้ากลุ่มบริหารกิจการนักเรียน', 'ลงนามขั้นถัดจากหัวหน้าระดับ'], ['deputy_director', 'ครูปฏิบัติหน้าที่รองผู้อำนวยการ', 'ลงนามขั้นสุดท้าย']];
   const APP_DUTIES = {
     nurse: [['nurse_staff', 'ครูห้องพยาบาล', 'บันทึกห้องพยาบาลให้นักเรียนทุกห้อง', true]],
-    counsel: [['counsel_staff', 'ครูให้คำปรึกษา', 'เปิด บันทึก และดูเคสของระดับชั้นที่เลือก (ไม่เลือก = ทุกระดับ)', true, 'counsel_grades']],
+    counsel: [['counsel_staff', 'ครูศูนย์ให้คำปรึกษาฯ', 'ดูสรุปผล เปิด บันทึก และดูเคสของระดับห้องที่ปรึกษาตัวเอง + ระดับที่เลือก', true, 'counsel_grades']],
     // user, 17 Dec 2026 (approved proposal): checks DB-side in private.disc_grade_ok; grades none = every grade
     discipline: [['disc_check', 'ผู้ตรวจระเบียบ', 'ตรวจได้ทุกห้องของระดับที่เลือก ไม่เฉพาะห้องที่ปรึกษา', true, 'disc_check_grades'], ['disc_review', 'ผู้ตรวจสอบผล (แทนหัวหน้าระดับ)', 'เลือกตักเตือน / ตัดคะแนน ของระดับที่เลือก และได้รับแจ้งเตือน', false, 'disc_review_grades']],
     // user, 17 Dec 2026 (approved proposal): DB checks in private.duty_grades / beh_student_ok; grades none = every grade
@@ -1525,7 +1525,7 @@
     lost: [['lost_staff', 'เจ้าหน้าที่ของหาย', 'รับของที่นักเรียนนำมาส่ง และบันทึกการคืนของ']],
   };
   // switches set only in the app's own "สิทธิ์ครูในแอปนี้" (with their grade lists): the ทะเบียนครู dialog keeps them on save
-  // duties of discipline / behaviour / leave: no grade list = every grade, [] = none yet (database private.duty_grade_list); counsel_grades keeps none = every grade
+  // duties of discipline / behaviour / leave: no grade list = every grade, [] = none yet (database private.duty_grade_list); counsel_grades: ticked + own homeroom grades (18 Dec 2026)
   const STRICT = (k) => /^(disc|beh|leave)_/.test(k);
   const FINE_BADGE = { disc_check: 'ผู้ตรวจระเบียบ', disc_review: 'ผู้ตรวจสอบผลระเบียบ', beh_record: 'ผู้บันทึกพฤติกรรม', beh_task: 'ผู้อนุมัติ ปค.04', beh_head: 'ผู้ลงนาม ปค.03', leave_step1: 'อนุมัติออก ขั้น 1', leave_step2: 'อนุมัติออก ขั้น 2', leave_gate: 'บันทึกออกที่ประตู' };
   const PERM_MAX = 40;
@@ -1545,7 +1545,7 @@
         ${ds.filter((d) => d[4] && a[d[0]] === true).map(([k, t, , , gk]) => { const cur = Array.isArray(a[gk]) ? a[gk].map(Number) : [], strict = STRICT(k), all = !Array.isArray(a[gk]);
           const chips = [1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" data-gk="${gk}" data-g="${g}" ${cur.includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('');
           return `<div class="chips" style="flex-basis:100%"><span class="small muted">${esc(t)}:</span>${strict ? `<label class="chip-check"><input type="checkbox" data-gall="${gk}" ${all ? 'checked' : ''}> ทุกระดับ</label>` : ''}${chips}${strict
-            ? (all ? '' : cur.length ? '' : '<span class="badge b-warning">ยังไม่ได้เลือกระดับ · ยังไม่มีสิทธิ์</span>') : '<span class="small muted">ไม่เลือก = ทุกระดับ</span>'}</div>`; }).join('')}</div>`;
+            ? (all ? '' : cur.length ? '' : '<span class="badge b-warning">ยังไม่ได้เลือกระดับ · ยังไม่มีสิทธิ์</span>') : '<span class="small muted">+ ระดับห้องที่ปรึกษาอัตโนมัติ</span>'}</div>`; }).join('')}</div>`;
     };
     const roleOpts = Object.entries(ROLES).filter(([k]) => !['pending', 'intern', 'security'].includes(k));
     let depts = new Map(); // กลุ่มสาระ from THK-Academic's ss_people (same database, staff read; user, 17 Dec 2026)
@@ -1623,7 +1623,7 @@
     const l = pickedUsers();
     if (!l.length) return;
     const opt = (name) => `<select class="select" name="${name}" style="height:32px;width:auto"><option value="">ไม่เปลี่ยน</option><option value="on">เปิด</option><option value="off">ปิด</option></select>`;
-    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูให้คำปรึกษา (ทุกระดับชั้น)', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท'], ['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'ทุกบทบาท']];
+    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูศูนย์ให้คำปรึกษาฯ', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท'], ['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'ทุกบทบาท']];
     UI.dialog({ title: `แอปที่ใช้ได้ ${l.length} คน`, size: 'sm', submitLabel: 'บันทึก',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
         <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div></div>${opt('app_' + a.id)}</div>`).join('')}
