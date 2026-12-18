@@ -405,7 +405,7 @@
     page(q) {
       const tab = q.tab || 'overview', base = '#/apps/nurse';
       const hs = Store.healthStudents(), hm = healthMap(), states = hs.map((s) => healthState(hm.get(s.id))), due = follows().filter(isDue);
-      const tabs = Apps.tabsBar([['overview', 'ภาพรวม'], ['records', 'รายการบันทึก'], ['follow', 'นัดติดตาม'], ...(hs.length ? [['health', 'แพ้ยา / โรคประจำตัว']] : []), ['ack', 'รับทราบ (กลับบ้าน / ส่ง รพ.)'], ['insurance', 'ประกันอุบัติเหตุ'], ['report', 'รายงาน']], tab, base);
+      const tabs = Apps.tabsBar([['overview', 'ภาพรวม'], ['records', 'รายการบันทึก'], ['follow', 'นัดติดตาม'], ...(hs.length ? [['health', 'แพ้ยา / โรคประจำตัว']] : []), ['ack', 'รับทราบ (กลับบ้าน / ส่ง รพ.)'], ['insurance', 'ประกันอุบัติเหตุ'], ['report', 'รายงาน'], ...(Store.isAdmin() ? [['access', 'สิทธิ์การเข้าถึง']] : [])], tab, base);
       const iy = D().settings.year, ist = Store.profile.role === 'teacher' && !Store.nurseStaff() ? Store.myStudents() : Store.nurseStudents(), // 2 Dec 2026: a homeroom teacher sees insurance of own advisees only
         mineAck = this.pendingAck(), paid = ist.filter((s) => Store.insurance.has(s.id)).length;
       const actions = `<button class="btn accent" data-action="nurse-record">${icon('plus')}บันทึกเข้าห้องพยาบาล</button>`;
@@ -435,6 +435,7 @@
       if (tab === 'ack') return out(this.ackHtml(q));
       if (tab === 'insurance') return out(this.insuranceHtml(q, ist), () => this.bindInsurance(ist));
       if (tab === 'report') return out(this.reportHtml(q), () => this.bindReport());
+      if (tab === 'access' && Store.isAdmin()) return out(this.accessHtml(), () => this.bindAccess());
       return out(this.boardHtml() + `
         <div class="card"><div class="card-head"><h3>บันทึกวันนี้</h3><span class="muted small">${td.length} รายการ</span></div>${this.table(td.sort(byDate))}</div>
         <div class="notice">${icon('shield-check', 'i16')}<span>${this.scopeText()}</span></div>`,
@@ -674,6 +675,43 @@
       const periods = PERIODS.map((p) => ({ p, n: list.filter((x) => x.period === p).length })).filter((x) => x.n);
       const often = [...list.reduce((m, x) => m.set(x.studentId, (m.get(x.studentId) || 0) + 1), new Map())].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
       return { list, rows, keys, periods, often };
+    },
+    /* ---- สิทธิ์การเข้าถึง (admin; owner, 18 Dec 2026): the app switch + nurse-room teachers (profiles.app_access.nurse_staff,
+       same key as "สิทธิ์ครูในแอปนี้"; private.nurse_staff needs the app on). No grades: a nurse-room teacher reaches every student. ---- */
+    staffList() { return (D().users || []).filter((u) => u.role === 'teacher' && (u.status || 'active') === 'active'); },
+    accessHtml() {
+      const all = this.staffList(), off = (u) => u.apps && u.apps.nurse === false, on = all.filter((u) => u.apps && u.apps.nurse_staff === true && !off(u));
+      const offApp = all.filter(off), appOn = D().settings.apps.nurse !== false;
+      return `<div class="card"><div class="card-head"><h3>เปิดใช้งานแอปนี้</h3></div><div class="card-body">
+          <label class="list-row" style="cursor:pointer"><div class="grow"><div class="t">ห้องพยาบาล (ทั้งโรงเรียน)</div>
+          <div class="s">ปิดแล้วทุกคนเข้าเมนูนี้ไม่ได้ทันที (สวิตช์เดียวกับ ตั้งค่า → จัดการแอป)</div></div>
+          <span class="switch"><input type="checkbox" data-app-toggle="nurse" ${appOn ? 'checked' : ''}><span></span></span></label></div></div>
+        <div class="card" style="margin-top:16px"><div class="card-head"><h3>ครูห้องพยาบาล</h3><button class="btn blue sm" data-na-add>${icon('user-plus')}เพิ่มครู</button></div>
+          <div class="card-body"><div class="notice">${icon('info', 'i16')}<span>ครูห้องพยาบาลบันทึกเข้าห้องพยาบาล วัดสัญญาณชีพ นัดติดตาม และกรอกแพ้ยา / โรคประจำตัวให้นักเรียนได้ทุกห้อง · เพิ่ม / เอาออกที่นี่ หรือที่ปุ่ม "สิทธิ์ครูในแอปนี้" ข้อมูลเดียวกัน · เฉพาะบัญชีบทบาทครูที่ปรึกษา</span></div>
+          <div class="chips" style="margin-top:10px">${on.map((u) => `<span class="chip" style="gap:6px">${esc(u.name || u.email)}<button class="btn ghost sm" style="min-height:28px;padding:0 6px" data-na-del="${esc(u.id)}" title="เอาออก" aria-label="เอา ${esc(u.name || u.email)} ออกจากครูห้องพยาบาล">${icon('x', 'i14')}</button></span>`).join('') || '<span class="muted small">ยังไม่มีครูห้องพยาบาล</span>'}</div>
+          ${offApp.length ? `<p class="small muted" style="margin-top:12px"><b>ครูที่ปิดแอปนี้:</b> ${offApp.map((u) => esc(u.name || u.email)).join(' · ')}</p>` : ''}</div></div>`;
+    },
+    bindAccess() {
+      const root = document.getElementById('content'); if (!root) return;
+      const save = async (u, apps, msg) => { try { await Store.update('users', u.id, { apps }); u.apps = apps; toast(msg); App.render(); } catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ', 'danger'); } };
+      root.querySelectorAll('[data-na-del]').forEach((b) => b.addEventListener('click', async () => {
+        const u = this.staffList().find((x) => x.id === b.dataset.naDel); if (!u) return;
+        if (!(await UI.confirm(`เอา ${u.name || u.email} ออกจากครูห้องพยาบาล?`, { title: 'เอาออก', ok: 'เอาออก', tone: 'warn' }))) return;
+        const a = { ...(u.apps || {}) }; delete a.nurse_staff; save(u, a, 'บันทึกแล้ว');
+      }));
+      const add = root.querySelector('[data-na-add]'); if (!add) return;
+      add.addEventListener('click', () => {
+        const cand = this.staffList().filter((u) => !(u.apps && u.apps.nurse_staff === true && u.apps.nurse !== false));
+        dialog({ title: 'เพิ่มครูห้องพยาบาล', size: 'sm', submitLabel: 'เพิ่ม',
+          body: `<div class="field"><label>ครู (พิมพ์ชื่อหรืออีเมล) <span class="req">*</span></label><input class="input" name="who" list="dl-na" required autocomplete="off">
+            <datalist id="dl-na">${cand.map((u) => `<option value="${esc((u.name || '') + ' · ' + (u.email || ''))}"></option>`).join('')}</datalist>
+            <div class="muted small" style="margin-top:6px">ถ้าครูถูกปิดแอปนี้ไว้ จะเปิดแอปให้ในคราวเดียวกัน</div></div>`,
+          onSubmit: async (v) => {
+            const u = cand.find((x) => (x.name || '') + ' · ' + (x.email || '') === v.who); if (!u) throw new Error('เลือกครูจากรายการ');
+            const a = { ...(u.apps || {}) }; delete a.nurse; a.nurse_staff = true;
+            await Store.update('users', u.id, { apps: a }); u.apps = a; toast(`เพิ่ม ${u.name || u.email} เป็นครูห้องพยาบาลแล้ว`); App.render();
+          } });
+      });
     },
     reportHtml(q) {
       const term = q.term ?? Store.termKey();

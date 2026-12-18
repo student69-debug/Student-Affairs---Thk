@@ -529,6 +529,15 @@ const tests = {
     Store.profile.apps.counsel_staff = false; assert.equal(Store.readsCases(), false, 'a plain teacher does not');
     Store.myRooms = saveRooms;
   },
+  'nurse access tab (18 Dec 2026): admin only, nurse-room teachers listed (app-off ones apart), names escaped': () => {
+    const N = ctx.Apps.all.find((a) => a.id === 'nurse');
+    Store.data.users = [{ id: 'n1', role: 'teacher', name: 'ครู<b>ก</b>', apps: { nurse_staff: true } }, { id: 'n2', role: 'teacher', name: 'ครูข', apps: { nurse_staff: true, nurse: false } }];
+    Store.profile = { id: 'ad', role: 'admin', name: 'x' };
+    const h = JSON.stringify(N.page({ tab: 'access' }));
+    assert.match(h, /data-na-del=\\"n1\\"/); assert.doesNotMatch(h, /data-na-del=\\"n2\\"/); assert.match(h, /ปิดแอปนี้:<\/b> ครูข/); assert.doesNotMatch(h, /<b>ก<\/b>/);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} };
+    assert.doesNotMatch(JSON.stringify(N.page({ tab: 'access' })), /data-na-add/, 'no access tab for a teacher');
+  },
   'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
     const C = ctx.Apps.all.find((a) => a.id === 'counsel');
     Store.data.users = [{ id: 'a1', role: 'teacher', name: 'ครู<b>ก</b>', apps: { counsel_staff: true, counsel_grades: [2, 3] } },
