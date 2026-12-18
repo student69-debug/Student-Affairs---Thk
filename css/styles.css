@@ -1651,3 +1651,8 @@ td>.sr-tel{margin-top:0}
 .dept-line{color:var(--navy-700,#1e2a78);margin-top:2px;line-height:1.4}
 .dept-line svg{vertical-align:-3px;margin-right:2px}
 .tbl td:has(>.who-row){min-width:220px}
+
+/* summary card tap feedback (18 Dec 2026): pressed card, landing list flashes, tab bar stops below the sticky top bar */
+a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);box-shadow:0 0 0 3px var(--navy-300)}
+.jump-flash{animation:flash 1.6s ease-out;border-radius:var(--radius-md,10px)}
+#content .tabs,#content .card{scroll-margin-top:84px}

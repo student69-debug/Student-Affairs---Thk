@@ -520,7 +520,33 @@
     window.scrollTo(0, window.__keepScroll);
     const target = q.go && document.getElementById(q.go);
     if (target) { target.scrollIntoView({ block: 'start' }); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1600); }
+    if (statJump) { const j = statJump; statJump = null; statLanded(j, !target); }
   }
+
+  // summary cards (user, 18 Dec 2026: "กดการ์ดแล้วไม่รู้ว่าเปลี่ยนหน้าหรือเปลี่ยนข้อมูลแล้ว"): the card presses in, the page moves to
+  // the list the card opened (tab bar / list below the cards) and flashes it, and a short notice says what is shown now
+  let statJump = null;
+  const statInfo = (a) => ({ label: ((a.querySelector('.lbl') || {}).textContent || '').trim(), val: ((a.querySelector('.val') || {}).textContent || '').trim() });
+  function statLanded(j, scroll) {
+    const contentEl = document.getElementById('content');
+    if (scroll && contentEl) {
+      const grid = contentEl.querySelector('.stat') && contentEl.querySelector('.stat').closest('.grid');
+      let dest = contentEl.querySelector('.tabs'); // the list sits under the tab bar on app pages
+      if (!dest && grid) { dest = grid.nextElementSibling; while (dest && !dest.offsetHeight) dest = dest.nextElementSibling; }
+      if (dest) {
+        dest.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const show = dest.classList.contains('tabs') ? (dest.nextElementSibling || dest) : dest;
+        show.classList.remove('jump-flash'); void show.offsetWidth; show.classList.add('jump-flash'); setTimeout(() => show.classList.remove('jump-flash'), 1700);
+      }
+    }
+    if (j.label) UI.toast('กำลังแสดง: ' + j.label + (j.val ? ' · ' + j.val : ''));
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a.stat.link'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    a.classList.add('pressed'); setTimeout(() => a.classList.remove('pressed'), 400);
+    if (a.classList.contains('on')) { e.preventDefault(); statLanded(statInfo(a), true); return; } // already showing: just go to the list
+    statJump = statInfo(a);
+  }, true);
 
   function fail(err) { UI.toast('บันทึกไม่สำเร็จ: ' + err.message); render(); }
 
