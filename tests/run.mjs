@@ -527,6 +527,8 @@ const tests = {
     const saveRooms = Store.myRooms; Store.myRooms = () => [{ grade: 1, room: 1 }];
     assert.equal(Store.counselStudents().map((s) => s.id).join(), '60001', 'own homeroom grade');
     Store.profile.apps.counsel_grades = [4]; assert.equal(JSON.stringify(Store.counselGrades().sort()), '[1,4]');
+    assert.equal(Store.readsCases(), true, 'a centre teacher loads the case list (was thrown away: only homeroom progress showed, 18 Dec 2026)');
+    Store.profile.apps.counsel_staff = false; assert.equal(Store.readsCases(), false, 'a plain teacher does not');
     Store.myRooms = saveRooms;
   },
   'counselling teacher: only a teacher with the switch, and the room filter of the care lists': () => {
