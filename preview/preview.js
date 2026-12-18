@@ -1,0 +1,76 @@
+// Preview site (เว็บทดลอง, 18 Dec 2026): role picker + sample data, loaded right after fake.js (before store.js).
+// The role lives in sessionStorage 'pv-role' (this tab only); no role = the picker instead of the sign-in page.
+(function () {
+  const ROLES = [
+    ['admin', 'ผู้ดูแลระบบ', 'เห็นทุกเมนู ทุกระดับชั้น', 'shield-check'],
+    ['teacher', 'ครูที่ปรึกษา', 'เห็นเฉพาะห้องที่ปรึกษา', 'user'],
+    ['grade_head', 'หัวหน้าระดับ', 'ดูทุกระดับ แก้ได้ระดับของตัวเอง', 'users'],
+    ['parent', 'นักเรียน / ผู้ปกครอง', 'หน้านักเรียนบนมือถือ', 'smartphone'],
+  ];
+  const want = new URLSearchParams(location.search).get('pv'); // a link straight into one role: ?pv=teacher
+  if (want && ROLES.some((r) => r[0] === want)) sessionStorage.setItem('pv-role', want);
+  const role = sessionStorage.getItem('pv-role');
+  const NAME = { admin: 'ครูผู้ดูแล ทดลองระบบ', teacher: 'ครูที่ปรึกษา ทดลองระบบ', grade_head: 'หัวหน้าระดับ ทดลองระบบ', parent: 'ด.ช.อนุชา คงดี' };
+  const settingsRow = { id: 1, year: 2569, term: 2, base_score: 100, warn_below: 81, alert_below: 60, school_loc: { lat: 14.07, lng: 100.61 },
+    apps: { care: true, counsel: true, behavior: true, drugs: true, nurse: true, leave: true, discipline: true, cctv: true, lost: true, poll: true, flag: true, cert: true },
+    parent_view: {}, restore_roles: {}, terms: { '1/2569': { start: '2026-05-16', end: '2026-10-31' }, '2/2569': { start: '2026-11-01', end: '2027-05-15' } } };
+  const child = { id: '69101', prefix: 'ด.ช.', first: 'อนุชา', last: 'คงดี', grade: 1, room: 1, no: 1, advisor: 'ครูประยุทธ ศรีวงศ์', score: 92, baseScore: 100, term: '2/2569',
+    behavior: [{ id: 'b1', at: '2026-12-01T03:00:00Z', title: 'ช่วยงานโรงเรียน', points: 2 }, { id: 'b2', at: '2026-12-05T03:00:00Z', title: 'มาสาย', points: -10 }], counsel: [], health: [], visits: [], screening: null };
+  window.PREVIEW_READ = (name) => {
+    if (name === 'profiles' && role) return [{ id: 'u1', name: NAME[role], email: 'preview@example.com', role, app_access: {}, staff_status: 'active' }];
+    if (name === 'app_settings') return settingsRow;
+    if (name === 'rpc:student_online_now') return { total: 0, grades: {} };
+    if (name === 'rpc:parent_bundle') return { _err: {}, view: { enabled: true, students: [child] }, leaves: [], nurse: [], pk04: [], inquiries: [],
+      lost: { me: '69101', mine: [], gallery: [] }, polls: [], seen: null, home_pin: { grades: [1], care: true, school: { lat: 14.07, lng: 100.6 }, pins: [] }, apps: null,
+      cert: { me: [{ id: '69101', father: 'นายสมชาย คงดี', mother: 'นางสมศรี คงดี', phone: '081-234-5678' }], list: [] } };
+    return undefined;
+  };
+  const NUDGE = 'โหมดทดลอง · ข้อมูลสมมติ · กดบันทึกแล้วไม่บันทึกจริง';
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const css = () => { const st = document.createElement('style'); st.textContent = `
+    .pv-banner{background:#b45309;color:#fff;font:600 13px/1.5 Sarabun,sans-serif;padding:3px 10px;text-align:center}[data-push-slot]{display:none!important}
+    .pv-pick{max-width:560px;margin:40px auto;padding:24px}.pv-pick h2{margin:0 0 6px}.pv-pick .t{font-weight:600;margin:16px 0 8px}
+    .pv-roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+    .pv-role{display:grid;grid-template-columns:28px 1fr;gap:2px 10px;align-items:center;text-align:left;min-height:64px;padding:12px;border:1px solid #d6dbe6;border-radius:12px;background:#fff;cursor:pointer;font:inherit}
+    .pv-role:hover,.pv-role:focus-visible{border-color:#111770;outline:2px solid #111770}.pv-role svg{grid-row:span 2;color:#111770}.pv-role span{color:#64707e;font-size:14px}`;
+    document.head.appendChild(st); };
+  const banner = () => { css(); const b = document.createElement('div'); b.className = 'pv-banner'; b.textContent = NUDGE; document.body.prepend(b); };
+  const picker = (g) => {
+    g.innerHTML = `<div class="card pv-pick"><h2>เว็บทดลอง Student Life</h2>
+      <p class="muted">ลองใช้เวอร์ชันใหม่ก่อนขึ้นใช้จริง · ข้อมูลนักเรียนเป็นชื่อสมมติทั้งหมด · กดบันทึกแล้วไม่บันทึกจริง ไม่กระทบเว็บจริง</p>
+      <p class="t">เข้าใช้งานเป็น</p>
+      <div class="pv-roles">${ROLES.map(([k, t, s, ic]) => `<button class="pv-role" data-pv="${k}"><i data-lucide="${ic}"></i><b>${t}</b><span>${s}</span></button>`).join('')}</div>
+      <p class="muted small">เวอร์ชัน ${(document.querySelector('script[src*="js/store.js"]') || { src: '' }).src.split('v=')[1] || ''}</p></div>`;
+    g.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => { sessionStorage.setItem('pv-role', b.dataset.pv); location.hash = '#/'; location.reload(); }));
+    if (window.lucide) lucide.createIcons();
+  };
+  // sample students / records (tests/seed.js), set up for the chosen role
+  const fill = async () => {
+    const D = Store.data, seed = window.buildSampleData();
+    for (const [k, v] of Object.entries(seed)) {
+      if (k === 'settings' || k === 'version') continue;
+      if (v && typeof v === 'object' && !Array.isArray(v) && D[k] && typeof D[k] === 'object' && !Array.isArray(D[k])) Object.assign(D[k], v); else D[k] = v;
+    }
+    const s0 = D.students.find((s) => s.status === 'studying') || D.students[0];
+    D.teacherRooms = role === 'admin' ? [] : [{ userId: 'u1', grade: s0.grade, room: s0.room }];
+    D.teacherGrades = role === 'grade_head' ? [{ userId: 'u1', grade: s0.grade }] : [];
+    if (role === 'teacher') D.students = D.students.filter((s) => s.grade === s0.grade && s.room === s0.room);
+    D.students.forEach((s) => { s.mine = true; });
+    Store.directory = D.students;
+    if (!D.users.some((u) => u.id === 'u1')) D.users.unshift({ id: 'u1', name: NAME[role], email: 'preview@example.com', role, apps: {} });
+    App.render();
+  };
+  const start = async () => {
+    for (let i = 0; i < 200 && !(window.Store && window.App); i++) await sleep(50);
+    Store.signOut = async () => { sessionStorage.removeItem('pv-role'); location.hash = '#/'; location.reload(); }; // never touches the live site's sign-in
+    banner();
+    if (!role) { // boot shows the sign-in page: replace it with the picker
+      for (let i = 0; i < 200; i++) { const g = document.getElementById('gate'); if (g && !g.hidden && g.innerHTML.trim()) { picker(g); return; } await sleep(50); }
+      return;
+    }
+    if (role === 'parent') return;
+    for (let i = 0; i < 300; i++) { const sh = document.querySelector('.shell'); if (sh && !sh.hidden && document.getElementById('content').innerHTML.trim()) break; await sleep(50); }
+    const s = document.createElement('script'); s.src = 'seed.js'; s.onload = fill; document.head.appendChild(s);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
