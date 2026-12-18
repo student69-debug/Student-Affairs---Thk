@@ -25,6 +25,7 @@
     })();
     return loading;
   }
+  let editBack = ''; // where แก้ไข was pressed (e.g. the summary tab), to go back after saving
   const mine = () => list.filter((x) => x.by_user === uid());
   const live = () => list.filter((x) => x.status !== 'cancelled');
 
@@ -41,8 +42,8 @@
     const row = (i, k) => giftRow(k, i.name, i.qty);
     return `<div class="card"><div class="card-head"><h3>${x ? 'แก้ไขรายการนำส่ง' : 'นำส่งของขวัญปีใหม่ / วันเด็ก'}</h3>${x ? badge(x.status) : ''}</div><div class="card-body">
       <div class="grid g3" style="margin-bottom:12px">
-        <div><div class="muted small">ครูผู้นำส่ง</div><b>${esc((Store.profile || {}).name || '')}</b></div>
-        <div><div class="muted small">กลุ่มสาระ</div><b>${esc((me && me.dept) || '')}</b></div>
+        <div><div class="muted small">ครูผู้นำส่ง</div><b>${esc(x ? x.by_name : (Store.profile || {}).name || '')}</b></div>
+        <div><div class="muted small">กลุ่มสาระ</div><b>${esc(x ? x.dept : (me && me.dept) || '')}</b></div>
         <div><div class="muted small">วันที่นำส่ง</div><b>${fmtDate(x ? x.day : (me && me.day) || new Date().toISOString().slice(0, 10))}</b></div></div>
       <form id="gf-form" data-id="${x ? esc(x.id) : ''}">
         <div class="gf-row gf-head muted small"><span>#</span><span>รายการของขวัญ</span><span>จำนวน</span></div><div id="gf-rows">${rows.map(row).join('')}</div>
@@ -51,7 +52,7 @@
           <input class="input lf-file" type="file" id="gf-photos" accept="image/*" multiple>
           <div class="muted small">${x ? 'ไม่เลือกรูปใหม่ = ใช้รูปเดิม' : 'เลือกได้ไม่เกิน 2 รูป'}</div><div id="gf-prev" class="chips" style="margin-top:8px"></div></div>
         <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">${icon('send')}${x ? 'บันทึกการแก้ไข' : 'บันทึกส่งของ'}</button>
-          ${x ? `<button type="button" class="btn ghost" data-action="go" data-href="${BASE}">ยกเลิกการแก้ไข</button>` : ''}</div>
+          ${x ? `<button type="button" class="btn ghost" data-action="go" data-href="${esc(editBack || BASE)}">ยกเลิกการแก้ไข</button>` : ''}</div>
       </form></div></div>`;
   }
   function bindForm() {
@@ -89,7 +90,7 @@
         check(await Store.sb.rpc('gift_save', { p: { id, items: items.map((i) => ({ name: i.name, qty: Number(i.qty) })), photos: up.length ? up : old.photos } }));
         up.forEach((p) => Store.driveSync(BUCKET, p)); // Drive copy, like every picture
         await load(); toast(old ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกส่งของแล้ว · รอกิจการพิเศษกดรับของ');
-        App.setRoute(BASE); App.render();
+        App.setRoute(old ? editBack || BASE : BASE); editBack = ''; App.render();
       } catch (err) { toast(err.message || 'บันทึกไม่สำเร็จ', 'danger'); btn.disabled = false; btn.textContent = old ? 'บันทึกการแก้ไข' : 'บันทึกส่งของ'; }
     });
   }
@@ -97,7 +98,8 @@
   /* ---- one filing: photos, items, who / when, the next step ---- */
   function view(id) {
     const x = list.find((y) => y.id === id); if (!x) return;
-    const own = x.by_user === uid() && x.status === 'submitted', canRecv = staff() && x.status === 'submitted' && !Store.readOnly();
+    // edit / delete: the sender while waiting; receivers (gift_staff) and admins any filing not deleted (owner, 18 Dec 2026). The database checks the same.
+    const own = !Store.readOnly() && x.status !== 'cancelled' && (staff() || (x.by_user === uid() && x.status === 'submitted')), canRecv = staff() && x.status === 'submitted' && !Store.readOnly();
     const d = dialog({ title: 'ของขวัญจาก ' + x.by_name, size: 'lg', cancelLabel: 'ปิด',
       body: `<div class="chips" style="margin-bottom:10px">${badge(x.status)}<span class="badge b-info">${esc(x.dept)}</span><span class="badge b-neutral">${fmtDate(x.day)}</span></div>
         <div class="grid g2">${(x.photos || []).map((p) => `<div>${UI.picImg(BUCKET, p, 'style="width:100%;max-height:360px;object-fit:contain;background:#f1f3f7;border-radius:10px" alt="รูปของขวัญ"')}</div>`).join('')}</div>
@@ -107,14 +109,15 @@
         ${x.received_name ? `<p class="small" style="margin-top:10px">${icon('check', 'i14')} รับของโดย ${esc(x.received_name)} · ${fmtDate(x.received_at, true)}</p>` : ''}
         <div class="actions" style="margin-top:12px">
           ${canRecv ? `<button type="button" class="btn green" data-gv="receive">${icon('package-check')}รับของ</button>` : ''}
-          ${own ? `<button type="button" class="btn blue" data-gv="edit">${icon('pencil')}แก้ไข</button><button type="button" class="btn ghost" data-gv="cancel">${icon('x')}ยกเลิกรายการ</button>` : ''}</div>` });
+          ${own ? `<button type="button" class="btn blue" data-gv="edit">${icon('pencil')}แก้ไข</button><button type="button" class="btn accent" data-gv="delete">${icon('trash-2')}ลบรายการ</button>` : ''}</div>` });
     UI.hydratePhotos(d.form || document.body); UI.refreshIcons();
     (d.form || document).querySelectorAll('[data-gv]').forEach((b) => b.addEventListener('click', async () => {
       const a = b.dataset.gv;
-      if (a === 'edit') { d.close(); App.setRoute(BASE + '?edit=' + x.id); App.render(); return; }
-      const msg = a === 'receive' ? `รับของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?` : 'ยกเลิกรายการนำส่งนี้?';
-      if (!(await UI.confirm(msg, { title: a === 'receive' ? 'รับของ' : 'ยกเลิกรายการ', ok: a === 'receive' ? 'รับของ' : 'ยกเลิกรายการ', tone: a === 'receive' ? 'info' : 'warn' }))) return;
-      try { check(await Store.sb.rpc('gift_action', { p_id: x.id, p_action: a })); await load(); d.close(); toast(a === 'receive' ? 'รับของแล้ว · แจ้งครูผู้ส่งแล้ว' : 'ยกเลิกรายการแล้ว'); App.render(); }
+      if (a === 'edit') { editBack = App.hash(); d.close(); App.setRoute(BASE + '?edit=' + x.id); App.render(); window.scrollTo(0, 0); return; }
+      const other = x.by_user !== uid();
+      const msg = a === 'receive' ? `รับของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?` : `ลบรายการของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?${other ? ' ระบบจะแจ้งครูผู้นำส่ง' : ''}`;
+      if (!(await UI.confirm(msg, { title: a === 'receive' ? 'รับของ' : 'ลบรายการ', ok: a === 'receive' ? 'รับของ' : 'ลบรายการ', tone: a === 'receive' ? 'info' : 'danger' }))) return;
+      try { check(await Store.sb.rpc('gift_action', { p_id: x.id, p_action: a })); await load(); d.close(); toast(a === 'receive' ? 'รับของแล้ว · แจ้งครูผู้ส่งแล้ว' : 'ลบรายการแล้ว'); App.render(); }
       catch (err) { toast(err.message || 'ไม่สำเร็จ', 'danger'); }
     }));
   }
@@ -202,7 +205,7 @@
         const x = document.getElementById('gf-xlsx'); if (x) x.addEventListener('click', () => exportXlsx(q.dept || '').catch((e) => toast(e.message, 'danger')));
       });
       if (tab === 'access' && Store.isAdmin()) return out(accessHtml(), bindAccess);
-      const edit = q.edit && mine().find((x) => x.id === q.edit && x.status === 'submitted');
+      const edit = q.edit && list.find((x) => x.id === q.edit && x.status !== 'cancelled' && (staff() || (x.by_user === uid() && x.status === 'submitted')));
       const form = Store.readOnly() ? '' : formHtml(edit || null);
       return out(`${form}<div class="card" id="gf-mine" style="margin-top:16px"><div class="card-head"><h3>รายการที่ฉันนำส่ง</h3></div><div class="card-body">${grid(mine(), 'ยังไม่ได้นำส่งของขวัญ')}</div></div>`, bindForm);
     },
