@@ -37,7 +37,10 @@
   // only the grades this person may see in the app (homeroom teachers: own rooms' grades; grade heads: own grades);
   // the database decides what rows come back anyway — this keeps the dropdown from offering grades with nothing to show
   const scopeAll = (app) => { const r = Store.user() && Store.user().role; return Store.readsAll() || (r === 'inspector' && ['behavior', 'drugs', 'nurse'].includes(app)); };
-  const scopeStudents = (app) => Store.activeStudents().filter((s) => scopeAll(app) || s.mine || (app === 'behavior' && s.taught));
+  // centre / nurse-room teachers reach every student of their grades (admin-chosen) or the whole school, not only own rooms (18 Dec 2026)
+  const scopeStudents = (app) => app === 'counsel' && Store.counselStaff() ? Store.counselStudents()
+    : app === 'nurse' && Store.nurseStaff() ? Store.nurseStudents()
+    : Store.activeStudents().filter((s) => scopeAll(app) || s.mine || (app === 'behavior' && s.taught));
   const scopeGrades = (app) => [...new Set(scopeStudents(app).map((s) => String(s.grade)))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
   const gradeOpts = (sel = '', app = 'behavior') => '<option value="">ทุกระดับชั้น</option>' + optList(scopeGrades(app).map((g) => [g, 'ม.' + g]), sel);
   // nothing to choose (user, 24 Nov 2026: "ครูที่ปรึกษา ม.1/2 ก็เห็นแค่นี้พอ ไม่ต้องให้เลือก"): one grade or none in scope →
@@ -47,7 +50,7 @@
     const grades = scopeGrades(app);
     if (grades.length > 1) return '';
     if (!grades.length) return 'ยังไม่มีห้องที่ดูแล';
-    if (Store.user().role === 'grade_head' && Store.myGrades().map(String).includes(grades[0])) return 'ม.' + grades[0] + ' (ทั้งระดับ)';
+    if ((Store.user().role === 'grade_head' && Store.myGrades().map(String).includes(grades[0])) || (app === 'counsel' && Store.counselStaff())) return 'ม.' + grades[0] + ' (ทั้งระดับ)';
     const rooms = [...new Set(scopeStudents(app).map((s) => Number(s.room)))].sort((a, b) => a - b);
     return rooms.map((r) => 'ม.' + grades[0] + '/' + r).join(', ');
   };
@@ -74,7 +77,7 @@
     const r = document.createElement('select');
     r.className = 'select'; r.name = 'room'; r.setAttribute('aria-label', 'ห้อง');
     const fill = (keep) => {
-      const g = gradeEl.value, rooms = [...new Set(Store.activeStudents().filter((s) => String(s.grade) === g).map((s) => Number(s.room)))].sort((a, b) => a - b);
+      const g = gradeEl.value, rooms = [...new Set((Store.directory || Store.activeStudents()).filter((s) => s.status === 'studying' && String(s.grade) === g).map((s) => Number(s.room)))].sort((a, b) => a - b);
       r.innerHTML = '<option value="">ทุกห้อง</option>' + rooms.map((x) => `<option value="${x}" ${String(keep) === String(x) ? 'selected' : ''}>ม.${esc(g)}/${x}</option>`).join('');
       r.disabled = !g;
     };

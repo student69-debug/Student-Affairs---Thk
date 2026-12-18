@@ -526,6 +526,12 @@ const tests = {
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } };
     assert.equal(Store.counselStudents().length, 3, 'none ticked = every grade');
     assert.equal(Store.readsCases(), true, 'a centre teacher loads the case list (was thrown away: only homeroom progress showed)');
+    Store.profile.apps.counsel_grades = [3, 4];
+    const card = ctx.Apps.searchCard({ id: 'counsel', title: 't', typeLabel: 'x', typeHtml: '', q: {} });
+    assert.doesNotMatch(card, /ห้องที่ดูแล|ยังไม่มีห้อง/, 'a centre teacher picks among the granted grades, not a "no rooms" label');
+    assert.match(card, /value="3"[^>]*>ม\.3/); assert.match(card, /value="4"[^>]*>ม\.4/); assert.doesNotMatch(card, />ม\.1</);
+    Store.profile.apps.counsel_grades = [3];
+    assert.match(ctx.Apps.searchCard({ id: 'counsel', title: 't', typeLabel: 'x', typeHtml: '', q: {} }), /ม\.3 \(ทั้งระดับ\)/, 'one granted grade = the whole grade, not own rooms');
     Store.profile.apps.counsel_staff = false; assert.equal(Store.readsCases(), false, 'a plain teacher does not');
     Store.myRooms = saveRooms;
   },
