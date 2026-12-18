@@ -1862,6 +1862,13 @@ const tests = {
     const cc = P.lostCard() + P.lfGrid([{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }]); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<')); // the gallery tile (dialog)
     assert.match(cc, /ประกาศสำคัญ :<\/b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี/);
     assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'lg:cash1' && /^มีผู้เก็บเงินได้/.test(i.text)));
+    // 18 Dec 2026: นักเรียนทำความดี = items ห้องปกครอง received per student finder; cash total from the staff-entered amount
+    { const it = (id, f, st, c, a, d) => ({ id, finder_id: f, finder_name: 'n' + f, finder_class: f === 'A' ? 'ม.1/1' : 'ม.4/2', status: st, category: c, amount: a, found_date: d || '2026-12-10' });
+      const R = T.goodRows([it(1, 'A', 'stored', 'phone'), it(2, 'A', 'returned', 'cash', 500), it(3, 'A', 'submitted', 'cash', 900), it(4, 'B', 'stored', 'cash', 2000), it(5, 'B', 'cancelled', 'keys'), it(6, null, 'stored', 'keys'), it(7, 'A', 'stored', 'keys', null, '2026-11-01')], {});
+      assert.equal(JSON.stringify(R.map((r) => [r.id, r.n, r.cash, r.back])), JSON.stringify([['A', 3, 500, 1], ['B', 1, 2000, 0]]));
+      assert.equal(T.goodRows([it(1, 'A', 'stored', 'phone'), it(4, 'B', 'stored', 'cash', 2000)], { sort: 'cash' }).map((r) => r.id).join(), 'B,A');
+      assert.equal(T.goodRows([it(1, 'A', 'stored', 'phone', null, '2026-11-01')], { from: '2026-12-01' }).length, 0);
+      assert.equal(T.goodRows([it(1, 'A', 'stored', 'phone'), it(4, 'B', 'stored', 'cash', 1)], { grade: '4' }).map((r) => r.id).join(), 'B'); }
     // 18 Dec 2026: running number per category (หูฟัง 2/2569) on the student tile; cash keeps no category word on its own
     const nn = P.lfGrid([{ ...x, id: 'n1', category: 'earphones', cat_no: 2, cat_year: 2569 }, { ...x, id: 'n2', category: 'cash', photo: null, detail: null, cat_no: 3, cat_year: 2569 }]);
     assert.match(nn, /หูฟัง 2\/2569/); assert.match(nn, /มีผู้เก็บเงินได้ · เงินสด 3\/2569/);

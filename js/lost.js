@@ -87,14 +87,68 @@
     }));
   }
 
+  const baht = (n) => Number(n).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' บาท';
+  // amount of found cash (18 Dec 2026): ห้องปกครอง staff only; students never see it; used for certificates of honest students
+  function amountDialog(x) {
+    dialog({ title: `จำนวนเงิน · ${nameOf(x)}`, size: 'sm', submitLabel: 'บันทึกจำนวนเงิน',
+      body: `<p class="muted small">ใช้ทำเกียรติบัตรให้นักเรียนที่นำเงินมาส่ง · นักเรียนไม่เห็นจำนวนนี้</p>
+        <div class="field"><label>จำนวนเงิน (บาท) <span class="req">*</span></label><input class="input" type="number" name="amount" min="0" max="10000000" step="0.01" inputmode="decimal" required value="${x.amount != null ? esc(String(x.amount)) : ''}"></div>`,
+      onSubmit: async (v) => {
+        const n = Number(v.amount);
+        if (!(v.amount !== '' && n >= 0 && n <= 10000000)) { toast('ใส่จำนวนเงินเป็นตัวเลข', 'error'); return false; }
+        check(await Store.sb.rpc('lost_set_amount', { p_id: x.id, p_amount: n })); await load(); App.render(); toast('บันทึกจำนวนเงินแล้ว');
+      } });
+  }
+  // นักเรียนทำความดี (18 Dec 2026): students who handed in found things, for certificates. Counts items ห้องปกครอง received
+  // (not rejected / cancelled); teachers' own filings have no student and are left out. Data = the list staff already read.
+  const GOOD = ['stored', 'claimed', 'handed', 'returned'];
+  function goodRows(src, f) {
+    const m = new Map();
+    src.forEach((x) => {
+      if (!x.finder_id || !GOOD.includes(x.status) || (f.from && x.found_date < f.from) || (f.to && x.found_date > f.to)) return;
+      const r = m.get(x.finder_id) || { id: x.finder_id, name: x.finder_name || '', cls: x.finder_class || '', n: 0, cash: 0, cashN: 0, back: 0, last: '' };
+      r.n++; if (x.category === 'cash') { r.cashN++; r.cash += Number(x.amount) || 0; }
+      if (x.status === 'returned') r.back++;
+      if (x.found_date > r.last) r.last = x.found_date;
+      m.set(x.finder_id, r);
+    });
+    const out = [...m.values()].filter((r) => !f.grade || String(r.cls).startsWith('ม.' + f.grade + '/'));
+    return out.sort((a, b) => (f.sort === 'cash' ? b.cash - a.cash || b.n - a.n : b.n - a.n || b.cash - a.cash) || a.name.localeCompare(b.name, 'th'));
+  }
+  const goodTable = (rows) => (rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">ที่</th><th>นักเรียน</th><th>ชั้น</th><th class="num">ของที่นำมาส่ง (ชิ้น)</th><th class="num">ส่งเงินสด (ครั้ง)</th><th class="num">รวมเงินที่นำมาส่ง</th><th class="num">คืนเจ้าของแล้ว (ชิ้น)</th><th>ล่าสุด</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${esc(r.name)} <span class="muted small">${esc(r.id)}</span></td><td>${esc(r.cls)}</td><td class="num"><b>${r.n}</b></td><td class="num">${r.cashN || '-'}</td><td class="num">${r.cashN ? esc(baht(r.cash)) : '-'}</td><td class="num">${r.back || '-'}</td><td>${fmtDate(r.last)}</td></tr>`).join('')}</tbody></table></div>`
+    : empty('ยังไม่มีนักเรียนที่นำของมาส่งในช่วงนี้', 'award'));
+  function goodBar(q) {
+    const g = q.grade || '', so = q.sort || 'items';
+    return `<div class="toolbar no-print" data-keep>
+      <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="lg-from" value="${esc(q.from || '')}"></div>
+      <div class="field"><label>ถึงวันที่</label><input class="input" type="date" id="lg-to" value="${esc(q.to || '')}"></div>
+      <div class="field"><label>ระดับชั้น</label><select class="select" id="lg-grade"><option value="">ทุกระดับ</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${String(n) === g ? ' selected' : ''}>ม.${n}</option>`).join('')}</select></div>
+      <div class="field"><label>เรียงตาม</label><select class="select" id="lg-sort"><option value="items"${so === 'items' ? ' selected' : ''}>จำนวนของที่นำมาส่ง</option><option value="cash"${so === 'cash' ? ' selected' : ''}>จำนวนเงินที่นำมาส่ง</option></select></div>
+      <div class="field" style="align-self:flex-end"><button type="button" class="btn green" id="lg-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div></div>`;
+  }
+  function bindGood(root) {
+    const v = (id) => (root.querySelector('#' + id) || {}).value || '';
+    const f = () => ({ from: v('lg-from'), to: v('lg-to'), grade: v('lg-grade'), sort: v('lg-sort') });
+    const box = root.querySelector('#lg-list');
+    const draw = () => { box.innerHTML = goodTable(goodRows(list, f())); UI.refreshIcons(); };
+    root.querySelectorAll('#lg-from,#lg-to,#lg-grade,#lg-sort').forEach((el) => el.addEventListener('change', draw));
+    const xb = root.querySelector('#lg-xlsx');
+    if (xb) xb.addEventListener('click', async () => {
+      const X = await UI.loadXlsx(), rows = goodRows(list, f()), wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['ที่', 'รหัสนักเรียน', 'ชื่อ - สกุล', 'ชั้น', 'ของที่นำมาส่ง (ชิ้น)', 'ส่งเงินสด (ครั้ง)', 'รวมเงินที่นำมาส่ง (บาท)', 'คืนเจ้าของแล้ว (ชิ้น)', 'ล่าสุด']]
+        .concat(rows.map((r, i) => [i + 1, r.id, r.name, r.cls, r.n, r.cashN, r.cash, r.back, r.last]))), 'นักเรียนทำความดี');
+      X.writeFile(wb, `นักเรียนทำความดี-ของหายได้คืน${f().from ? '-' + f().from : ''}${f().to ? '-' + f().to : ''}.xlsx`);
+    });
+  }
   /* ---------- details + the teacher's steps ---------- */
   const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
-    hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', category: 'ครูแก้หมวด', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
+    hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', category: 'ครูแก้หมวด', amount: 'ครูบันทึกจำนวนเงิน', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
   function details(x) {
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
     return `<div class="lf-detail">${UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของที่เก็บได้"')}
       <div>${badge(x.status)}
-      ${row('หมวด', esc(nameOf(x)))}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
+      ${row('หมวด', esc(nameOf(x)))}${x.category === 'cash' ? row('จำนวนเงิน', x.amount != null ? esc(baht(x.amount)) : '<span class="muted">ยังไม่ได้ใส่</span>') : ''}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
       ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')}${x.finder_id ? ' · ' + esc(x.finder_id) : ''}</span>`)}
       ${row('ครูผู้รับของ', x.received_name ? `${esc(x.received_name)} · ${fmtDate(x.received_at, true)}` : '')}
       ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')} · ${esc(x.claim_student || '')}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
@@ -115,6 +169,7 @@
     if (st && (x.status === 'stored' || x.status === 'claimed' || x.status === 'handed')) foot.push(`<button type="button" class="btn accent" data-lfa="hand">${icon('hand-helping', 'i16')}บันทึกการรับคืน</button>`);
     // a teacher's own filing still waiting for ห้องปกครอง: cancel (the database checks it is theirs)
     if (!st && x.status === 'submitted' && x.by_user === (Store.profile && Store.profile.id)) foot.push(`<button type="button" class="btn ghost" data-lfa="cancel">ยกเลิกรายการ</button>`);
+    if (st && x.category === 'cash' && x.status !== 'cancelled' && x.status !== 'submitted' && !Store.readOnly()) foot.push(`<button type="button" class="btn green" data-lfa="amount">${icon('banknote', 'i16')}${x.amount != null ? 'แก้จำนวนเงิน' : 'ใส่จำนวนเงิน'}</button>`);
     if (st && x.status !== 'cancelled' && !Store.readOnly()) foot.push(`<button type="button" class="btn blue" data-lfa="category">${icon('tag', 'i16')}แก้หมวด</button>`);
     if (st) foot.unshift(`<button type="button" class="icon-btn" title="ลบ" aria-label="ลบรายการ" data-action="lost-delete" data-id="${esc(x.id)}" style="margin-right:auto">${icon('trash-2', 'i16')}</button>`);
     const d = dialog({ title: `${nameOf(x) || 'สิ่งของ'} · ${x.place}`, size: 'lg', body: details(x), footer: foot.join('') });
@@ -124,7 +179,7 @@
       const a = b.dataset.lfa;
       if (a === 'receive') {
         if (await UI.confirm(`รับ "${CATS[x.category]}" จาก ${x.finder_name || 'นักเรียน'} แล้ว?`, { title: 'ยืนยันรับของ', ok: 'รับของแล้ว', tone: 'info',
-          run: () => act(x.id, 'receive') })) { d.close(); toast('รับของแล้ว · ของขึ้นหน้ารวมรูป แจ้งนักเรียนแล้ว'); }
+          run: () => act(x.id, 'receive') })) { d.close(); toast('รับของแล้ว · ของขึ้นหน้ารวมรูป แจ้งนักเรียนแล้ว'); if (x.category === 'cash') { const y = list.find((z) => z.id === x.id); if (y) amountDialog(y); } }
       } else if (a === 'reject') {
         d.close();
         dialog({ title: 'ไม่ได้รับของ', size: 'sm', submitLabel: 'ยืนยัน · แจ้งนักเรียน', submitClass: 'accent',
@@ -137,6 +192,7 @@
             <div class="field"><label>หมวดที่ถูกต้อง <span class="req">*</span></label><select class="select" name="category" required>${catOpts(x.category, false)}</select></div>`,
           onSubmit: async (v) => { if (v.category === x.category) { toast('หมวดเหมือนเดิม'); return false; } check(await Store.sb.rpc('lost_set_category', { p_id: x.id, p_category: v.category })); await load(); App.render(); toast('แก้หมวดแล้ว'); } });
       } else if (a === 'hand') { d.close(); handBack(x); }
+      else if (a === 'amount') { d.close(); amountDialog(x); }
       else if (a === 'cancel') {
         if (await UI.confirm('ยกเลิกรายการที่แจ้งเก็บของได้นี้?', { title: 'ยกเลิกรายการ', ok: 'ยกเลิกรายการ', tone: 'warn', run: () => act(x.id, 'cancel') })) { d.close(); toast('ยกเลิกแล้ว'); }
       }
@@ -254,9 +310,13 @@
         ${Apps.stat('inbox', 'รอครูรับของ', sub.length, 'ชิ้น', 'amber', 'นักเรียนแจ้งแล้ว', `${base}?tab=receive`)}
         ${Apps.stat('package', 'อยู่ที่ห้องปกครอง', by('stored').length, 'ชิ้น', '', 'รอเจ้าของ', `${base}?tab=gallery&st=stored`)}
         ${Apps.stat('package-check', 'คืนเจ้าของแล้ว', by('returned').length, 'ชิ้น', 'green', '', `${base}?tab=history&st=returned`)}</div>`;
-      const tabs = Apps.tabsBar([['gallery', 'หน้ารวมสิ่งของ'], ['receive', `รอรับของ (${sub.length})`], ['history', 'ประวัติ']], tab, base);
+      const tabs = Apps.tabsBar([['gallery', 'หน้ารวมสิ่งของ'], ['receive', `รอรับของ (${sub.length})`], ['history', 'ประวัติ'], ['honor', 'นักเรียนทำความดี']], tab, base);
       let html, src = [], msg = '';
       if (tab === 'trash') html = Apps.trashView('lost', 'ของหายได้คืน');
+      else if (tab === 'honor') {
+        html = `<div class="notice">${icon('award', 'i16')}<span>นักเรียนที่นำของที่เก็บได้มาส่ง (นับเฉพาะของที่ห้องปกครองรับแล้ว) เรียงตามจำนวนชิ้นหรือจำนวนเงิน · ใช้ทำเกียรติบัตร · จำนวนเงินมาจากที่ครูบันทึกในรายการเงินสด (กดที่รูป → ใส่จำนวนเงิน)</span></div>`
+          + goodBar(q) + `<div id="lg-list">${goodTable(goodRows(list, { from: q.from, to: q.to, grade: q.grade, sort: q.sort }))}</div>`;
+      }
       else if (tab === 'receive') {
         html = `<div class="notice">${icon('info', 'i16')}<span>นักเรียนแจ้งเก็บของได้จากเครื่องตัวเองแล้ว เมื่อนักเรียนยื่นของให้ กดที่รูป → <b>รับของแล้ว</b></span></div><div id="lf-list">${grid(sub, 'ไม่มีของรอรับ')}</div>`;
       } else if (tab === 'history') {
@@ -273,9 +333,10 @@
           const root = document.getElementById('content');
           UI.hydratePhotos(root); bindTiles(root);
           if (src.length || msg) bindFilter(root, src, msg);
+          if (tab === 'honor') bindGood(root);
         } };
     },
   };
-  window.LostApp = { CATS, STATUS, load, loadWaiting, forMe, staff, loaded: () => loaded, _test: { tile, details, match, set: (l, g) => { list = l; gallery = g || []; loaded = true; waiting = null; }, setWaiting: (w) => { waiting = w; } } };
+  window.LostApp = { CATS, STATUS, load, loadWaiting, forMe, staff, loaded: () => loaded, _test: { tile, details, match, goodRows, set: (l, g) => { list = l; gallery = g || []; loaded = true; waiting = null; }, setWaiting: (w) => { waiting = w; } } };
   Apps.all.push(app);
 })();
