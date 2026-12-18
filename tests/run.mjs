@@ -552,7 +552,7 @@ const tests = {
     assert.match(src, /\.\.\.\(staff\(\) \? \[\['receive'/, 'receive tab only for receivers');
     // edit / delete (18 Dec 2026): receivers any filing not deleted, a sender only while waiting
     assert.match(src, /const own = !Store\.readOnly\(\) && x\.status !== 'cancelled' && \(staff\(\) \|\| \(x\.by_user === uid\(\) && x\.status === 'submitted'\)\)/);
-    assert.match(src, /data-gv="delete">/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
+    assert.match(src, /data-gv="delete">/); assert.match(src, /canBack = staff\(\) && !Store\.readOnly\(\) && x\.status === 'cancelled'/); assert.match(src, /\$\{staff\(\) \? deletedHtml\(dp\) : ''\}/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
   },
   'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
     const C = ctx.Apps.all.find((a) => a.id === 'counsel');

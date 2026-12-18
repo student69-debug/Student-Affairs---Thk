@@ -6,7 +6,7 @@
   const { esc, fmtDate, icon, empty, dialog, toast } = UI;
   const D = () => Store.data;
   const BUCKET = 'gift-photos', BASE = '#/apps/gift', MIN_ROWS = 5;
-  const STATUS = { submitted: ['รอรับของ', 'b-warning'], received: ['รับของแล้ว', 'b-success'], cancelled: ['ยกเลิกแล้ว', 'b-neutral'] };
+  const STATUS = { submitted: ['รอรับของ', 'b-warning'], received: ['รับของแล้ว', 'b-success'], cancelled: ['ลบแล้ว', 'b-neutral'] };
   let list = [], me = null, loaded = false, loading = null;
   const check = (r) => { if (r.error) throw r.error; return r.data; };
   const uid = () => (Store.profile || {}).id;
@@ -99,7 +99,7 @@
   function view(id) {
     const x = list.find((y) => y.id === id); if (!x) return;
     // edit / delete: the sender while waiting; receivers (gift_staff) and admins any filing not deleted (owner, 18 Dec 2026). The database checks the same.
-    const own = !Store.readOnly() && x.status !== 'cancelled' && (staff() || (x.by_user === uid() && x.status === 'submitted')), canRecv = staff() && x.status === 'submitted' && !Store.readOnly();
+    const own = !Store.readOnly() && x.status !== 'cancelled' && (staff() || (x.by_user === uid() && x.status === 'submitted')), canBack = staff() && !Store.readOnly() && x.status === 'cancelled', canRecv = staff() && x.status === 'submitted' && !Store.readOnly();
     const d = dialog({ title: 'ของขวัญจาก ' + x.by_name, size: 'lg', cancelLabel: 'ปิด',
       body: `<div class="chips" style="margin-bottom:10px">${badge(x.status)}<span class="badge b-info">${esc(x.dept)}</span><span class="badge b-neutral">${fmtDate(x.day)}</span></div>
         <div class="grid g2">${(x.photos || []).map((p) => `<div>${UI.picImg(BUCKET, p, 'style="width:100%;max-height:360px;object-fit:contain;background:#f1f3f7;border-radius:10px" alt="รูปของขวัญ"')}</div>`).join('')}</div>
@@ -108,6 +108,7 @@
           <tr><td></td><td><b>รวม</b></td><td><b>${pieces(x)}</b></td></tr></tbody></table></div>
         ${x.received_name ? `<p class="small" style="margin-top:10px">${icon('check', 'i14')} รับของโดย ${esc(x.received_name)} · ${fmtDate(x.received_at, true)}</p>` : ''}
         <div class="actions" style="margin-top:12px">
+          ${canBack ? `<button type="button" class="btn green" data-gv="restore">${icon('rotate-ccw')}กู้คืน</button>` : ''}
           ${canRecv ? `<button type="button" class="btn green" data-gv="receive">${icon('package-check')}รับของ</button>` : ''}
           ${own ? `<button type="button" class="btn blue" data-gv="edit">${icon('pencil')}แก้ไข</button><button type="button" class="btn accent" data-gv="delete">${icon('trash-2')}ลบรายการ</button>` : ''}</div>` });
     UI.hydratePhotos(d.form || document.body); UI.refreshIcons();
@@ -115,9 +116,10 @@
       const a = b.dataset.gv;
       if (a === 'edit') { editBack = App.hash(); d.close(); App.setRoute(BASE + '?edit=' + x.id); App.render(); window.scrollTo(0, 0); return; }
       const other = x.by_user !== uid();
-      const msg = a === 'receive' ? `รับของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?` : `ลบรายการของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?${other ? ' ระบบจะแจ้งครูผู้นำส่ง' : ''}`;
-      if (!(await UI.confirm(msg, { title: a === 'receive' ? 'รับของ' : 'ลบรายการ', ok: a === 'receive' ? 'รับของ' : 'ลบรายการ', tone: a === 'receive' ? 'info' : 'danger' }))) return;
-      try { check(await Store.sb.rpc('gift_action', { p_id: x.id, p_action: a })); await load(); d.close(); toast(a === 'receive' ? 'รับของแล้ว · แจ้งครูผู้ส่งแล้ว' : 'ลบรายการแล้ว'); App.render(); }
+      const T = { receive: ['รับของ', 'info'], restore: ['กู้คืน', 'info'], delete: ['ลบรายการ', 'danger'] }[a];
+      const msg = a === 'receive' ? `รับของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?` : a === 'restore' ? `กู้คืนรายการของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?${other ? ' ระบบจะแจ้งครูผู้นำส่ง' : ''}` : `ลบรายการของขวัญจาก ${x.by_name} (${pieces(x)} ชิ้น)?${other ? ' ระบบจะแจ้งครูผู้นำส่ง' : ''}`;
+      if (!(await UI.confirm(msg, { title: T[0], ok: T[0], tone: T[1] }))) return;
+      try { check(await Store.sb.rpc('gift_action', { p_id: x.id, p_action: a })); await load(); d.close(); toast({ receive: 'รับของแล้ว · แจ้งครูผู้ส่งแล้ว', restore: 'กู้คืนรายการแล้ว', delete: 'ลบรายการแล้ว · ดูได้ที่ "รายการที่ลบแล้ว"' }[a]); App.render(); }
       catch (err) { toast(err.message || 'ไม่สำเร็จ', 'danger'); }
     }));
   }
@@ -133,7 +135,13 @@
         ${Apps.stat('gift', 'จำนวนของขวัญ', l.reduce((s, x) => s + pieces(x), 0), 'ชิ้น', 'green')}${Apps.stat('package-check', 'รับของแล้ว', l.filter((x) => x.status === 'received').length, 'ครั้ง', 'amber', 'จาก ' + l.length + ' ครั้งที่นำส่ง')}</div>
       ${dp ? '' : `<div class="card"><div class="card-head"><h3>สรุปรายกลุ่มสาระ</h3></div><div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>ครูที่นำส่ง</th><th>รายการ</th><th>ชิ้น</th><th>รับแล้ว / นำส่ง</th></tr></thead>
         <tbody>${per.map((r) => `<tr><td><a href="${BASE}?tab=summary&dept=${encodeURIComponent(r.d)}">${esc(r.d)}</a></td><td>${r.n}</td><td>${r.items}</td><td>${r.pcs}</td><td>${r.recv} / ${r.all}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ยังไม่มีการนำส่ง</td></tr>'}</tbody></table></div></div>`}
-      <h3 style="margin:16px 0 8px">ภาพของขวัญ${dp ? ' · ' + esc(dp) : ' · ทั้งโรงเรียน'} (${l.length})</h3>${grid(l, 'ยังไม่มีการนำส่ง')}`;
+      <h3 style="margin:16px 0 8px">ภาพของขวัญ${dp ? ' · ' + esc(dp) : ' · ทั้งโรงเรียน'} (${l.length})</h3>${grid(l, 'ยังไม่มีการนำส่ง')}${staff() ? deletedHtml(dp) : ''}`;
+  }
+  // deleted filings (status cancelled) for receivers / admins, to restore one (18 Dec 2026)
+  function deletedHtml(dp) {
+    const del = list.filter((x) => x.status === 'cancelled' && (!dp || x.dept === dp));
+    return `<details class="card" id="gf-del" style="margin-top:16px"><summary class="card-head" style="cursor:pointer"><h3>${icon('trash-2', 'i16')} รายการที่ลบแล้ว (${del.length})</h3></summary>
+      <div class="card-body"><p class="muted small" style="margin-top:0">แตะรูปแล้วกด "กู้คืน" รายการจะกลับไปเป็นสถานะเดิม (รับของแล้ว หรือ รอรับของ)</p>${grid(del, 'ไม่มีรายการที่ลบ')}</div></details>`;
   }
   async function exportXlsx(dp) {
     const X = await UI.loadXlsx(), wb = X.utils.book_new(), l = live().filter((x) => !dp || x.dept === dp);
