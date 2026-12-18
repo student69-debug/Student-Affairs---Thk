@@ -1287,13 +1287,19 @@
         const apps = { ...cur }, shown = (n) => !!form.querySelector(`[name="${n}"]`);
         Apps.all.forEach((a) => { if (!shown('app_' + a.id)) return; if (v['app_' + a.id]) delete apps[a.id]; else apps[a.id] = false; });
         ['nurse_staff', 'affairs_head', 'deputy_director', 'cctv_staff', 'lost_staff', 'cert_staff'].forEach((k) => { if (!shown(k)) return; if (v[k]) apps[k] = true; else delete apps[k]; });
-        if (shown('counsel_staff')) {
+        if (shown('counsel_staff') && v.app_counsel) { // app off: the switch / grades are locked and kept as saved (owner, 18 Dec 2026)
           delete apps.counsel_staff; delete apps.counsel_grades;
           if (v.counsel_staff) { apps.counsel_staff = true; const g = [1, 2, 3, 4, 5, 6].filter((x) => v['cg_' + x]); if (g.length) apps.counsel_grades = g; }
         }
         await Store.update('users', userId, { apps });
         UI.toast('บันทึกแอปที่ใช้ได้แล้ว · ' + u.name); App.render();
       } });
+    // counselling app off for this person → the centre-teacher switch and grade ticks do nothing (the database ignores them too: private.counsel_staff needs app_ok)
+    setTimeout(() => {
+      const f = document.querySelector('.dialog [name="app_counsel"]'), form = f && f.form; if (!form) return;
+      const lock = () => form.querySelectorAll('[name="counsel_staff"], [name^="cg_"]').forEach((x) => { x.disabled = !f.checked; const row = x.closest('.list-row'); if (row) row.style.opacity = f.checked ? '' : '.45'; });
+      f.addEventListener('change', lock); lock();
+    }, 0);
   }
 
   /* ---- Teacher ↔ room assignment ---- */
