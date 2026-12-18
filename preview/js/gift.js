@@ -112,7 +112,7 @@
           <tbody>${(x.items || []).map((i, k) => `<tr><td>${k + 1}</td><td>${esc(catName(i.cat))}</td><td>${esc(i.name)}</td><td>${Number(i.qty) || 0}</td></tr>`).join('')}
           <tr><td></td><td></td><td><b>รวม</b></td><td><b>${pieces(x)}</b></td></tr></tbody></table></div>
         ${x.received_name ? `<p class="small" style="margin-top:10px">${icon('check', 'i14')} รับของโดย ${esc(x.received_name)} · ${fmtDate(x.received_at, true)}</p>` : ''}
-        ${x.status === 'received' && x.by_user === uid() ? `<div class="gf-thanks" style="margin-top:10px">${icon('heart-handshake')}<b>${THANKS}</b></div>` : ''}
+        ${x.status === 'received' && x.by_user === uid() ? `<div class="gf-thanks" style="margin-top:10px">${icon('heart-handshake')}<b>${THANKS_HTML}</b></div>` : ''}
         <div class="actions" style="margin-top:12px">
           ${canBack ? `<button type="button" class="btn green" data-gv="restore">${icon('rotate-ccw')}กู้คืน</button>` : ''}
           ${canRecv ? `<button type="button" class="btn green" data-gv="receive">${icon('package-check')}รับของ</button>` : ''}
@@ -146,11 +146,13 @@
   }
   // thank-you on the sender's own page once a receiver pressed รับของ (owner, 18 Dec 2026; same words as the notice)
   const THANKS = 'ขอบคุณที่ร่วมเป็นส่วนหนึ่งในการส่งมอบรอยยิ้มให้นักเรียน';
+  // two lines as the owner wants them (18 Dec 2026); each line wraps on its own on a very narrow screen
+  const THANKS_HTML = '<span style="display:inline-block">ขอบคุณที่ร่วมเป็นส่วนหนึ่ง</span><br><span style="display:inline-block">ในการส่งมอบรอยยิ้มให้นักเรียน</span>';
   function thanksHtml() {
     const got = mine().filter((x) => x.status === 'received').sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)));
     if (!got.length) return '';
     const last = got[0];
-    return `<div class="gf-thanks" role="status">${icon('heart-handshake')}<div><b>${THANKS}</b>
+    return `<div class="gf-thanks" role="status">${icon('heart-handshake')}<div><b>${THANKS_HTML}</b>
       <div class="small">กิจการพิเศษรับของขวัญของคุณแล้ว ${got.length} ครั้ง · ${got.reduce((s, x) => s + pieces(x), 0)} ชิ้น · ล่าสุด ${fmtDate(last.received_at, true)}${last.received_name ? ' โดย ' + esc(last.received_name) : ''}</div></div></div>`;
   }
   // pop-up in the middle of the screen the first time the sender opens the app after a รับของ (owner, 18 Dec 2026);
@@ -165,7 +167,7 @@
     popping = true;
     const box = document.createElement('div'); box.className = 'cf-scrim';
     box.innerHTML = `<div class="cf info gf-pop" role="alertdialog" aria-modal="true" aria-labelledby="gf-pop-t">
-      <div class="cf-ic">${icon('heart-handshake')}</div><h3 id="gf-pop-t">${THANKS}</h3>
+      <div class="cf-ic">${icon('heart-handshake')}</div><h3 id="gf-pop-t">${THANKS_HTML}</h3>
       <div class="cf-msg">กิจการพิเศษรับของขวัญของคุณแล้ว ${fresh.length > 1 ? fresh.length + ' รายการ · ' : ''}${fresh.reduce((n, x) => n + pieces(x), 0)} ชิ้น</div>
       <div class="cf-foot"><button type="button" class="btn primary" data-yes>ปิด</button></div></div>`;
     document.body.appendChild(box); document.body.classList.add('modal-open');
