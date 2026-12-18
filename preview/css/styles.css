@@ -339,7 +339,7 @@ body.modal-open{overflow:hidden}
 @page{margin:0}
 @media print{
   html,body{margin:0}
-  .content{padding:12mm 14mm !important}
+  .content{padding:12mm 14mm !important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .sidebar,.topbar,.no-print,.toasts,.tabs{display:none !important}
   .shell{display:block}
   body{background:var(--white)}
