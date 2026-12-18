@@ -113,14 +113,14 @@
   };
   const CUSTOM = {
     async cases() {
-      if (!Store.readsAll()) return [];
+      if (!Store.readsCases()) return [];
       return (await paged((a, b) => sb.from('counsel_cases').select(CASE_COLS).order('open_date', { ascending: false }).range(a, b))).map(caseFrom);
     },
     async progress() { return (await paged((a, b) => sb.rpc('case_progress').range(a, b))).map(progressFrom); },
     async counsellors() { return check(await sb.rpc('counsellor_list')); },
     // moved / missed appointments of counselling cases (counsellors and admins)
     async apptLog() {
-      if (!Store.readsAll()) return [];
+      if (!Store.readsCases()) return [];
       return (await paged((a, b) => sb.from('counsel_appt_log').select('id,case_id,at,action,appt_from,time_from,appt_to,time_to,note,by_name').order('at', { ascending: false }).range(a, b))).map(FROM.apptLog);
     },
     // students resting in the nurse room right now (every staff member; no symptoms)
@@ -141,7 +141,7 @@
   }
   async function fetchBundle(kinds) {
     const out = {}, want = [];
-    kinds.forEach((k) => ((k === 'cases' || k === 'apptLog') && !Store.readsAll() ? (out[k] = []) : want.push(k))); // like CUSTOM: counsellors / admins only
+    kinds.forEach((k) => ((k === 'cases' || k === 'apptLog') && !Store.readsCases() ? (out[k] = []) : want.push(k))); // like CUSTOM: counsellors / admins only
     if (!want.length) return out;
     const { data, error } = await sb.rpc('app_bundle', { p_kinds: want });
     if (error || !data) return out;
@@ -1046,6 +1046,8 @@
     seesAll() { const r = this.profile && this.profile.role; return r === 'admin' || r === 'counselor'; },
     // reads every student in full (since 26 Nov 2026 grade heads too); writing is still limited, see canWrite
     readsAll() { const r = this.profile && this.profile.role; return r === 'admin' || r === 'counselor' || r === 'grade_head' || r === 'executive'; },
+    // who loads counselling cases: readsAll + ครูศูนย์ให้คำปรึกษาฯ (the switch was ignored here, so they only saw homeroom progress; 18 Dec 2026). RLS limits their grades.
+    readsCases() { return this.readsAll() || this.counselStaff(); },
     // head duty (teacher_grades) counts for grade heads and, as an extra duty, admin / inspector / counselor (17 Dec 2026; DB private.head_role)
     headRole() { return ['grade_head', 'admin', 'inspector', 'counselor'].includes(this.profile && this.profile.role); },
     readOnly() { return !!(this.profile && this.profile.role === 'executive'); }, // ผู้บริหาร: reads all, the database refuses every write
