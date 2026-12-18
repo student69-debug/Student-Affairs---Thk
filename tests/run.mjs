@@ -552,7 +552,10 @@ const tests = {
     assert.match(src, /\.\.\.\(staff\(\) \? \[\['receive'/, 'receive tab only for receivers');
     // edit / delete (18 Dec 2026): receivers any filing not deleted, a sender only while waiting
     assert.match(src, /const own = !Store\.readOnly\(\) && x\.status !== 'cancelled' && \(staff\(\) \|\| \(x\.by_user === uid\(\) && x\.status === 'submitted'\)\)/);
-    assert.match(src, /data-gv="delete">/); assert.match(src, /canBack = staff\(\) && !Store\.readOnly\(\) && x\.status === 'cancelled'/); assert.match(src, /\$\{staff\(\) \? deletedHtml\(dp\) : ''\}/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
+    assert.match(src, /data-gv="delete">/); assert.match(src, /canBack = staff\(\) && !Store\.readOnly\(\) && x\.status === 'cancelled'/); assert.match(src, /\$\{staff\(\) \? deletedHtml\(dp\) : ''\}/);
+    // categories (18 Dec 2026): a select per row, required before saving, names escaped, sent with each item
+    assert.match(src, /<select class="select" name="c\$\{k\}"/); assert.match(src, /if \(noCat\) \{/); assert.match(src, /items: items\.map\(\(i\) => \(\{ cat: i\.cat, name: i\.name/);
+    assert.match(src, /c\.active \|\| c\.id === cur/); assert.match(src, /rpc\('gift_cat_save'/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
   },
   'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
     const C = ctx.Apps.all.find((a) => a.id === 'counsel');

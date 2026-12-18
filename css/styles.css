@@ -1658,8 +1658,10 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 #content .tabs,#content .card{scroll-margin-top:84px}
 
 /* กิจการพิเศษ / ของขวัญ: item rows (18 Dec 2026) */
-.gf-row{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
-.gf-row .input{width:100%;min-width:0}
+.gf-row{display:grid;grid-template-columns:28px minmax(150px,220px) minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
+.gf-row .input,.gf-row .select{width:100%;min-width:0}
+@media (max-width:640px){.gf-row{grid-template-columns:24px minmax(0,1fr) 84px;row-gap:6px;padding-bottom:8px;border-bottom:1px solid var(--ink-100,#EEF1F6)}
+  .gf-row>.gf-n{grid-row:span 2}.gf-row>.select{grid-column:2 / 4}.gf-head{display:none}}
 .gf-head{margin-bottom:4px}
 
 /* ทะเบียนครู → แอปที่ใช้ได้: icon grid like the TK Life menu (18 Dec 2026) */
