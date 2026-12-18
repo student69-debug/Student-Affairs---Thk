@@ -139,13 +139,14 @@
     // app standard: summary cards → search → tabs → content, on every tab
     const search = Apps.searchCard({ id: 'counsel', title: 'ค้นหาเคสให้คำปรึกษา', hint: 'ช่วงวันที่ = วันที่เปิดเคส', typeLabel: 'ประเภทปัญหา', typeHtml: '<option value="">ทุกประเภทปัญหา</option>' + Apps.optList(KTYPES.map(([k, l]) => [k, k + ' ' + l]), q.k), q });
     const bindS = () => Apps.bindSearch('counsel', (v) => Apps.hashOf('#/apps/counsel', { tab: 'cases', grade: v.grade, k: v.type, from: v.from, to: v.to }));
-    const tabsDiv = `<div class="tabs no-print">${[['overview', 'ภาพรวม'], ['cases', 'เคสทั้งหมด'], ['io', 'นำเข้า / ส่งออก'], ['trash', `ที่ลบไว้ (30 วัน)${(D().caseTrash || []).length ? ' · ' + D().caseTrash.length : ''}`], ['guide', 'คู่มือ']].map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const tabsDiv = `<div class="tabs no-print">${[['overview', 'ภาพรวม'], ['cases', 'เคสทั้งหมด'], ['io', 'นำเข้า / ส่งออก'], ['trash', `ที่ลบไว้ (30 วัน)${(D().caseTrash || []).length ? ' · ' + D().caseTrash.length : ''}`], ['guide', 'คู่มือ'], ...(Store.isAdmin() ? [['access', 'สิทธิ์การเข้าถึง']] : [])].map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const tabs = cardsHtml() + dashHtml(cases()) + search + tabsDiv; // charts on every tab (user, 3 Dec 2026)
     const actions = `<button class="btn primary" data-action="go" data-href="#/apps/counsel?case=new">${icon('folder-plus')}เปิดเคสใหม่</button>`;
     let html = '';
     if (tab === 'overview') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + overview(), after: bindS };
     else if (tab === 'cases') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + casesList(q), after: () => { bindS(); bindCasesFilter(); } };
     else if (tab === 'io') return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + ioPage(), after: () => { bindS(); bindIo(); } };
+    else if (tab === 'access' && Store.isAdmin()) return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + accessPage(), after: () => { bindS(); bindAccess(); } };
     else if (tab === 'trash') html = trashPage();
     else html = guide();
     return { title: 'ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน', actions, html: tabs + html, after: bindS };
@@ -490,6 +491,58 @@
     });
   }
   function csvLine(a) { return a.map((x) => { const s = String(x ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }
+
+  /* ---- สิทธิ์การเข้าถึง (admin; owner, 18 Dec 2026): the app switch + centre teachers per grade. Saves the same
+     profiles.app_access keys as "สิทธิ์ครูในแอปนี้" (counsel_staff, counsel_grades; none ticked = every grade); the database enforces them. ---- */
+  const GR = [1, 2, 3, 4, 5, 6];
+  const staffList = () => (D().users || []).filter((u) => u.role === 'teacher' && (u.status || 'active') === 'active');
+  const centreGrades = (u) => (Array.isArray(u.apps && u.apps.counsel_grades) ? u.apps.counsel_grades.map(Number).filter((g) => GR.includes(g)) : []);
+  const isCentre = (u) => !!(u.apps && u.apps.counsel_staff === true);
+  const covers = (u, g) => isCentre(u) && (!centreGrades(u).length || centreGrades(u).includes(g));
+  function accessPage() {
+    const all = staffList(), centre = all.filter(isCentre), appOn = Store.s.apps.counsel !== false;
+    const who = (u) => `<span class="chip" style="gap:6px">${esc(u.name || u.email)}<button class="btn ghost sm" style="min-height:28px;padding:0 6px" data-ac-del="${esc(u.id)}" data-g="__G__" title="เอาออกจากระดับนี้" aria-label="เอา ${esc(u.name || u.email)} ออกจากระดับนี้">${icon('x', 'i14')}</button></span>`;
+    const rows = GR.map((g) => { const l = centre.filter((u) => centreGrades(u).includes(g));
+      return `<div style="padding:10px 0;border-top:1px solid var(--ink-100,#eef1f6)"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><b>ม.${g}</b>
+        <button class="btn blue sm" data-ac-add="${g}">${icon('user-plus')}เพิ่มครู</button></div>
+        <div class="chips">${l.map((u) => who(u).replace(/__G__/g, g)).join('') || '<span class="muted small">ยังไม่มีครูเลือกระดับนี้</span>'}</div></div>`; }).join('');
+    const allG = centre.filter((u) => !centreGrades(u).length), off = all.filter((u) => u.apps && u.apps.counsel === false);
+    return `<div class="card"><div class="card-head"><h3>เปิดใช้งานแอปนี้</h3></div><div class="card-body">
+        <label class="list-row" style="cursor:pointer"><div class="grow"><div class="t">ศูนย์ให้คำปรึกษาและคุ้มครองนักเรียน (ทั้งโรงเรียน)</div>
+        <div class="s">ปิดแล้วทุกคนเข้าเมนูนี้ไม่ได้ทันที (สวิตช์เดียวกับ ตั้งค่า → จัดการแอป)</div></div>
+        <span class="switch"><input type="checkbox" data-app-toggle="counsel" ${appOn ? 'checked' : ''}><span></span></span></label></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-head"><h3>ครูศูนย์ให้คำปรึกษาฯ ตามระดับชั้น</h3><span class="muted small">${centre.length} คน</span></div>
+        <div class="card-body"><div class="notice">${icon('info', 'i16')}<span>ครูเห็น เปิด และบันทึกเคสได้เฉพาะระดับที่เลือก · เพิ่ม / เอาออกที่นี่ หรือที่ปุ่ม "สิทธิ์ครูในแอปนี้" ข้อมูลเดียวกัน · เฉพาะบัญชีบทบาทครูที่ปรึกษา</span></div>
+        <div style="margin-top:8px">${rows}</div>
+        ${allG.length ? `<p class="small" style="margin-top:12px"><b>ไม่ได้เลือกระดับ (= ดูแลทุกระดับ):</b> ${allG.map((u) => esc(u.name || u.email)).join(' · ')}</p>` : ''}
+        ${off.length ? `<p class="small muted"><b>ครูที่ปิดแอปนี้:</b> ${off.map((u) => esc(u.name || u.email)).join(' · ')}</p>` : ''}</div></div>`;
+  }
+  async function saveApps(u, apps) { await Store.update('users', u.id, { apps }); u.apps = apps; App.render(); }
+  function bindAccess() {
+    const root = document.getElementById('content'); if (!root) return;
+    root.querySelectorAll('[data-ac-del]').forEach((b) => b.addEventListener('click', async () => {
+      const u = staffList().find((x) => x.id === b.dataset.acDel), g = Number(b.dataset.g); if (!u) return;
+      if (!(await UI.confirm(`เอา ${u.name || u.email} ออกจากการดูแลเคส ม.${g}?`, { title: 'เอาออกจากระดับนี้', ok: 'เอาออก', tone: 'warn' }))) return;
+      const left = centreGrades(u).filter((x) => x !== g), a = { ...(u.apps || {}) };
+      if (left.length) a.counsel_grades = left; else { delete a.counsel_staff; delete a.counsel_grades; } // last grade gone = no longer a centre teacher (an empty list would mean every grade)
+      try { await saveApps(u, a); toast('บันทึกแล้ว'); } catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ', 'danger'); }
+    }));
+    root.querySelectorAll('[data-ac-add]').forEach((b) => b.addEventListener('click', () => addDialog(Number(b.dataset.acAdd))));
+  }
+  function addDialog(g) {
+    const cand = staffList().filter((u) => !centreGrades(u).includes(g));
+    dialog({ title: `เพิ่มครูศูนย์ให้คำปรึกษาฯ ม.${g}`, size: 'sm', submitLabel: 'เพิ่ม',
+      body: `<div class="field"><label>ครู (พิมพ์ชื่อหรืออีเมล) <span class="req">*</span></label><input class="input" name="who" list="dl-ac" required autocomplete="off">
+        <datalist id="dl-ac">${cand.map((u) => `<option value="${esc((u.name || '') + ' · ' + (u.email || ''))}"></option>`).join('')}</datalist>
+        <div class="muted small" style="margin-top:6px">ครูที่ยังไม่เป็นครูศูนย์ฯ จะเปิดสวิตช์และเปิดแอปนี้ให้ในคราวเดียวกัน</div></div>`,
+      onSubmit: async (v) => {
+        const u = cand.find((x) => (x.name || '') + ' · ' + (x.email || '') === v.who); if (!u) throw new Error('เลือกครูจากรายการ');
+        const a = { ...(u.apps || {}) }, had = isCentre(u) && !centreGrades(u).length;
+        if (had) { toast('ครูคนนี้ดูแลทุกระดับอยู่แล้ว'); return; }
+        delete a.counsel; a.counsel_staff = true; a.counsel_grades = [...new Set([...(isCentre(u) ? centreGrades(u) : []), g])].sort();
+        await saveApps(u, a); toast(`เพิ่ม ${u.name || u.email} ใน ม.${g} แล้ว`);
+      } });
+  }
 
   function guide() {
     return `<div class="grid g2">

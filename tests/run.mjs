@@ -517,20 +517,31 @@ const tests = {
     assert.doesNotMatch(ctx.UI.telLinks('<b>x</b>'), /href=|<b>/);
     assert.equal((ctx.UI.telLinks('') .match(/href=/g) || []).length, 0);
   },
-  'counselling teacher (ศูนย์ให้คำปรึกษาฯ, 18 Dec 2026): ticked grades + own homeroom grades, none ticked = own grades only': () => {
+  'counselling teacher (ศูนย์ให้คำปรึกษาฯ): only the grades the admin ticked, none = every grade; the switch loads the case list (18 Dec 2026)': () => {
     Store.directory = [{ id: '60001', grade: 1, room: 1, status: 'studying' }, { id: '60002', grade: 3, room: 1, status: 'studying' }, { id: '60003', grade: 4, room: 2, status: 'studying' }];
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true, counsel_grades: [3, 4, 'x', 9] } };
-    assert.equal(JSON.stringify(Store.counselGrades()), '[3,4]');
-    assert.deepEqual(Store.counselStudents().map((s) => s.id), ['60002', '60003']);
-    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } };
-    assert.equal(Store.counselStudents().length, 0, 'no ticks, no rooms = nobody');
     const saveRooms = Store.myRooms; Store.myRooms = () => [{ grade: 1, room: 1 }];
-    assert.equal(Store.counselStudents().map((s) => s.id).join(), '60001', 'own homeroom grade');
-    Store.profile.apps.counsel_grades = [4]; assert.equal(JSON.stringify(Store.counselGrades().sort()), '[1,4]');
-    assert.equal(Store.readsCases(), true, 'a centre teacher loads the case list (was thrown away: only homeroom progress showed, 18 Dec 2026)');
+    assert.equal(JSON.stringify(Store.counselGrades()), '[3,4]', 'own homeroom grade is NOT added: the admin chooses');
+    assert.equal(Store.counselStudents().map((s) => s.id).join(), '60002,60003');
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } };
+    assert.equal(Store.counselStudents().length, 3, 'none ticked = every grade');
+    assert.equal(Store.readsCases(), true, 'a centre teacher loads the case list (was thrown away: only homeroom progress showed)');
     Store.profile.apps.counsel_staff = false; assert.equal(Store.readsCases(), false, 'a plain teacher does not');
     Store.myRooms = saveRooms;
   },
+  'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
+    const C = ctx.Apps.all.find((a) => a.id === 'counsel');
+    Store.data.users = [{ id: 'a1', role: 'teacher', name: 'ครู<b>ก</b>', apps: { counsel_staff: true, counsel_grades: [2, 3] } },
+      { id: 'a2', role: 'teacher', name: 'ครูข', apps: { counsel_staff: true } }, { id: 'a3', role: 'teacher', name: 'ครูค', apps: { counsel: false } }];
+    Store.profile = { id: 'ad', role: 'admin', name: 'x' };
+    const h = C.page({ tab: 'access' }).html;
+    assert.match(h, /สิทธิ์การเข้าถึง/); assert.doesNotMatch(h, /<b>ก<\/b>/); assert.match(h, /ครู&lt;b&gt;ก/);
+    assert.equal((h.match(/data-ac-del="a1"/g) || []).length, 2, 'one remove button per ticked grade');
+    assert.match(h, /ดูแลทุกระดับ\):<\/b> ครูข/); assert.match(h, /ปิดแอปนี้:<\/b> ครูค/);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } };
+    assert.doesNotMatch(JSON.stringify(C.page({ tab: 'access' })), /data-ac-add/, 'no access tab for a teacher');
+  },
+
   'counselling teacher: only a teacher with the switch, and the room filter of the care lists': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { counsel_staff: true } }; assert.equal(Store.counselStaff(), true);
     Store.profile = { id: 'g', role: 'grade_head', name: 'x', apps: { counsel_staff: true } }; assert.equal(Store.counselStaff(), false);
