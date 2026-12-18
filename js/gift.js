@@ -153,6 +153,32 @@
     return `<div class="gf-thanks" role="status">${icon('heart-handshake')}<div><b>${THANKS}</b>
       <div class="small">กิจการพิเศษรับของขวัญของคุณแล้ว ${got.length} ครั้ง · ${got.reduce((s, x) => s + pieces(x), 0)} ชิ้น · ล่าสุด ${fmtDate(last.received_at, true)}${last.received_name ? ' โดย ' + esc(last.received_name) : ''}</div></div></div>`;
   }
+  // pop-up in the middle of the screen the first time the sender opens the app after a รับของ (owner, 18 Dec 2026);
+  // shown once per received filing per device (localStorage gift-thanks:<user>), closed only by its button / Esc
+  let popping = false;
+  function thanksPopup() {
+    if (popping || document.querySelector('.cf-scrim') || document.body.classList.contains('modal-open')) return;
+    const key = 'gift-thanks:' + uid(); let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { seen = []; }
+    const fresh = mine().filter((x) => x.status === 'received' && !seen.includes(x.id));
+    if (!fresh.length) return;
+    popping = true;
+    const box = document.createElement('div'); box.className = 'cf-scrim';
+    box.innerHTML = `<div class="cf info gf-pop" role="alertdialog" aria-modal="true" aria-labelledby="gf-pop-t">
+      <div class="cf-ic">${icon('heart-handshake')}</div><h3 id="gf-pop-t">${THANKS}</h3>
+      <div class="cf-msg">กิจการพิเศษรับของขวัญของคุณแล้ว ${fresh.length > 1 ? fresh.length + ' รายการ · ' : ''}${fresh.reduce((n, x) => n + pieces(x), 0)} ชิ้น</div>
+      <div class="cf-foot"><button type="button" class="btn primary" data-yes>ปิด</button></div></div>`;
+    document.body.appendChild(box); document.body.classList.add('modal-open');
+    const done = () => {
+      document.removeEventListener('keydown', onKey, true); box.remove(); popping = false;
+      if (!document.querySelector('#dialog-root .scrim')) document.body.classList.remove('modal-open');
+      try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((x) => x.id)].slice(-200))); } catch (e) { /* private mode: shows again next time */ }
+    };
+    const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') e.preventDefault(); };
+    document.addEventListener('keydown', onKey, true);
+    box.querySelector('[data-yes]').addEventListener('click', done);
+    UI.refreshIcons(); setTimeout(() => box.querySelector('[data-yes]').focus(), 30);
+  }
   // items / pieces per category of the filings shown (whole school or one กลุ่มสาระ)
   function perCat(l) {
     const m = new Map();
@@ -261,7 +287,7 @@
         ${sees ? Apps.stat('inbox', 'รอกดรับของ', wait.length, 'ครั้ง', 'red', 'ทั้งโรงเรียน', `${BASE}?tab=receive`) : ''}
         ${sees ? Apps.stat('gift', 'ของขวัญทั้งโรงเรียน', live().reduce((s, x) => s + pieces(x), 0), 'ชิ้น', 'green', `จาก ${new Set(live().map((x) => x.by_user)).size} คน`, `${BASE}?tab=summary`) : ''}</div>`;
       const tabs = tabsBar([['send', 'นำส่งของขวัญ'], ...(staff() ? [['receive', `รอรับของ (${wait.length})`]] : []), ...(sees ? [['summary', 'สรุป / ภาพรวม']] : []), ...(staff() && !Store.readOnly() ? [['cats', 'หมวดหมู่']] : []), ...(Store.isAdmin() ? [['access', 'สิทธิ์การเข้าถึง']] : [])], tab, BASE);
-      const out = (html, after) => ({ title: this.name, html: sub + cards + tabs + html, after: () => { bindTiles(); if (after) after(); } });
+      const out = (html, after) => ({ title: this.name, html: sub + cards + tabs + html, after: () => { bindTiles(); if (after) after(); setTimeout(thanksPopup, 300); } });
       if (tab === 'receive' && staff()) return out(grid(wait, 'ไม่มีรายการรอรับของ'));
       if (tab === 'summary' && sees) return out(summaryHtml(q), () => {
         const s = document.getElementById('gf-dept'); if (s) s.addEventListener('change', () => { location.hash = Apps.hashOf(BASE, { tab: 'summary', dept: s.value }); });

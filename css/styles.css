@@ -1702,3 +1702,5 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .gf-thanks>svg{width:28px;height:28px;flex:none;color:#C70E14}
 .gf-thanks b{font-size:15px;line-height:1.4}
 .gf-thanks .small{margin-top:2px;color:#8A5A33}
+.cf.gf-pop .cf-ic{background:#FDECEF;color:#C70E14}
+.cf.gf-pop h3{line-height:1.45}
