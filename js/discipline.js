@@ -218,11 +218,20 @@
       let seq = 0, chan = null, lastId = c ? c.id : null;
       const kOf = (sid, t) => sid + '|' + t;
       const liveSt = (t) => { const x = form.querySelector('.dc-live-st'); if (x) x.textContent = t; };
+      // perf (18 Dec 2026): PT409 = the check is no longer a draft (sent from another device). Lock the dialog and send nothing more:
+      // the same request can never succeed (15–17 Dec 2026 one such request, retried by the server, held the CPU at 100% for 2 days)
+      let stopped = false;
+      const stopLive = (msg) => {
+        if (stopped) return; stopped = true; locked = true;
+        form.querySelectorAll('.dc-cell, .dc-note, [name=it], [name=note], #dc-allpass, #dc-clear, #dc-undo, .dialog-foot [type=submit]').forEach((x) => { x.disabled = true; });
+        liveSt('· ' + msg); toast(msg, 'info');
+      };
       function send(p, keys) {
+        if (stopped) return;
         const my = ++seq; keys.forEach((k) => pend.set(k, my));
         Store.markDiscipline({ grade, room: rm, day, ...p })
           .then((row) => { lastId = row.id; keys.forEach((k) => { if (pend.get(k) === my) pend.delete(k); }); apply(row, false); })
-          .catch((e) => { keys.forEach((k) => { if (pend.get(k) === my) pend.delete(k); }); toast('บันทึกไม่สำเร็จ: ' + e.message, 'error'); });
+          .catch((e) => { keys.forEach((k) => { if (pend.get(k) === my) pend.delete(k); }); if (e.code === 'PT409') { stopLive(e.message); return; } toast('บันทึกไม่สำเร็จ: ' + e.message, 'error'); });
       }
       function sendCells(bs) {
         if (!bs.length) return;
@@ -263,9 +272,18 @@
       Store.sb.auth.getSession().then(({ data }) => {
         if (!form.isConnected) return;
         if (data && data.session) Store.sb.realtime.setAuth(data.session.access_token);
-        chan = Store.sb.channel(`dc-${grade}-${rm}-${day}-${Date.now()}`)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'discipline_checks', filter: 'day=eq.' + day }, (pl) => {
-            const n = pl.new; if (n && Number(n.grade) === grade && Number(n.room) === rm) { lastId = n.id; apply(n, true); }
+        // perf (18 Dec 2026): a private Broadcast topic per room + day instead of postgres_changes (that one kept the database
+        // reading every change of the table for every listener). The ping carries only {id, status, by}; the row itself is read
+        // with this teacher's own rights (RLS), at most once per 300 ms.
+        let pingT = null;
+        const fetchRow = (id) => { clearTimeout(pingT); pingT = setTimeout(() => Store.disciplineRow(id).then((n) => { if (n && Number(n.grade) === grade && Number(n.room) === rm) apply(n, true); }).catch(() => {}), 300); };
+        chan = Store.sb.channel(`dc:${grade}:${rm}:${day}`, { config: { private: true } })
+          .on('broadcast', { event: 'change' }, ({ payload: m }) => {
+            if (!m || !m.id) return;
+            lastId = m.id;
+            if (m.status && m.status !== 'draft') { apply({ status: m.status }, true); return; }
+            if (m.by && Store.profile && m.by === Store.profile.id) return; // own tap: its answer is already on the grid
+            fetchRow(m.id);
           })
           .subscribe((st) => liveSt(st === 'SUBSCRIBED' ? '· เชื่อมต่อแบบสดแล้ว' : st === 'CLOSED' ? '' : '· เชื่อมต่อแบบสดไม่ได้ ยังบันทึกได้ (ปิดแล้วเปิดใหม่เพื่อดูของครูอีกคน)'));
       });

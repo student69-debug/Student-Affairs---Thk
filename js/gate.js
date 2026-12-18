@@ -171,11 +171,20 @@
       secSeen = a.id;
     }
   }
-  async function draw() {
+  // perf (18 Dec 2026): passes are given on school days 06:00–19:00 (Bangkok); outside that the board is read every 5 minutes
+  // instead of every 30 s (4 TVs ≈ 12k calls a day, most at night). The emergency banner (sec_active) keeps the 30 s check always.
+  let boardAt = 0;
+  const quietNow = () => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return p.weekday === 'Sat' || p.weekday === 'Sun' || Number(p.hour) < 6 || Number(p.hour) >= 19;
+  };
+  async function draw(force) {
     if (!root || !root.isConnected) return stop();
     let rows, err = '';
     Store.secActive().then((a) => { if (secSeen === null && !a) secSeen = ''; secDraw(a); }, () => {});
-    try { rows = await Store.gateBoard(); } catch (e) { rows = null; err = e.message; }
+    if (force !== true && boardAt && quietNow() && Date.now() - boardAt < 5 * 60e3) return;
+    boardAt = Date.now();
+    try { rows = await Store.gateBoard(); } catch (e) { rows = null; err = e.message; boardAt = 0; }
     const list = root.querySelector('[data-gt-list]');
     if (!rows) { list.innerHTML = `<div class="gt-empty">${icon('wifi-off', 'i28')}<div>เชื่อมต่อไม่ได้ · ลองใหม่อัตโนมัติ<div class="muted">${esc(err)}</div></div></div>`; UI.refreshIcons(); return; }
     const wait = rows.filter(fresh), gone = rows.filter((x) => !fresh(x)).sort((a, b) => String(b.out_at || '').localeCompare(String(a.out_at || ''))); // newest first: a short TV screen shows the latest pickup
@@ -231,7 +240,7 @@
     if (!render.fitOn) { render.fitOn = true; window.addEventListener('resize', fitDocs); }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) draw(); });
     UI.refreshIcons();
-    draw();
+    draw(true);
   }
   window.Gate = { render, _test: { toPass, card, sayText, speak, fresh } };
 })();

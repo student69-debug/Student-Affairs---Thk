@@ -69,7 +69,8 @@
   const toRow = (kind, o) => { const r = {}; MAPS[kind].cols.forEach(([a, b]) => { if (a in o && a !== 'byUser' && a !== 'mine' && a !== 'taught' && !(a === 'by' && (kind === 'records' || kind === 'history' || kind === 'health' || kind === 'incidents'))) r[b] = o[a] === '' && (b === 'next_at' || b === 'student_id') ? null : o[a]; }); return r; };
 
   function check({ data, error }) {
-    if (error) throw new Error(error.message);
+    // keep the database code (e.g. PT409 = "already done / changed meanwhile") so a page can stop instead of trying again
+    if (error) { const e = new Error(error.message); e.code = error.code; throw e; }
     return data;
   }
 
@@ -787,6 +788,8 @@
     // ตรวจระเบียบวินัย (3 Dec 2026): homeroom saves pass / fail, the grade head decides warn / deduct; no behaviour points
     // one tap of the live check (4 Dec 2026): saved at once into the shared draft; returns the draft's results
     async markDiscipline(p) { return check(await sb.rpc('discipline_mark', { p })); },
+    // one discipline check as stored (snake_case), for the live check dialog after a Broadcast ping
+    async disciplineRow(id) { return check(await sb.from('discipline_checks').select('id,grade,room,day,status,items,results,note').eq('id', id).maybeSingle()); },
     async saveDiscipline(p) { const id = check(await sb.rpc('discipline_save', { p })); await this.pull('discipline', id); return id; },
     async reviewDiscipline(id, p) { check(await sb.rpc('discipline_review', { p_id: id, p })); await this.pull('discipline', id); },
     /* ---- บุหรี่ / สารเสพติด: writes go through functions (a deduction also lands in behaviour records) ---- */
