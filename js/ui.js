@@ -141,8 +141,13 @@
     box.insertAdjacentHTML('afterbegin', `<button type="button" class="btn ghost" data-undo disabled title="ไม่มีขั้นให้ย้อนกลับ">${icon('undo-2', 'i16')}ย้อนกลับ <span class="undo-n">(0)</span></button>`);
     const btn = box.querySelector('[data-undo]'); refreshIcons();
     const ui = () => { btn.disabled = !hist.length; btn.title = hist.length ? `ย้อนกลับได้อีก ${hist.length} ครั้ง` : 'ไม่มีขั้นให้ย้อนกลับ'; btn.querySelector('.undo-n').textContent = `(${hist.length})`; };
-    form.addEventListener('focusin', (e) => { if (!restoring && e.target !== btn) last = snap(); });
+    // a change handler of the form may move the focus (ปค.04: ticking รายงานตัว focuses its days box): that focusin must not
+    // take the new value as the base, or the step is lost (18 Dec 2026). Capture runs before the field's own handlers.
+    let changing = false;
+    form.addEventListener('change', () => { changing = true; }, true);
+    form.addEventListener('focusin', (e) => { if (!restoring && !changing && e.target !== btn) last = snap(); });
     form.addEventListener('change', () => {
+      changing = false;
       if (restoring) return;
       const now = snap();
       if (same(now, last)) return;
