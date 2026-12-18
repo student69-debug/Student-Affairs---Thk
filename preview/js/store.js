@@ -1029,8 +1029,8 @@
     // students a teacher with the ผู้บันทึกพฤติกรรม switch may pick (own + the switch's grades); null = the normal list
     behPick() { return this.profile.role === 'teacher' && this.dutyOk('beh_record') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || this.dutyOk('beh_record', s.grade))) : null; },
     discStudents() { return this.profile.role === 'teacher' && this.discOk('disc_check') ? this.directory.filter((s) => s.status === 'studying' && (s.mine || s.taught || this.discOk('disc_check', s.grade))) : this.activeStudents(); },
-    counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return [...new Set([...(Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []), ...this.myRooms().map((t) => Number(t.grade))])]; }, // ticked + own homeroom grades (DB private.counsel_grades, 18 Dec 2026)
-    counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && g.includes(Number(s.grade))); },
+    counselGrades() { const g = this.profile.apps && this.profile.apps.counsel_grades; return Array.isArray(g) ? g.map(Number).filter((x) => x >= 1 && x <= 6) : []; }, // only what the admin ticked; none = every grade (owner, 18 Dec 2026: the admin chooses)
+    counselStudents() { if (!this.counselStaff()) return this.activeStudents(); const g = this.counselGrades(); return this.directory.filter((s) => s.status === 'studying' && (!g.length || g.includes(Number(s.grade)))); },
     // whose allergies / chronic illness this person may read, and may edit (both enforced in the database)
     healthStudents() { return this.seesAll() || this.nurseStaff() ? this.nurseStudents() : this.myStudents(); },
     canHealth() { return this.isAdmin() || this.nurseStaff(); }, // 30 Nov 2026: allergies only by nurse-room teachers / admins (homeroom teachers read)

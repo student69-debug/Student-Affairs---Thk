@@ -6,7 +6,7 @@
     ['teacher', 'ครูที่ปรึกษา', 'เห็นเฉพาะห้องที่ปรึกษา', 'user'],
     ['grade_head', 'หัวหน้าระดับ', 'ดูทุกระดับ แก้ได้ระดับของตัวเอง', 'users'],
     ['nurse', 'ครูห้องพยาบาล', 'บันทึกห้องพยาบาลให้นักเรียนทุกห้อง', 'bed'],
-    ['counsel', 'ครูศูนย์ให้คำปรึกษาฯ', 'ครูที่ปรึกษา ม.1 ที่ผู้ดูแลติ๊กเพิ่ม ม.3', 'messages-square'],
+    ['counsel', 'ครูศูนย์ให้คำปรึกษาฯ', 'ครูที่ปรึกษา ม.1 ที่ผู้ดูแลเลือกให้ดูแล ม.3', 'messages-square'],
     ['parent', 'นักเรียน / ผู้ปกครอง', 'หน้านักเรียนบนมือถือ', 'smartphone'],
   ];
   const want = new URLSearchParams(location.search).get('pv'); // a link straight into one role: ?pv=teacher
@@ -75,9 +75,9 @@
         outcome: O[i], parentNotified: O[i] === 'home' || O[i] === 'hospital', note: '', by: NAME.nurse, outBy: O[i] === 'resting' ? '' : NAME.nurse, byUser: 'u1', updatedAt: ago(1),
         vitals: [], followAt: null, followFor: '', followStatus: null, ackBy: null, ackName: null, ackAt: null, ackSign: null, ackPhoto: null }));
     }
-    if (role === 'counsel') { // every name of the counselling grades (own room's grade + ticked ม.3), like students_list gives them
-      Store.directory = all.filter((s) => s.grade === s0.grade || s.grade === 3);
-      const pick = Store.directory.filter((s) => s.status === 'studying'), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    if (role === 'counsel') { // every name (students_list gives a centre teacher all names); cases only in the ticked ม.3
+      Store.directory = all;
+      const pick = all.filter((s) => s.status === 'studying' && s.grade === 3), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
       D.cases = pick.filter((s, i) => i % 3 === 0).slice(0, 5).map((s, i) => ({ id: 'pc' + i, studentId: s.id, openDate: day(-20 + i * 3), types: [['K1', 'K2', 'K3', 'K1', 'K2'][i]],
         severity: ['ปลอดภัย', 'เฝ้าระวัง', 'ควรพบผู้เชี่ยวชาญ', 'เฝ้าระวัง', 'ปลอดภัย'][i], plan: i === 4 ? 'ยุติให้คำปรึกษา' : 'นัดหมายครั้งถัดไป',
         nextAppt: i === 4 ? '' : day(i - 1), nextTime: '10:00', owner: 'preview@example.com', consent: [], updatedAt: new Date().toISOString(), apptStatus: 'scheduled', apptAfter: 1,
