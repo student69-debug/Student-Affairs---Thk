@@ -555,7 +555,7 @@ const tests = {
     assert.match(src, /data-gv="delete">/); assert.match(src, /canBack = staff\(\) && !Store\.readOnly\(\) && x\.status === 'cancelled'/); assert.match(src, /\$\{staff\(\) \? deletedHtml\(dp\) : ''\}/);
     // categories (18 Dec 2026): a select per row, required before saving, names escaped, sent with each item
     assert.match(src, /<select class="select" name="c\$\{k\}"/); assert.match(src, /if \(noCat\) \{/); assert.match(src, /items: items\.map\(\(i\) => \(\{ cat: i\.cat, name: i\.name/);
-    assert.match(src, /c\.active \|\| c\.id === cur/); assert.match(src, /ขอบคุณที่ร่วมเป็นส่วนหนึ่งในการส่งมอบรอยยิ้มให้นักเรียน/); assert.match(src, /\$\{edit \? '' : thanksHtml\(\)\}/); assert.match(src, /setTimeout\(thanksPopup, 300\)/); assert.match(src, /'gift-thanks:' \+ uid\(\)/); assert.match(src, /rpc\('gift_cat_save'/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
+    assert.match(src, /c\.active \|\| c\.id === cur/); assert.match(src, /ขอบคุณที่ร่วมเป็นส่วนหนึ่งในการส่งมอบรอยยิ้มให้นักเรียน/); assert.match(src, /\$\{edit \? '' : thanksHtml\(\)\}/); assert.match(src, /setTimeout\(thanksPopup, 300\)/); assert.match(src, /'gift-thanks:' \+ uid\(\)/); assert.match(src, /rpc\('gift_thanks_seen'/); assert.match(src, /!x\.thanked_at && !seen\.includes/); assert.match(src, /rpc\('gift_cat_save'/); assert.match(src, /list\.find\(\(x\) => x\.id === q\.edit && x\.status !== 'cancelled' && \(staff\(\)/);
   },
   'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
     const C = ctx.Apps.all.find((a) => a.id === 'counsel');

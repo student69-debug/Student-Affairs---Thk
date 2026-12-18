@@ -154,13 +154,13 @@
       <div class="small">กิจการพิเศษรับของขวัญของคุณแล้ว ${got.length} ครั้ง · ${got.reduce((s, x) => s + pieces(x), 0)} ชิ้น · ล่าสุด ${fmtDate(last.received_at, true)}${last.received_name ? ' โดย ' + esc(last.received_name) : ''}</div></div></div>`;
   }
   // pop-up in the middle of the screen the first time the sender opens the app after a รับของ (owner, 18 Dec 2026);
-  // shown once per received filing per device (localStorage gift-thanks:<user>), closed only by its button / Esc
+  // shown once per received filing on every device: gift_sends.thanked_at set by gift_thanks_seen when closed (localStorage gift-thanks:<user> = fallback when that call fails)
   let popping = false;
   function thanksPopup() {
     if (popping || document.querySelector('.cf-scrim') || document.body.classList.contains('modal-open')) return;
     const key = 'gift-thanks:' + uid(); let seen = [];
     try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { seen = []; }
-    const fresh = mine().filter((x) => x.status === 'received' && !seen.includes(x.id));
+    const fresh = mine().filter((x) => x.status === 'received' && !x.thanked_at && !seen.includes(x.id));
     if (!fresh.length) return;
     popping = true;
     const box = document.createElement('div'); box.className = 'cf-scrim';
@@ -172,7 +172,9 @@
     const done = () => {
       document.removeEventListener('keydown', onKey, true); box.remove(); popping = false;
       if (!document.querySelector('#dialog-root .scrim')) document.body.classList.remove('modal-open');
-      try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((x) => x.id)].slice(-200))); } catch (e) { /* private mode: shows again next time */ }
+      try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((x) => x.id)].slice(-200))); } catch (e) { /* private mode */ }
+      const at = new Date().toISOString(); fresh.forEach((x) => { x.thanked_at = at; });
+      Store.sb.rpc('gift_thanks_seen', { p_ids: fresh.map((x) => x.id) }).then((r) => { if (r.error) console.warn('gift_thanks_seen', r.error.message); });
     };
     const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') e.preventDefault(); };
     document.addEventListener('keydown', onKey, true);
