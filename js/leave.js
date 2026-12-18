@@ -235,7 +235,7 @@
           ['ผู้มารับ', [x.pickupName, x.pickupRelation && '(' + x.pickupRelation + ')', x.pickupPhone, x.pickupPlate && 'ทะเบียนรถ ' + x.pickupPlate].filter(Boolean).map(esc).join(' ')], ['ติดต่อผู้ปกครองแล้ว', x.parentContacted ? 'ติดต่อแล้ว' : 'ยังไม่ได้ติดต่อ'],
           ['สถานะ', esc((STATUS[x.status] || STATUS.pending)[0])], ['เวลาออกจริง', x.outAt ? fmtDate(x.outAt, true) : ''], ['เวลากลับจริง', x.backAt ? fmtDate(x.backAt, true) : ''],
           ['รูปถ่าย', (x.photos || []).length ? x.photos.length + ' รูป (ดูในระบบ)' + (x.pickupPhoto ? ' · มีรูปผู้มารับ' : '') : ''], ['ผู้ยื่นคำขอ', esc(x.by)]],
-        extra: log ? `<h3>ลำดับการอนุมัติ</h3><table class="rp-kv"><tr><th>เวลา</th><th>ขั้นตอน</th><th>โดย</th></tr>${log}</table>` : '',
+        extra: log ? `<h3>ลำดับการอนุมัติ</h3><table class="rp-kv rp-grid"><tr><th>เวลา</th><th>ขั้นตอน</th><th>โดย</th></tr>${log}</table>` : '',
         signs: [[x.by, 'ผู้ยื่นคำขอ'], [x.advisorName, 'ครูที่ปรึกษา'], [x.approveName, 'หัวหน้าระดับ / หัวหน้ากลุ่มบริหารกิจการนักเรียน']] };
     },
 

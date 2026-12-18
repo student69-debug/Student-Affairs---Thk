@@ -1704,3 +1704,12 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .gf-thanks .small{margin-top:2px;color:#8A5A33}
 .cf.gf-pop .cf-ic{background:#FDECEF;color:#C70E14}
 .cf.gf-pop h3{line-height:1.45}
+/* report tables with a column header row (not label / value): no 32% label column (18 Dec 2026) */
+.rp-kv.rp-grid th{width:auto}
+.rp-kv.dc-rp{table-layout:fixed}
+.rp-kv.dc-rp th,.rp-kv.dc-rp td{padding:4px 5px;overflow-wrap:anywhere}
+.rp-kv.dc-rp td:nth-child(n+3):nth-last-child(n+3),.rp-kv.dc-rp th:nth-child(n+3):nth-last-child(n+3){text-align:center}
+.rp-kv.dc-rp td:first-child,.rp-kv.dc-rp th:first-child{text-align:center}
+.dc-rp-wrap{overflow-x:auto}
+@media screen and (max-width:640px){.rp-kv.dc-rp{min-width:640px}}
+@media print{.dc-rp-wrap{overflow:visible}}
