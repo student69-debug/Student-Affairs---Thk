@@ -1729,3 +1729,10 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
   .tbl tr{break-inside:avoid}
   .card-head{break-after:avoid}
 }
+/* ปค.04 form + แบบลงชื่อรายงานตัว / บำเพ็ญประโยชน์ may run onto more pages: every page gets a top / bottom margin (the
+   page margin, not the box padding, which only exists on page 1), the table heading repeats, a row never splits (18 Dec 2026) */
+@page pk04p{size:A4 portrait;margin:10mm 0}
+.pk03.pk04,.pk03.pk-sheet{page:pk04p;padding-top:0;padding-bottom:0;min-height:0}
+.pk04 .pk-grid tr,.pk-sheet .pk-grid tr{break-inside:avoid}
+.pk-sheet .pk-grid thead{display:table-header-group}
+@media screen{.pk03.pk04,.pk03.pk-sheet{padding-top:10mm;padding-bottom:10mm}}
