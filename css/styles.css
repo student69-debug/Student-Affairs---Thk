@@ -1736,3 +1736,11 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .pk04 .pk-grid tr,.pk-sheet .pk-grid tr{break-inside:avoid}
 .pk-sheet .pk-grid thead{display:table-header-group}
 @media screen{.pk03.pk04,.pk03.pk-sheet{padding-top:10mm;padding-bottom:10mm}}
+/* report sheets in print: a top / bottom margin on EVERY page (page margin instead of padding, which is page 1 only);
+   discipline: the results table starts on its own page (owner, 18 Dec 2026) */
+@page rpp{margin:12mm 0}
+@media print{
+  body.printing-sheet #print-sheet:has(>.rp){padding-top:0;padding-bottom:0}
+  #print-sheet>.rp{page:rpp}
+  .rp .dc-rp-sec{break-before:page}
+}

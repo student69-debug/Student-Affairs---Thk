@@ -103,9 +103,9 @@
       const c = all().find((x) => x.id === id);
       if (!c) return null;
       const st = roomStudents(c), m = new Map((c.results || []).map((r) => [r.student_id, r])), its = c.items || [], n = counts(c, st);
-      const extra = `<h3>ผลการตรวจ</h3><div class="dc-rp-wrap"><table class="rp-kv rp-grid dc-rp"><colgroup><col style="width:5%"><col style="width:21%">${its.map(() => '<col>').join('')}<col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>เลขที่</th><th>นักเรียน</th>${its.map((k) => `<th>${esc(label(k))}</th>`).join('')}<th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
+      const extra = `<div class="dc-rp-sec"><h3>ผลการตรวจ</h3><div class="dc-rp-wrap"><table class="rp-kv rp-grid dc-rp"><colgroup><col style="width:5%"><col style="width:21%">${its.map(() => '<col>').join('')}<col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>เลขที่</th><th>นักเรียน</th>${its.map((k) => `<th>${esc(label(k))}</th>`).join('')}<th>หมายเหตุ</th><th>หัวหน้าระดับ/รอง</th></tr></thead><tbody>
         ${st.map((s) => { const r = m.get(s.id) || {}, d = decOf(c, s.id);
-          return `<tr><td>${esc(s.no)}</td><td>${esc(fullName(s))}</td>${its.map((k) => `<td>${r.r && r.r[k] ? esc(RES[r.r[k]][0]) : '—'}</td>`).join('')}<td>${esc(r.note || '')}</td><td>${d ? esc(DEC[d][0]) : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+          return `<tr><td>${esc(s.no)}</td><td>${esc(fullName(s))}</td>${its.map((k) => `<td>${r.r && r.r[k] ? esc(RES[r.r[k]][0]) : '—'}</td>`).join('')}<td>${esc(r.note || '')}</td><td>${d ? esc(DEC[d][0]) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
       const head = st[0];
       return { title: `รายงานผลการตรวจระเบียบวินัย ${room(c)}`, studentId: head ? head.id : '', by: c.by, extra,
         rows: [['วันที่ตรวจ', fmtDate(c.day)], ['ห้อง', room(c)], ['ภาคเรียน', esc(c.term)], ['หัวข้อที่ตรวจ', esc(topicsText(its))], ['สรุป', sumHtml(n)],
