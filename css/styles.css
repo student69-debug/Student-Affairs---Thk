@@ -1721,3 +1721,11 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .rp-kv tr{break-inside:avoid}
 .rp h3,.rp-sheet h3,#print-sheet h3{break-after:avoid}
 .rp-kv.dc-rp th{overflow-wrap:break-word;font-size:11.5px;line-height:1.25;padding:4px 3px}
+/* printing a list page (ทะเบียน, รายการบันทึก …): long tables may break across pages with the heading row on each page (18 Dec 2026) */
+@media print{
+  .tbl-wrap{overflow:visible !important;max-height:none !important}
+  .card:has(table){break-inside:auto}
+  .tbl thead{display:table-header-group}
+  .tbl tr{break-inside:avoid}
+  .card-head{break-after:avoid}
+}
