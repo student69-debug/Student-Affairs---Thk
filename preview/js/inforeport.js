@@ -48,7 +48,7 @@
   }
   const inRange = (o) => (d) => !!d && d >= o.from && d <= o.to;
   const stu = (sid) => Store.student(sid);
-  const tbl = (head, rows, cls = '') => `<table class="rp-tbl ${cls}"><thead><tr>${head.map((h) => `<th${/^#|^จำนวน|^ร้อยละ|^คะแนน|^ครั้ง|^คน|^รวม|^เฉลี่ย|^ไม่ผ่าน|^อนุญาต|^ไม่อนุญาต|^รอ|^เฝ้า|^เสี่ยง|^กลับ|^ส่ง/.test(h) ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${head.length}" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>`}</tbody></table>`;
+  const tbl = (head, rows, cls = '') => `<table class="rp-tbl ${cls}"><thead><tr>${head.map((h) => `<th${/^#|^จำนวน|^ร้อยละ|^คะแนน|^ครั้ง|^คน|^รวม|^เฉลี่ย|^ไม่ผ่าน|^อนุญาต|^ไม่อนุญาต|^รอ|^เฝ้า|^เสี่ยง|^กลับ|^ส่ง/.test(h) ? ' class="num"' : /^ระดับชั้น$|^ชั้น|^ระดับ$/.test(h) ? ' class="sh"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${head.length}" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>`}</tbody></table>`;
   const tr = (cells) => `<tr>${cells.map((c) => (typeof c === 'number' ? `<td class="num">${n(c)}</td>` : `<td>${c}</td>`)).join('')}</tr>`;
   const fig = (title, body) => `<figure class="rp-fig"><figcaption>${esc(title)}</figcaption>${body}</figure>`;
   const bars = (items, unit) => Charts.hbars(items.slice(0, 10), { unit });

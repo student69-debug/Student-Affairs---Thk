@@ -57,7 +57,7 @@
   }
   const name = (s) => esc(UI.fullName(s));
   const cls = (s) => `ม.${esc(s.grade)}/${esc(s.room)}`;
-  const tbl = (head, body, num = []) => `<table class="rp-tbl"><thead><tr>${head.map((h, i) => `<th${num.includes(i) ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.length ? body.map((r) => `<tr>${r.map((c, i) => `<td${num.includes(i) ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">ไม่มีข้อมูล</td></tr>`}</tbody></table>`;
+  const tbl = (head, body, num = []) => `<table class="rp-tbl"><thead><tr>${head.map((h, i) => `<th${num.includes(i) ? ' class="num"' : /^(เลขที่|รหัส|ชั้น|ห้อง|ระดับชั้น|วันที่)$/.test(h) ? ' class="sh"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.length ? body.map((r) => `<tr>${r.map((c, i) => `<td${num.includes(i) ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">ไม่มีข้อมูล</td></tr>`}</tbody></table>`;
   const pct = (a, b) => b ? Math.round((a / b) * 100) : 0;
   const count = (arr, fn) => { const m = new Map(); arr.forEach((x) => { const k = fn(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k, v })); };
 

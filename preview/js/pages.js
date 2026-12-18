@@ -1642,8 +1642,11 @@
     const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูศูนย์ให้คำปรึกษาฯ', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท'], ['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'ทุกบทบาท'], ['gift_staff', 'ผู้รับของขวัญ (กิจการพิเศษ)', 'ทุกบทบาท']];
     UI.dialog({ title: `แอปที่ใช้ได้ ${l.length} คน`, size: 'sm', submitLabel: 'บันทึก',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
-        <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div></div>${opt('app_' + a.id)}</div>`).join('')}
-        ${DUTY.map(([k, t, s2]) => `<div class="list-row"><span class="app-ic">${icon('badge-check')}</span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div>${opt(k)}</div>`).join('')}</div>
+        <div class="ag-head"><b>แอป</b><span class="muted small">แตะไอคอน: ไม่เปลี่ยน → เปิด → ปิด</span>
+          <span class="ag-all"><button type="button" class="btn sm ghost" data-ag3="on">เปิดทั้งหมด</button><button type="button" class="btn sm ghost" data-ag3="off">ปิดทั้งหมด</button><button type="button" class="btn sm ghost" data-ag3="">ไม่เปลี่ยน</button></span></div>
+        <div class="app-grid">${Apps.all.map((a) => `<button type="button" class="ag-tile" data-tri="" aria-label="${esc(a.name)}: ไม่เปลี่ยน"><input type="hidden" name="app_${a.id}" value="">
+          <span class="ag-ic">${icon(a.icon)}</span><span class="ag-name">${esc(a.name)}</span><span class="ag-st"></span></button>`).join('')}</div>
+        <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${DUTY.map(([k, t, s2]) => `<div class="list-row"><span class="app-ic">${icon('badge-check')}</span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div>${opt(k)}</div>`).join('')}</div>
         <div class="help">ผู้ดูแลระบบใช้ได้ทุกแอปเสมอ (ไม่เปลี่ยน) · ทุกการเปลี่ยนบันทึกในแท็บประวัติ</div>`,
       onSubmit: async (v) => {
         let n = 0;
@@ -1654,6 +1657,15 @@
         }
         picked.clear(); UI.toast(`บันทึกแล้ว ${n} คน`); App.render();
       } });
+    // three-way icon tiles (18 Dec 2026): '' = leave as is → on → off, kept in a hidden input of the same name as the old select
+    setTimeout(() => {
+      const g = document.querySelector('.dialog .app-grid'); if (!g) return;
+      setTimeout(() => { g.querySelector('.ag-tile').focus({ preventScroll: true }); g.closest('.dialog-body').scrollTop = 0; }, 60); // UI.dialog focuses the first select (below the grid) after 30 ms
+      const NEXT = { '': 'on', on: 'off', off: '' }, TXT = { '': 'ไม่เปลี่ยน', on: 'เปิด', off: 'ปิด' };
+      const set = (t, st) => { t.dataset.tri = st; t.querySelector('input').value = st; t.setAttribute('aria-label', t.querySelector('.ag-name').textContent + ': ' + TXT[st]); };
+      g.addEventListener('click', (e) => { const t = e.target.closest('.ag-tile'); if (t) set(t, NEXT[t.dataset.tri]); });
+      g.closest('form').querySelectorAll('[data-ag3]').forEach((b) => b.addEventListener('click', () => g.querySelectorAll('.ag-tile').forEach((t) => set(t, b.dataset.ag3))));
+    }, 0);
   }
 
   // auto-assign rooms (homeroom teachers) and grades (grade heads) from the school's lists

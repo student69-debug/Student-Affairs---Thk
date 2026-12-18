@@ -1658,8 +1658,10 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 #content .tabs,#content .card{scroll-margin-top:84px}
 
 /* กิจการพิเศษ / ของขวัญ: item rows (18 Dec 2026) */
-.gf-row{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
-.gf-row .input{width:100%;min-width:0}
+.gf-row{display:grid;grid-template-columns:28px minmax(150px,220px) minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
+.gf-row .input,.gf-row .select{width:100%;min-width:0}
+@media (max-width:640px){.gf-row{grid-template-columns:24px minmax(0,1fr) 84px;row-gap:6px;padding-bottom:8px;border-bottom:1px solid var(--ink-100,#EEF1F6)}
+  .gf-row>.gf-n{grid-row:span 2}.gf-row>.select{grid-column:2 / 4}.gf-head{display:none}}
 .gf-head{margin-bottom:4px}
 
 /* ทะเบียนครู → แอปที่ใช้ได้: icon grid like the TK Life menu (18 Dec 2026) */
@@ -1674,10 +1676,67 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .ag-st{font-size:12px;font-weight:600;color:var(--green-600,#16a34a)}
 .ag-st::after{content:'✓ ใช้ได้'}
 .ag-tile:has(input:checked){border-color:var(--green-600,#16a34a);background:#F2FBF5}
-.ag-tile:not(:has(input:checked)){opacity:.55;background:var(--ink-50,#F4F6FB)}
-.ag-tile:not(:has(input:checked)) .ag-ic{background:#E3E7EF;color:var(--ink-400)}
-.ag-tile:not(:has(input:checked)) .ag-st{color:var(--ink-400)}
-.ag-tile:not(:has(input:checked)) .ag-st::after{content:'ปิด'}
+.ag-tile:not([data-tri]):not(:has(input:checked)){opacity:.55;background:var(--ink-50,#F4F6FB)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-ic{background:#E3E7EF;color:var(--ink-400)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-st{color:var(--ink-400)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-st::after{content:'ปิด'}
 .ag-tile:has(input:focus-visible){outline:2px solid var(--navy-700,#111770);outline-offset:2px}
 .dialog .list:not(:has(*)){display:none}
 @media (max-width:640px){.app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ag-all .btn{min-height:44px}}
+/* many teachers at once: three-way tiles (18 Dec 2026) */
+.ag-tile[data-tri]{font:inherit;color:inherit;opacity:1;background:#fff;border-style:dashed}
+.ag-tile[data-tri] .ag-ic{background:#EEF1F6;color:var(--ink-400)}
+.ag-tile[data-tri] .ag-st{color:var(--ink-400)}
+.ag-tile[data-tri] .ag-st::after{content:'ไม่เปลี่ยน'}
+.ag-tile[data-tri="on"]{border-style:solid;border-color:var(--green-600,#16a34a);background:#F2FBF5}
+.ag-tile[data-tri="on"] .ag-ic{background:#E8EDFB;color:var(--navy-700,#111770)}
+.ag-tile[data-tri="on"] .ag-st{color:var(--green-600,#16a34a)}
+.ag-tile[data-tri="on"] .ag-st::after{content:'✓ เปิด'}
+.ag-tile[data-tri="off"]{border-style:solid;border-color:#C70E14;background:#FDF2F2}
+.ag-tile[data-tri="off"] .ag-ic{background:#F6DADA;color:#C70E14}
+.ag-tile[data-tri="off"] .ag-st{color:#C70E14}
+.ag-tile[data-tri="off"] .ag-st::after{content:'✕ ปิด'}
+@media (max-width:640px){.ag-all{margin-left:0}}
+/* gift app: thank-you to the sender (18 Dec 2026) */
+.gf-thanks{display:flex;gap:12px;align-items:center;padding:14px 16px;margin-bottom:16px;border-radius:var(--radius-md);background:linear-gradient(135deg,#FFF4E5,#FDECEF);border:1px solid #F5C99B;color:#7A3B0C}
+.gf-thanks>svg{width:28px;height:28px;flex:none;color:#C70E14}
+.gf-thanks b{font-size:15px;line-height:1.4}
+.gf-thanks .small{margin-top:2px;color:#8A5A33}
+.cf.gf-pop .cf-ic{background:#FDECEF;color:#C70E14}
+.cf.gf-pop h3{line-height:1.45}
+/* report tables with a column header row (not label / value): no 32% label column (18 Dec 2026) */
+.rp-kv.rp-grid th{width:auto}
+.rp-kv.dc-rp{table-layout:fixed}
+.rp-kv.dc-rp th,.rp-kv.dc-rp td{padding:4px 5px;overflow-wrap:anywhere}
+.rp-kv.dc-rp td:nth-child(n+3):nth-last-child(n+3),.rp-kv.dc-rp th:nth-child(n+3):nth-last-child(n+3){text-align:center}
+.rp-kv.dc-rp td:first-child,.rp-kv.dc-rp th:first-child{text-align:center}
+.dc-rp-wrap{overflow-x:auto}
+@media screen and (max-width:640px){.rp-kv.dc-rp{min-width:640px}}
+@media print{.dc-rp-wrap{overflow:visible}}
+/* report tables: number columns as narrow as their heading, text columns take the rest (18 Dec 2026) */
+.rp-tbl th.num{width:1%}
+.rp-tbl th.sh{width:1%;white-space:nowrap}
+/* printing a long report table: the heading row repeats on every page, a row never splits, a heading never ends a page (18 Dec 2026) */
+.rp-kv thead,.rp-tbl thead{display:table-header-group}
+.rp-kv tr{break-inside:avoid}
+.rp h3,.rp-sheet h3,#print-sheet h3{break-after:avoid}
+.rp-kv.dc-rp th{overflow-wrap:break-word;font-size:11.5px;line-height:1.25;padding:4px 3px}
+/* printing a list page (ทะเบียน, รายการบันทึก …): long tables may break across pages with the heading row on each page (18 Dec 2026) */
+@media print{
+  .tbl-wrap{overflow:visible !important;max-height:none !important}
+  .card:has(table){break-inside:auto}
+  .tbl thead{display:table-header-group}
+  .tbl tr{break-inside:avoid}
+  .card-head{break-after:avoid}
+}
+/* ปค.04 form + แบบลงชื่อรายงานตัว / บำเพ็ญประโยชน์ may run onto more pages: page margin stays 0 (a page margin makes
+   the browser print its date / title / URL lines, owner 18 Dec 2026); the box padding is repeated on every page instead */
+.pk03.pk04,.pk03.pk-sheet{min-height:0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.pk04 .pk-grid tr,.pk-sheet .pk-grid tr{break-inside:avoid}
+.pk-sheet .pk-grid thead{display:table-header-group}
+/* report sheets in print: the sheet padding repeats on EVERY page (no page margin: it would print the browser's
+   date / title / URL lines); discipline: the results table starts on its own page (owner, 18 Dec 2026) */
+@media print{
+  body.printing-sheet #print-sheet{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .rp .dc-rp-sec{break-before:page}
+}

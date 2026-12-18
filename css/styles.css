@@ -1729,18 +1729,14 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
   .tbl tr{break-inside:avoid}
   .card-head{break-after:avoid}
 }
-/* ปค.04 form + แบบลงชื่อรายงานตัว / บำเพ็ญประโยชน์ may run onto more pages: every page gets a top / bottom margin (the
-   page margin, not the box padding, which only exists on page 1), the table heading repeats, a row never splits (18 Dec 2026) */
-@page pk04p{size:A4 portrait;margin:10mm 0}
-.pk03.pk04,.pk03.pk-sheet{page:pk04p;padding-top:0;padding-bottom:0;min-height:0}
+/* ปค.04 form + แบบลงชื่อรายงานตัว / บำเพ็ญประโยชน์ may run onto more pages: page margin stays 0 (a page margin makes
+   the browser print its date / title / URL lines, owner 18 Dec 2026); the box padding is repeated on every page instead */
+.pk03.pk04,.pk03.pk-sheet{min-height:0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .pk04 .pk-grid tr,.pk-sheet .pk-grid tr{break-inside:avoid}
 .pk-sheet .pk-grid thead{display:table-header-group}
-@media screen{.pk03.pk04,.pk03.pk-sheet{padding-top:10mm;padding-bottom:10mm}}
-/* report sheets in print: a top / bottom margin on EVERY page (page margin instead of padding, which is page 1 only);
-   discipline: the results table starts on its own page (owner, 18 Dec 2026) */
-@page rpp{margin:12mm 0}
+/* report sheets in print: the sheet padding repeats on EVERY page (no page margin: it would print the browser's
+   date / title / URL lines); discipline: the results table starts on its own page (owner, 18 Dec 2026) */
 @media print{
-  body.printing-sheet #print-sheet:has(>.rp){padding-top:0;padding-bottom:0}
-  #print-sheet>.rp{page:rpp}
+  body.printing-sheet #print-sheet{-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .rp .dc-rp-sec{break-before:page}
 }
