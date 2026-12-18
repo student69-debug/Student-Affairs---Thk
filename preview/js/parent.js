@@ -464,7 +464,8 @@
       returned: ['b-success', 'ได้รับของคืนแล้ว'] }[x.status] || ['b-neutral', 'ยกเลิก'];
   }
   // 8 Dec 2026: found cash never shows a picture or amount to students (the database leaves photo / detail out too)
-  const lfLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : LC()[x.category] || '');
+  const lfNo = (x) => (x.cat_no ? ` ${x.cat_no}/${x.cat_year}` : ''); // running number per category (18 Dec 2026): หูฟัง 2/2569
+  const lfLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' + (x.cat_no ? ` · ${LC().cash || 'เงินสด'}${lfNo(x)}` : '') : (LC()[x.category] || '') + lfNo(x));
   const LF_WARN = `<div class="notice danger lf-warn">${icon('alert-triangle', 'i16')}<span><b>ประกาศสำคัญ :</b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี</span></div>`;
   const lfGrid = (l) => `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-g="${esc(x.id)}">${x.category === 'cash' ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.thumbImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
     <span class="lf-cap"><b>${esc(lfLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hmT(x.found_time)) : ''}</span></span></button>`).join('')}</div>`; // no place for students (user, 9 Dec 2026: staff only)
@@ -478,7 +479,7 @@
       <div class="card-body"><p class="muted small" style="margin:0 0 10px">ของที่มีคนเก็บได้ อยู่ที่ห้องปกครอง · เป็นของคุณ? ไปรับที่ห้องปกครอง หรือหัวหน้าระดับ (นำบัตรนักเรียนไปด้วย) · เก็บของได้: กดปุ่ม "เก็บของได้" แล้วนำไปส่งห้องปกครอง</p>
       ${LF_WARN}<p class="small" style="margin:0">${n ? `มีของที่มีคนเก็บได้ รอเจ้าของมารับ <b>${n}</b> ชิ้น · กด "ดูของที่มีคนเก็บได้" เพื่อดูรูป` : 'ตอนนี้ยังไม่มีของที่มีคนเก็บได้'}</p></div>
       ${mine.length ? `<div class="list">${mine.map((x) => { const [tone, text] = lostState(x); return `<div class="list-row" id="pv-lf-${esc(x.id)}">
-        <div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc(LC()[x.category] || '')} · ${fmtDate(x.found_date)}${x.place ? ' · ' + esc(x.place) : ''}</div>
+        <div class="grow"><div><b>${x.role === 'finder' ? 'เก็บได้' : 'ของฉัน'}:</b> ${esc((LC()[x.category] || '') + lfNo(x))} · ${fmtDate(x.found_date)}${x.place ? ' · ' + esc(x.place) : ''}</div>
         <div class="small"><span class="badge ${tone}">${esc(text)}</span></div></div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
         ${x.role === 'finder' && x.status === 'submitted' ? `<button class="btn ghost sm" data-pv-lfa="cancel" data-id="${esc(x.id)}">ยกเลิก</button>` : ''}

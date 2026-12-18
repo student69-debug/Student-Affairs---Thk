@@ -1862,6 +1862,10 @@ const tests = {
     const cc = P.lostCard() + P.lfGrid([{ ...x, id: 'cash1', category: 'cash', photo: null, detail: null }]); assert.match(cc, /มีผู้เก็บเงินได้/); assert.ok(!cc.includes('data-pic=') && !cc.includes('>เงินสด<')); // the gallery tile (dialog)
     assert.match(cc, /ประกาศสำคัญ :<\/b> การสวมสิทธิ์ เพื่อนำสิ่งของของผู้อื่นเป็นของตนเองมีความผิดตามกฎหมาย ผู้กระทำผิดจะถูกดำเนินคดี/);
     assert.ok(Array.from(P.pvBellItems()).some((i) => i.key === 'lg:cash1' && /^มีผู้เก็บเงินได้/.test(i.text)));
+    // 18 Dec 2026: running number per category (หูฟัง 2/2569) on the student tile; cash keeps no category word on its own
+    const nn = P.lfGrid([{ ...x, id: 'n1', category: 'earphones', cat_no: 2, cat_year: 2569 }, { ...x, id: 'n2', category: 'cash', photo: null, detail: null, cat_no: 3, cat_year: 2569 }]);
+    assert.match(nn, /หูฟัง 2\/2569/); assert.match(nn, /มีผู้เก็บเงินได้ · เงินสด 3\/2569/);
+    assert.match(read('lost.js'), /const nameOf = \(x\) => \(CATS\[x\.category\] \|\| ''\) \+ numOf\(x\)/);
     P.set([], [], [], [], null); assert.equal(P.lostCard(), '');
   },
   'lost & found: a teacher files a found item and sees only their own list; a staff filing shows no student id (8 Dec 2026)': () => {

@@ -41,10 +41,13 @@
     return waiting;
   }
 
+  // running number per category per academic year, given by the database when ห้องปกครอง receives it (18 Dec 2026): หูฟัง 2/2569
+  const numOf = (x) => (x.cat_no ? ` ${x.cat_no}/${x.cat_year}` : '');
+  const nameOf = (x) => (CATS[x.category] || '') + numOf(x);
   // one item as a picture tile; tap = details + the next step
   const tile = (x) => `<button type="button" class="lf-tile" data-lf="${esc(x.id)}">
       ${UI.thumbImg('lost-photos', x.photo, `alt="${esc(CATS[x.category] || '')}" loading="lazy"`)}
-      <span class="lf-cap"><b>${esc(CATS[x.category] || '')}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span>
+      <span class="lf-cap"><b>${esc(nameOf(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span>
       <span class="lf-place">${icon('map-pin', 'i16')}${esc(x.place)}</span>${badge(x.status)}</span></button>`;
   const grid = (l, msg) => (l.length ? `<div class="lf-grid">${l.map(tile).join('')}</div>` : empty(msg, 'package-search'));
 
@@ -53,10 +56,10 @@
       <div class="field"><label>หมวดสิ่งของ</label><select class="select" id="lf-cat">${catOpts(q.cat || '', true)}</select></div>
       <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="lf-from" value="${esc(q.from || '')}"></div>
       <div class="field"><label>ถึงวันที่</label><input class="input" type="date" id="lf-to" value="${esc(q.to || '')}"></div>
-      <div class="field grow"><label>สถานที่</label><input class="input" id="lf-place" maxlength="100" placeholder="เช่น โรงอาหาร" value="${esc(q.place || '')}"></div></div>`;
+      <div class="field grow"><label>สถานที่ / เลขที่</label><input class="input" id="lf-place" maxlength="100" placeholder="เช่น โรงอาหาร หรือ หูฟัง 2" value="${esc(q.place || '')}"></div></div>`;
   }
   const match = (x, f) => (!f.cat || x.category === f.cat) && (!f.from || x.found_date >= f.from) && (!f.to || x.found_date <= f.to)
-    && (!f.place || String(x.place || '').toLowerCase().includes(f.place.toLowerCase()));
+    && (!f.place || `${x.place || ''} ${nameOf(x)}`.toLowerCase().includes(f.place.toLowerCase()));
   function bindFilter(root, src, msg) {
     const box = root.querySelector('#lf-list'), bar = root.querySelector('.lf-filter');
     if (!box || !bar) return;
@@ -68,7 +71,7 @@
   }
   function bindTiles(root) { root.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => openItem(b.dataset.lf))); }
   // the gallery for teachers outside ห้องปกครอง = the student view (no place, cash hidden)
-  const gLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' : CATS[x.category] || '');
+  const gLabel = (x) => (x.category === 'cash' ? 'มีผู้เก็บเงินได้' + (x.cat_no ? ' · ' + nameOf(x) : '') : nameOf(x));
   const gGrid = (l) => (l.length ? `<div class="lf-grid">${l.map((x) => `<button type="button" class="lf-tile" data-lg="${esc(x.id)}">${x.category === 'cash'
     ? `<span class="lf-cash">${icon('banknote', 'i28')}<span>มีผู้เก็บเงินได้</span></span>` : UI.thumbImg('lost-photos', x.photo, 'alt="" loading="lazy"')}
     <span class="lf-cap"><b>${esc(gLabel(x))}</b><span>${fmtDate(x.found_date)}${x.found_time ? ' · ' + esc(hm(x.found_time)) : ''}</span></span></button>`).join('')}</div>`
@@ -91,7 +94,7 @@
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
     return `<div class="lf-detail">${UI.picImg('lost-photos', x.photo, 'class="lf-big" alt="รูปสิ่งของที่เก็บได้"')}
       <div>${badge(x.status)}
-      ${row('หมวด', esc(CATS[x.category] || ''))}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
+      ${row('หมวด', esc(nameOf(x)))}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
       ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')}${x.finder_id ? ' · ' + esc(x.finder_id) : ''}</span>`)}
       ${row('ครูผู้รับของ', x.received_name ? `${esc(x.received_name)} · ${fmtDate(x.received_at, true)}` : '')}
       ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')} · ${esc(x.claim_student || '')}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
@@ -114,7 +117,7 @@
     if (!st && x.status === 'submitted' && x.by_user === (Store.profile && Store.profile.id)) foot.push(`<button type="button" class="btn ghost" data-lfa="cancel">ยกเลิกรายการ</button>`);
     if (st && x.status !== 'cancelled' && !Store.readOnly()) foot.push(`<button type="button" class="btn blue" data-lfa="category">${icon('tag', 'i16')}แก้หมวด</button>`);
     if (st) foot.unshift(`<button type="button" class="icon-btn" title="ลบ" aria-label="ลบรายการ" data-action="lost-delete" data-id="${esc(x.id)}" style="margin-right:auto">${icon('trash-2', 'i16')}</button>`);
-    const d = dialog({ title: `${CATS[x.category] || 'สิ่งของ'} · ${x.place}`, size: 'lg', body: details(x), footer: foot.join('') });
+    const d = dialog({ title: `${nameOf(x) || 'สิ่งของ'} · ${x.place}`, size: 'lg', body: details(x), footer: foot.join('') });
     const root = d.form.closest('.dialog') || d.form;
     UI.hydratePhotos(root);
     root.querySelectorAll('[data-lfa]').forEach((b) => b.addEventListener('click', async () => {
@@ -176,7 +179,7 @@
   function handBack(x) {
     let who = null;
     const dlg = dialog({ title: 'บันทึกการรับสิ่งของคืน', submitLabel: 'ยืนยันการรับของคืน', submitClass: 'accent',
-      body: `<div class="lf-mini">${UI.thumbImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(CATS[x.category] || '')}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
+      body: `<div class="lf-mini">${UI.thumbImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(nameOf(x))}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
         <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
         <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
         <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div></div>
@@ -222,8 +225,8 @@
     report(kind, id) {
       const x = list.find((y) => y.id === id);
       if (!x) return null;
-      return { title: `ของหายได้คืน · ${CATS[x.category] || ''}`, studentId: x.claim_student || x.finder_id, by: x.return_name || x.received_name,
-        rows: [['หมวด', esc(CATS[x.category] || '')], ['รายละเอียด', esc(x.detail)], ['วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`], ['สถานที่ที่พบ', esc(x.place)],
+      return { title: `ของหายได้คืน · ${nameOf(x)}`, studentId: x.claim_student || x.finder_id, by: x.return_name || x.received_name,
+        rows: [['หมวด', esc(nameOf(x))], ['รายละเอียด', esc(x.detail)], ['วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`], ['สถานที่ที่พบ', esc(x.place)],
           ['ผู้เก็บได้', `${esc(x.finder_name)} ${esc(x.finder_class)}`], ['ครูผู้รับของ', esc(x.received_name)], ['ผู้รับคืน', `${esc(x.claim_name || '')} ${esc(x.claim_class || '')}`],
           ['ครูผู้คืนของ', esc(x.return_name)], ['สถานะ', esc((STATUS[x.status] || STATUS.submitted)[0])]],
         extra: `${UI.picImg('lost-photos', x.photo, 'style="max-width:48%;max-height:300px" alt="รูปสิ่งของ"')} ${UI.picImg('lost-photos', x.return_photo, 'style="max-width:48%;max-height:300px" alt="รูปตอนคืน"')}`,
