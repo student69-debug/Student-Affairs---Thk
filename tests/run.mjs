@@ -2106,6 +2106,12 @@ const tests = {
     assert.match(src, /หน้าที่เสริม: หัวหน้า \/ รองหัวหน้าระดับ/); assert.match(src, /r === 'grade_head' && LEAD\.includes\(u\.role\)/);
     Store.profile = keepP; Store.data.teacherGrades = keepG; Store.data.teacherRooms = keepR;
   },
+  'ทะเบียนครู แอปที่ใช้ได้ = icon grid, one tick per app, saved by the same app_<id> names (18 Dec 2026)': () => {
+    const src = read('../js/pages.js'), css = read('../css/styles.css');
+    assert.match(src, /class="app-grid">\$\{Apps\.all\.map\(\(a\) => `<label class="ag-tile"[^`]*name="app_\$\{a\.id\}"/);
+    assert.match(src, /data-ag="1">เปิดทั้งหมด/); assert.match(src, /if \(!shown\('app_' \+ a\.id\)\) return/);
+    assert.match(css, /\.ag-tile:not\(:has\(input:checked\)\)\{opacity/);
+  },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
       Store.profile.role = role;

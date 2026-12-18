@@ -1261,9 +1261,11 @@
     const NOTE = { care: 'คัดกรอง เยี่ยมบ้าน บันทึกสุขภาพ ความต้องการพิเศษ การส่งต่อ', counsel: u.role === 'counselor' ? 'ระบบเคสให้คำปรึกษาเต็มรูปแบบ' : 'ดูความคืบหน้าการดูแลของงานแนะแนว', behavior: 'บันทึก/ดูพฤติกรรมและคะแนน' };
     UI.dialog({ title: 'แอปที่ใช้ได้', size: 'sm',
       body: `<div><b>${esc(u.name)}</b><div class="muted small">${esc(ROLES[u.role] || '')} · ${esc(u.email || '')}</div></div>
-        <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<label class="list-row" style="cursor:pointer"><span class="app-ic">${icon(a.icon)}</span>
-          <div class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(NOTE[a.id] || '')}</div></div>
-          <span class="switch"><input type="checkbox" name="app_${a.id}" ${cur[a.id] === false ? '' : 'checked'}><span></span></span></label>`).join('')}
+        <div class="ag-head"><b>แอปที่ใช้ได้</b><span class="muted small">แตะไอคอนเพื่อเปิด / ปิด · สีเทา = ปิด</span>
+          <span class="ag-all"><button type="button" class="btn sm ghost" data-ag="1">เปิดทั้งหมด</button><button type="button" class="btn sm ghost" data-ag="0">ปิดทั้งหมด</button></span></div>
+        <div class="app-grid">${Apps.all.map((a) => `<label class="ag-tile" title="${esc(NOTE[a.id] || a.name)}"><input type="checkbox" name="app_${a.id}" ${cur[a.id] === false ? '' : 'checked'}>
+          <span class="ag-ic">${icon(a.icon)}</span><span class="ag-name">${esc(a.name)}</span><span class="ag-st"></span></label>`).join('')}</div>
+        <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">
           ${u.role === 'teacher' ? `<label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('stethoscope')}</span><div class="grow"><div class="t">ครูห้องพยาบาล</div><div class="s">บันทึกห้องพยาบาลให้นักเรียนทุกห้อง เห็นชื่อ ชั้น และห้องของนักเรียนทั้งโรงเรียนในแอปนี้ (ต้องเปิดแอปห้องพยาบาล)</div></div>
           <span class="switch"><input type="checkbox" name="nurse_staff" ${cur.nurse_staff === true ? 'checked' : ''}><span></span></span></label>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('messages-square')}</span><div class="grow"><div class="t">ครูศูนย์ให้คำปรึกษาฯ</div><div class="s">ดูสรุปผล เปิด บันทึก และดูเคสให้คำปรึกษาของนักเรียนในระดับชั้นที่เลือกด้านล่าง รวมรายละเอียดลับ เหมือนครูแนะแนว (ต้องเปิดแอปให้คำปรึกษา) · แอปอื่นยังเห็นเฉพาะห้องตัวเอง</div></div>
@@ -1298,6 +1300,8 @@
       } });
     // counselling app off for this person → the centre-teacher switch and grade ticks do nothing (the database ignores them too: private.counsel_staff needs app_ok)
     setTimeout(() => {
+      // เปิด / ปิดทั้งหมด in the icon grid (owner, 18 Dec 2026); fire change so the duty locks below follow
+      document.querySelectorAll('.dialog [data-ag]').forEach((b) => b.addEventListener('click', () => b.closest('form').querySelectorAll('.app-grid input').forEach((x) => { if (x.checked !== (b.dataset.ag === '1')) { x.checked = b.dataset.ag === '1'; x.dispatchEvent(new Event('change', { bubbles: true })); } })));
       // same for the nurse app and its ครูห้องพยาบาล switch (private.nurse_staff needs app_ok('nurse'))
       [['app_counsel', '[name="counsel_staff"], [name^="cg_"]'], ['app_nurse', '[name="nurse_staff"]']].forEach(([n, sel]) => {
         const f = document.querySelector(`.dialog [name="${n}"]`), form = f && f.form; if (!form) return;

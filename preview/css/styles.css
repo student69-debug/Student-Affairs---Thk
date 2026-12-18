@@ -1661,3 +1661,23 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .gf-row{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
 .gf-row .input{width:100%;min-width:0}
 .gf-head{margin-bottom:4px}
+
+/* ทะเบียนครู → แอปที่ใช้ได้: icon grid like the TK Life menu (18 Dec 2026) */
+.ag-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0 8px}
+.ag-all{margin-left:auto;display:flex;gap:6px}
+.app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px}
+.ag-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;min-height:44px;border:1.5px solid var(--ink-200);border-radius:var(--radius-md);cursor:pointer;text-align:center;background:#fff;transition:border-color .18s,background .18s,opacity .18s}
+.ag-tile input{position:absolute;opacity:0;width:1px;height:1px}
+.ag-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#E8EDFB;color:var(--navy-700,#111770)}
+.ag-ic svg{width:24px;height:24px}
+.ag-name{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.ag-st{font-size:12px;font-weight:600;color:var(--green-600,#16a34a)}
+.ag-st::after{content:'✓ ใช้ได้'}
+.ag-tile:has(input:checked){border-color:var(--green-600,#16a34a);background:#F2FBF5}
+.ag-tile:not(:has(input:checked)){opacity:.55;background:var(--ink-50,#F4F6FB)}
+.ag-tile:not(:has(input:checked)) .ag-ic{background:#E3E7EF;color:var(--ink-400)}
+.ag-tile:not(:has(input:checked)) .ag-st{color:var(--ink-400)}
+.ag-tile:not(:has(input:checked)) .ag-st::after{content:'ปิด'}
+.ag-tile:has(input:focus-visible){outline:2px solid var(--navy-700,#111770);outline-offset:2px}
+.dialog .list:not(:has(*)){display:none}
+@media (max-width:640px){.app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ag-all .btn{min-height:44px}}
