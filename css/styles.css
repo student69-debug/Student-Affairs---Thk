@@ -1697,3 +1697,8 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .ag-tile[data-tri="off"] .ag-st{color:#C70E14}
 .ag-tile[data-tri="off"] .ag-st::after{content:'✕ ปิด'}
 @media (max-width:640px){.ag-all{margin-left:0}}
+/* gift app: thank-you to the sender (18 Dec 2026) */
+.gf-thanks{display:flex;gap:12px;align-items:center;padding:14px 16px;margin-bottom:16px;border-radius:var(--radius-md);background:linear-gradient(135deg,#FFF4E5,#FDECEF);border:1px solid #F5C99B;color:#7A3B0C}
+.gf-thanks>svg{width:28px;height:28px;flex:none;color:#C70E14}
+.gf-thanks b{font-size:15px;line-height:1.4}
+.gf-thanks .small{margin-top:2px;color:#8A5A33}

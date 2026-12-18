@@ -112,6 +112,7 @@
           <tbody>${(x.items || []).map((i, k) => `<tr><td>${k + 1}</td><td>${esc(catName(i.cat))}</td><td>${esc(i.name)}</td><td>${Number(i.qty) || 0}</td></tr>`).join('')}
           <tr><td></td><td></td><td><b>รวม</b></td><td><b>${pieces(x)}</b></td></tr></tbody></table></div>
         ${x.received_name ? `<p class="small" style="margin-top:10px">${icon('check', 'i14')} รับของโดย ${esc(x.received_name)} · ${fmtDate(x.received_at, true)}</p>` : ''}
+        ${x.status === 'received' && x.by_user === uid() ? `<div class="gf-thanks" style="margin-top:10px">${icon('heart-handshake')}<b>${THANKS}</b></div>` : ''}
         <div class="actions" style="margin-top:12px">
           ${canBack ? `<button type="button" class="btn green" data-gv="restore">${icon('rotate-ccw')}กู้คืน</button>` : ''}
           ${canRecv ? `<button type="button" class="btn green" data-gv="receive">${icon('package-check')}รับของ</button>` : ''}
@@ -142,6 +143,15 @@
         <tbody>${per.map((r) => `<tr><td><a href="${BASE}?tab=summary&dept=${encodeURIComponent(r.d)}">${esc(r.d)}</a></td><td>${r.n}</td><td>${r.items}</td><td>${r.pcs}</td><td>${r.recv} / ${r.all}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ยังไม่มีการนำส่ง</td></tr>'}</tbody></table></div></div>`}
       ${catTable(l)}
       <h3 style="margin:16px 0 8px">ภาพของขวัญ${dp ? ' · ' + esc(dp) : ' · ทั้งโรงเรียน'} (${l.length})</h3>${grid(l, 'ยังไม่มีการนำส่ง')}${staff() ? deletedHtml(dp) : ''}`;
+  }
+  // thank-you on the sender's own page once a receiver pressed รับของ (owner, 18 Dec 2026; same words as the notice)
+  const THANKS = 'ขอบคุณที่ร่วมเป็นส่วนหนึ่งในการส่งมอบรอยยิ้มให้นักเรียน';
+  function thanksHtml() {
+    const got = mine().filter((x) => x.status === 'received').sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)));
+    if (!got.length) return '';
+    const last = got[0];
+    return `<div class="gf-thanks" role="status">${icon('heart-handshake')}<div><b>${THANKS}</b>
+      <div class="small">กิจการพิเศษรับของขวัญของคุณแล้ว ${got.length} ครั้ง · ${got.reduce((s, x) => s + pieces(x), 0)} ชิ้น · ล่าสุด ${fmtDate(last.received_at, true)}${last.received_name ? ' โดย ' + esc(last.received_name) : ''}</div></div></div>`;
   }
   // items / pieces per category of the filings shown (whole school or one กลุ่มสาระ)
   function perCat(l) {
@@ -261,7 +271,7 @@
       if (tab === 'cats' && staff() && !Store.readOnly()) return out(catsHtml(), bindCats);
       const edit = q.edit && list.find((x) => x.id === q.edit && x.status !== 'cancelled' && (staff() || (x.by_user === uid() && x.status === 'submitted')));
       const form = Store.readOnly() ? '' : formHtml(edit || null);
-      return out(`${form}<div class="card" id="gf-mine" style="margin-top:16px"><div class="card-head"><h3>รายการที่ฉันนำส่ง</h3></div><div class="card-body">${grid(mine(), 'ยังไม่ได้นำส่งของขวัญ')}</div></div>`, bindForm);
+      return out(`${edit ? '' : thanksHtml()}${form}<div class="card" id="gf-mine" style="margin-top:16px"><div class="card-head"><h3>รายการที่ฉันนำส่ง</h3></div><div class="card-body">${grid(mine(), 'ยังไม่ได้นำส่งของขวัญ')}</div></div>`, bindForm);
     },
   };
   // own tab bar: Apps.tabsBar adds a bin tab, and this app has none (a filing is cancelled, not deleted)
