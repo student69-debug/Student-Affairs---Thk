@@ -1713,3 +1713,6 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .dc-rp-wrap{overflow-x:auto}
 @media screen and (max-width:640px){.rp-kv.dc-rp{min-width:640px}}
 @media print{.dc-rp-wrap{overflow:visible}}
+/* report tables: number columns as narrow as their heading, text columns take the rest (18 Dec 2026) */
+.rp-tbl th.num{width:1%}
+.rp-tbl th.sh{width:1%;white-space:nowrap}

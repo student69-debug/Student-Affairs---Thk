@@ -329,12 +329,12 @@
       <p>วันจันทร์–ศุกร์ในช่วงนี้ ${R.days.length} วัน · วันหยุด (ไม่มีระดับใดเช็คชื่อ) ${R.hol.length} วัน ·
       รวมการมา ${R.all.present} ครั้ง ไม่มา ${R.all.absent} ลา ${R.all.leave} ไปราชการ ${R.all.official} (มา ${pct(R.all)}%)<br>
       ครูที่ปรึกษา มา ${pct(R.teach)}% · หัวหน้าระดับ / รองหัวหน้าระดับ มา ${pct(R.head)}%</p>
-      <table class="rp-tbl"><thead><tr><th>ระดับชั้น</th><th class="num">เช็คชื่อแล้ว (วัน)</th><th class="num">ไม่ได้บันทึก (วัน)</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+      <table class="rp-tbl"><thead><tr><th class="sh">ระดับชั้น</th><th class="num">เช็คชื่อแล้ว (วัน)</th><th class="num">ไม่ได้บันทึก (วัน)</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
       ${R.grades.map((x) => `<tr><td>ม.${x.g}</td>${td(x.done.length)}${td(x.miss.length)}${td(x.all.present)}${td(x.all.absent)}${td(x.all.leave)}${td(x.all.official)}${td(pct(x.all) + '%')}</tr>`).join('')}
       <tr><td>หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)</td>${td(R.heads.done.length)}<td class="num">-</td>${td(R.head.present)}${td(R.head.absent)}${td(R.head.leave)}${td(R.head.official)}${td(pct(R.head) + '%')}</tr>
       <tr class="rp-sum"><td>รวม</td>${td(R.grades.reduce((n, x) => n + x.done.length, 0))}${td(R.grades.reduce((n, x) => n + x.miss.length, 0))}${td(R.all.present)}${td(R.all.absent)}${td(R.all.leave)}${td(R.all.official)}${td(pct(R.all) + '%')}</tr></tbody></table></section>`;
     // homeroom teachers and heads apart (17 Dec 2026)
-    const personTable = (ps, gcol) => `<table class="rp-tbl"><thead><tr><th>ที่</th>${gcol ? '<th>ระดับ</th>' : ''}<th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
+    const personTable = (ps, gcol) => `<table class="rp-tbl"><thead><tr><th class="sh">ที่</th>${gcol ? '<th>ระดับ</th>' : ''}<th>ชื่อ - สกุล</th><th>ห้องที่ปรึกษา</th><th class="num">มา</th><th class="num">ไม่มา</th><th class="num">ลา</th><th class="num">ไปราชการ</th><th class="num">% มา</th></tr></thead><tbody>
       ${ps.map((p, i) => `<tr><td class="num">${i + 1}</td>${gcol ? `<td>ม.${p.g}</td>` : ''}<td>${esc(p.n)}</td><td>${esc(p.r)}</td>${td(p.present)}${td(p.absent)}${td(p.leave)}${td(p.official)}${td(pctOf(p) + '%')}</tr>`).join('')}</tbody></table>`;
     const pn = sec++;
     const persons = `<section class="rp-sec"><h3>${pn}. สรุปรายบุคคล</h3>
