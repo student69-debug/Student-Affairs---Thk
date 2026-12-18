@@ -1244,7 +1244,7 @@
   /* ---- Per-person app access ---- */
   function appsCell(u, admin) {
     // admins use every app; they may still hold a ปค.03 signing post (27 Nov 2026)
-    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}
+    if (u.role === 'admin') return `<div class="chips"><span class="muted small">ทุกแอป</span>${u.apps && u.apps.affairs_head === true ? '<span class="badge b-navy">หัวหน้ากลุ่มบริหารกิจการนักเรียน</span>' : ''}${u.apps && u.apps.deputy_director === true ? '<span class="badge b-navy">รองผู้อำนวยการ (ปค.03)</span>' : ''}${u.apps && u.apps.cctv_staff === true ? '<span class="badge b-navy">ผู้ตรวจภาพวงจรปิด</span>' : ''}${u.apps && u.apps.lost_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ของหาย</span>' : ''}${u.apps && u.apps.cert_staff === true ? '<span class="badge b-navy">เจ้าหน้าที่ใบรับรอง</span>' : ''}${u.apps && u.apps.gift_staff === true ? '<span class="badge b-navy">ผู้รับของขวัญ</span>' : ''}
       ${admin ? `<button class="icon-btn" title="ตำแหน่งลงนาม ปค.03" data-action="apps-edit" data-id="${u.id}">${icon('pencil', 'i16')}</button>` : ''}</div>`;
     if (u.role === 'pending' || u.role === 'intern') return '<span class="muted small">—</span>';
     const blocked = Apps.all.filter((a) => u.apps && u.apps[a.id] === false);
@@ -1280,13 +1280,15 @@
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('package-search')}</span><div class="grow"><div class="t">เจ้าหน้าที่ของหาย</div><div class="s">รับของที่นักเรียนนำมาส่ง และบันทึกการคืนของ ในแอปของหายได้คืน (สารวัตรและผู้ดูแลทำได้อยู่แล้ว)</div></div>
           <span class="switch"><input type="checkbox" name="lost_staff" ${cur.lost_staff === true ? 'checked' : ''}><span></span></span></label>
           <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('file-badge')}</span><div class="grow"><div class="t">เจ้าหน้าที่ใบรับรองความประพฤติ (ปค.13)</div><div class="s">รับคำร้องที่นักเรียนส่ง สร้างหนังสือรับรอง และบันทึกเมื่อนักเรียนมารับ (ผู้ดูแลทำได้อยู่แล้ว)</div></div>
-          <span class="switch"><input type="checkbox" name="cert_staff" ${cur.cert_staff === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
+          <span class="switch"><input type="checkbox" name="cert_staff" ${cur.cert_staff === true ? 'checked' : ''}><span></span></span></label>
+          <label class="list-row" style="cursor:pointer"><span class="app-ic">${icon('gift')}</span><div class="grow"><div class="t">ผู้รับของขวัญ (กิจการพิเศษ)</div><div class="s">กดรับของขวัญที่ครูนำส่ง ดูสรุปทั้งโรงเรียน / รายกลุ่มสาระ และส่งออก Excel (ผู้ดูแลทำได้อยู่แล้ว)</div></div>
+          <span class="switch"><input type="checkbox" name="gift_staff" ${cur.gift_staff === true ? 'checked' : ''}><span></span></span></label>` : ''}</div>
         <div class="notice">${icon('shield', 'i16')}<span>ปิดแล้ว แอปนั้นจะหายจากเมนูและหน้านักเรียนของคนนี้ และฐานข้อมูลจะไม่ให้อ่านหรือบันทึกข้อมูลของแอปนั้น — ผู้ดูแลระบบใช้ได้ทุกแอปเสมอ</span></div>`,
       onSubmit: async (v, form) => {
         // start from what is saved: keys of other sites (acad_admin, hub_admin…) and the per-app duties stay (AI team review H1, 17 Dec 2026)
         const apps = { ...cur }, shown = (n) => !!form.querySelector(`[name="${n}"]`);
         Apps.all.forEach((a) => { if (!shown('app_' + a.id)) return; if (v['app_' + a.id]) delete apps[a.id]; else apps[a.id] = false; });
-        ['nurse_staff', 'affairs_head', 'deputy_director', 'cctv_staff', 'lost_staff', 'cert_staff'].forEach((k) => { if (!shown(k) || (k === 'nurse_staff' && !v.app_nurse)) return; if (v[k]) apps[k] = true; else delete apps[k]; }); // nurse app off: switch locked, kept as saved
+        ['nurse_staff', 'affairs_head', 'deputy_director', 'cctv_staff', 'lost_staff', 'cert_staff', 'gift_staff'].forEach((k) => { if (!shown(k) || (k === 'nurse_staff' && !v.app_nurse)) return; if (v[k]) apps[k] = true; else delete apps[k]; }); // nurse app off: switch locked, kept as saved
         if (shown('counsel_staff') && v.app_counsel) { // app off: the switch / grades are locked and kept as saved (owner, 18 Dec 2026)
           delete apps.counsel_staff; delete apps.counsel_grades;
           if (v.counsel_staff) { apps.counsel_staff = true; const g = [1, 2, 3, 4, 5, 6].filter((x) => v['cg_' + x]); if (g.length) apps.counsel_grades = g; }
@@ -1622,8 +1624,8 @@
   function mergeApps(u, v) {
     const a = { ...(u.apps || {}) };
     if (u.role !== 'admin') Apps.all.forEach((x) => { if (v['app_' + x.id] === 'on') delete a[x.id]; if (v['app_' + x.id] === 'off') a[x.id] = false; });
-    ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff'].forEach((k) => {
-      if (!v[k] || (!['cctv_staff', 'lost_staff', 'cert_staff'].includes(k) && u.role !== 'teacher')) return;
+    ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'gift_staff'].forEach((k) => {
+      if (!v[k] || (!['cctv_staff', 'lost_staff', 'cert_staff', 'gift_staff'].includes(k) && u.role !== 'teacher')) return;
       if (v[k] === 'on') a[k] = true; else { delete a[k]; if (k === 'counsel_staff') delete a.counsel_grades; }
     });
     return a;
@@ -1633,7 +1635,7 @@
     const l = pickedUsers();
     if (!l.length) return;
     const opt = (name) => `<select class="select" name="${name}" style="height:32px;width:auto"><option value="">ไม่เปลี่ยน</option><option value="on">เปิด</option><option value="off">ปิด</option></select>`;
-    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูศูนย์ให้คำปรึกษาฯ', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท'], ['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'ทุกบทบาท']];
+    const DUTY = [['nurse_staff', 'ครูห้องพยาบาล', 'เฉพาะบทบาทครูที่ปรึกษา'], ['counsel_staff', 'ครูศูนย์ให้คำปรึกษาฯ', 'เฉพาะบทบาทครูที่ปรึกษา'], ['cctv_staff', 'ผู้ตรวจภาพวงจรปิด', 'ทุกบทบาท'], ['lost_staff', 'เจ้าหน้าที่ของหาย', 'ทุกบทบาท'], ['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'ทุกบทบาท'], ['gift_staff', 'ผู้รับของขวัญ (กิจการพิเศษ)', 'ทุกบทบาท']];
     UI.dialog({ title: `แอปที่ใช้ได้ ${l.length} คน`, size: 'sm', submitLabel: 'บันทึก',
       body: `<div class="muted small" style="margin-bottom:8px">${l.slice(0, 8).map((u) => esc(u.name)).join(', ')}${l.length > 8 ? ` และอีก ${l.length - 8} คน` : ''}</div>
         <div class="list" style="border:1px solid var(--ink-200);border-radius:var(--radius-md)">${Apps.all.map((a) => `<div class="list-row"><span class="app-ic">${icon(a.icon)}</span><div class="grow"><div class="t">${esc(a.name)}</div></div>${opt('app_' + a.id)}</div>`).join('')}
