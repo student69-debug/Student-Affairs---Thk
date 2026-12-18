@@ -1656,3 +1656,8 @@ td>.sr-tel{margin-top:0}
 a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);box-shadow:0 0 0 3px var(--navy-300)}
 .jump-flash{animation:flash 1.6s ease-out;border-radius:var(--radius-md,10px)}
 #content .tabs,#content .card{scroll-margin-top:84px}
+
+/* กิจการพิเศษ / ของขวัญ: item rows (18 Dec 2026) */
+.gf-row{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px;align-items:center;margin-bottom:8px}
+.gf-row .input{width:100%;min-width:0}
+.gf-head{margin-bottom:4px}

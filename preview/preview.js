@@ -22,6 +22,11 @@
     if (name === 'profiles' && role) return [{ id: 'u1', name: NAME[role], email: 'preview@example.com', role: role === 'counsel' || role === 'nurse' ? 'teacher' : role,
       app_access: role === 'counsel' ? { counsel_staff: true, counsel_grades: [3] } : role === 'nurse' ? { nurse_staff: true } : {}, staff_status: 'active' }];
     if (name === 'app_settings') return settingsRow;
+    // กิจการพิเศษ / ของขวัญ: the made-up admin is a receiver; three made-up filings
+    if (name === 'rpc:gift_me') return { dept: role === 'admin' ? 'สนับสนุน' : 'คณิตศาสตร์', staff: role === 'admin', day: new Date().toISOString().slice(0, 10) };
+    if (name === 'gift_sends') return [['ครูทดลอง หนึ่ง', 'คณิตศาสตร์', 'submitted', [['ขนมปี๊บ', 3], ['ตุ๊กตา', 2]]], ['ครูทดลอง สอง', 'ภาษาไทย', 'received', [['สมุดระบายสี', 20], ['ดินสอสี', 20], ['ลูกอม', 5]]],
+      ['ครูผู้ดูแล ทดลองระบบ', 'สนับสนุน', 'submitted', [['ของเล่น', 4]]]].map(([n, d, st, it], i) => ({ id: 'g' + i, year: 2569, day: new Date().toISOString().slice(0, 10), by_user: i === 2 ? 'u1' : 'x' + i,
+      by_name: n, dept: d, items: it.map(([a, q]) => ({ name: a, qty: q })), photos: ['g' + i + '/gift-a.jpg'], status: st, received_name: st === 'received' ? 'ครูกิจการพิเศษ ทดลอง' : null, received_at: st === 'received' ? new Date().toISOString() : null }));
     // ห้องพยาบาล: students resting now + paid accident insurance (made-up, from the sample students)
     if (name === 'rpc:nurse_now' && window.Store && Store.directory) return Store.directory.filter((s) => s.status === 'studying').slice(0, 3)
       .map((s, i) => ({ id: 'nn' + i, student_id: s.id, at: new Date(Date.now() - (i + 1) * 25 * 6e4).toISOString(), period: String(i + 2), by_name: NAME.nurse }));

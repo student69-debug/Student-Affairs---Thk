@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'cert.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'cert.js', 'gift.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
@@ -537,6 +537,13 @@ const tests = {
     assert.match(h, /data-na-del=\\"n1\\"/); assert.doesNotMatch(h, /data-na-del=\\"n2\\"/); assert.match(h, /ปิดแอปนี้:<\/b> ครูข/); assert.doesNotMatch(h, /<b>ก<\/b>/);
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} };
     assert.doesNotMatch(JSON.stringify(N.page({ tab: 'access' })), /data-na-add/, 'no access tab for a teacher');
+  },
+  'กิจการพิเศษ / ของขวัญ (18 Dec 2026): in the menu for every staff member; admin-only access tab; receivers only for receivers; names escaped': async () => {
+    const G = ctx.GiftApp; assert.ok(G && G.show()); assert.equal(G.name, 'กิจการพิเศษและกิจกรรมนักเรียน');
+    const src = read('gift.js');
+    assert.match(src, /rpc\('gift_save'/); assert.match(src, /Store\.driveSync\(BUCKET/); assert.doesNotMatch(src, /(^|[^.\w])(confirm|alert)\(/m);
+    assert.match(src, /Store\.isAdmin\(\) \? \[\['access'/, 'access tab admin only');
+    assert.match(src, /\.\.\.\(staff\(\) \? \[\['receive'/, 'receive tab only for receivers');
   },
   'counselling access tab (18 Dec 2026): admin only; centre teachers listed per ticked grade, none ticked = every grade line, names escaped': () => {
     const C = ctx.Apps.all.find((a) => a.id === 'counsel');
@@ -2016,7 +2023,7 @@ const tests = {
     const m = read('main.js');
     assert.match(m, /am && Store\.isAdmin\(\) && Apps\.all\.some/, 'button only for admins on a real app');
     assert.match(m, /'app-perms': \(el\) => Pages\.appPermsDialog/);
-    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review', 'beh_record', 'beh_task', 'beh_head', 'leave_step1', 'leave_step2', 'leave_gate'];
+    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review', 'beh_record', 'beh_task', 'beh_head', 'leave_step1', 'leave_step2', 'leave_gate', 'gift_staff'];
     for (const [app, list] of Object.entries(Pages.APP_DUTIES)) {
       assert.ok(ctx.Apps.all.some((a) => a.id === app), app);
       for (const d of list) assert.ok(known.includes(d[0]), d[0]);
