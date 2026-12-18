@@ -1674,10 +1674,24 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .ag-st{font-size:12px;font-weight:600;color:var(--green-600,#16a34a)}
 .ag-st::after{content:'✓ ใช้ได้'}
 .ag-tile:has(input:checked){border-color:var(--green-600,#16a34a);background:#F2FBF5}
-.ag-tile:not(:has(input:checked)){opacity:.55;background:var(--ink-50,#F4F6FB)}
-.ag-tile:not(:has(input:checked)) .ag-ic{background:#E3E7EF;color:var(--ink-400)}
-.ag-tile:not(:has(input:checked)) .ag-st{color:var(--ink-400)}
-.ag-tile:not(:has(input:checked)) .ag-st::after{content:'ปิด'}
+.ag-tile:not([data-tri]):not(:has(input:checked)){opacity:.55;background:var(--ink-50,#F4F6FB)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-ic{background:#E3E7EF;color:var(--ink-400)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-st{color:var(--ink-400)}
+.ag-tile:not([data-tri]):not(:has(input:checked)) .ag-st::after{content:'ปิด'}
 .ag-tile:has(input:focus-visible){outline:2px solid var(--navy-700,#111770);outline-offset:2px}
 .dialog .list:not(:has(*)){display:none}
 @media (max-width:640px){.app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ag-all .btn{min-height:44px}}
+/* many teachers at once: three-way tiles (18 Dec 2026) */
+.ag-tile[data-tri]{font:inherit;color:inherit;opacity:1;background:#fff;border-style:dashed}
+.ag-tile[data-tri] .ag-ic{background:#EEF1F6;color:var(--ink-400)}
+.ag-tile[data-tri] .ag-st{color:var(--ink-400)}
+.ag-tile[data-tri] .ag-st::after{content:'ไม่เปลี่ยน'}
+.ag-tile[data-tri="on"]{border-style:solid;border-color:var(--green-600,#16a34a);background:#F2FBF5}
+.ag-tile[data-tri="on"] .ag-ic{background:#E8EDFB;color:var(--navy-700,#111770)}
+.ag-tile[data-tri="on"] .ag-st{color:var(--green-600,#16a34a)}
+.ag-tile[data-tri="on"] .ag-st::after{content:'✓ เปิด'}
+.ag-tile[data-tri="off"]{border-style:solid;border-color:#C70E14;background:#FDF2F2}
+.ag-tile[data-tri="off"] .ag-ic{background:#F6DADA;color:#C70E14}
+.ag-tile[data-tri="off"] .ag-st{color:#C70E14}
+.ag-tile[data-tri="off"] .ag-st::after{content:'✕ ปิด'}
+@media (max-width:640px){.ag-all{margin-left:0}}

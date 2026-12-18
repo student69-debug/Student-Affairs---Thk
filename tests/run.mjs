@@ -2110,7 +2110,12 @@ const tests = {
     const src = read('../js/pages.js'), css = read('../css/styles.css');
     assert.match(src, /class="app-grid">\$\{Apps\.all\.map\(\(a\) => `<label class="ag-tile"[^`]*name="app_\$\{a\.id\}"/);
     assert.match(src, /data-ag="1">เปิดทั้งหมด/); assert.match(src, /if \(!shown\('app_' \+ a\.id\)\) return/);
-    assert.match(css, /\.ag-tile:not\(:has\(input:checked\)\)\{opacity/);
+    assert.match(css, /\.ag-tile:not\(\[data-tri\]\):not\(:has\(input:checked\)\)\{opacity/);
+    // many teachers: three-way tiles keep the old field names, so mergeApps reads them unchanged
+    assert.match(src, /<input type="hidden" name="app_\$\{a\.id\}" value="">/); assert.match(src, /NEXT = \{ '': 'on', on: 'off', off: '' \}/);
+    const u = { id: 'x', role: 'teacher', apps: { behavior: false, acad_admin: true } };
+    const a = Pages.mergeApps(u, { app_behavior: 'on', app_nurse: 'off', app_care: '' });
+    assert.equal(a.behavior, undefined); assert.equal(a.nurse, false); assert.equal(a.care, undefined); assert.equal(a.acad_admin, true);
   },
   'earlier terms: only for admin, grade head and inspector, never a later term': () => {
     for (const [role, n] of [['admin', 1], ['grade_head', 1], ['inspector', 1], ['teacher', 0], ['counselor', 0]]) {
