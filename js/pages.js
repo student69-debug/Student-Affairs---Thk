@@ -1542,15 +1542,15 @@
     const people = () => D().users.filter((u) => !['parent', 'pending', 'intern', 'security'].includes(u.role) && (u.status || 'active') === 'active');
     const sw = (k, on, dis) => `<span class="switch"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><span></span></span>`;
     const row = (u) => {
-      const a = u.apps || {}, admin = u.role === 'admin';
+      const a = u.apps || {}, admin = u.role === 'admin', off = !admin && a[appId] === false; // app off for this person: duties + grades locked (owner, 18 Dec 2026)
       const ds = duties.filter((d) => !d[3] || u.role === 'teacher' || a[d[0]] === true); // a switch left on after a role change can still be turned off (M3)
       return `<div class="list-row ap-row" data-u="${esc(u.id)}" style="flex-wrap:wrap">${UI.staffAvatar(u.id, u.name, 'sm')}
         <div class="grow" style="min-width:150px"><div class="t">${esc(u.name || u.email)}</div><div class="s">${esc(ROLES[u.role] || u.role)}${depts.get(u.id) ? ' · กลุ่มสาระ' + esc(depts.get(u.id)) : ''}${u.email ? ' · ' + esc(u.email) : ''}</div></div>
         <label class="ap-sw"><span class="small">${admin ? 'ใช้ได้ทุกแอป' : 'ใช้แอปนี้'}</span>${sw('app', admin || a[appId] !== false, admin)}</label>
-        ${ds.map(([k, t]) => `<label class="ap-sw"><span class="small">${esc(t)}</span>${sw(k, a[k] === true)}</label>`).join('')}
+        ${ds.map(([k, t]) => `<label class="ap-sw"${off ? ' style="opacity:.45"' : ''}><span class="small">${esc(t)}</span>${sw(k, a[k] === true, off)}</label>`).join('')}
         ${ds.filter((d) => d[4] && a[d[0]] === true).map(([k, t, , , gk]) => { const cur = Array.isArray(a[gk]) ? a[gk].map(Number) : [], strict = STRICT(k), all = !Array.isArray(a[gk]);
-          const chips = [1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"><input type="checkbox" data-gk="${gk}" data-g="${g}" ${cur.includes(g) ? 'checked' : ''}> ม.${g}</label>`).join('');
-          return `<div class="chips" style="flex-basis:100%"><span class="small muted">${esc(t)}:</span>${strict ? `<label class="chip-check"><input type="checkbox" data-gall="${gk}" ${all ? 'checked' : ''}> ทุกระดับ</label>` : ''}${chips}${strict
+          const chips = [1, 2, 3, 4, 5, 6].map((g) => `<label class="chip-check"${off ? ' style="opacity:.45"' : ''}><input type="checkbox" data-gk="${gk}" data-g="${g}" ${cur.includes(g) ? 'checked' : ''}${off ? ' disabled' : ''}> ม.${g}</label>`).join('');
+          return `<div class="chips" style="flex-basis:100%"><span class="small muted">${esc(t)}:</span>${strict ? `<label class="chip-check"${off ? ' style="opacity:.45"' : ''}><input type="checkbox" data-gall="${gk}" ${all ? 'checked' : ''}${off ? ' disabled' : ''}> ทุกระดับ</label>` : ''}${chips}${strict
             ? (all ? '' : cur.length ? '' : '<span class="badge b-warning">ยังไม่ได้เลือกระดับ · ยังไม่มีสิทธิ์</span>') : '<span class="small muted">ไม่เลือก = ทุกระดับ</span>'}</div>`; }).join('')}</div>`;
     };
     const roleOpts = Object.entries(ROLES).filter(([k]) => !['pending', 'intern', 'security'].includes(k));
