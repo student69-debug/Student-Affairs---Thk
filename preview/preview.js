@@ -83,6 +83,11 @@
         nextAppt: i === 4 ? '' : day(i - 1), nextTime: '10:00', owner: 'preview@example.com', consent: [], updatedAt: new Date().toISOString(), apptStatus: 'scheduled', apptAfter: 1,
         sessions: [{ no: 1, date: day(-20 + i * 3), notes: ['พูดคุยสร้างสัมพันธภาพ (ข้อความสมมติ)', '', '', ''], check: [] }] }));
     }
+    if (role === 'admin') D.users = D.users.concat([ // made-up centre teachers for ศูนย์ให้คำปรึกษาฯ → สิทธิ์การเข้าถึง
+      { id: 'ct1', name: 'ครูศูนย์ทดลอง หนึ่ง', email: 'ct1@example.com', role: 'teacher', apps: { counsel_staff: true, counsel_grades: [1, 2] } },
+      { id: 'ct2', name: 'ครูศูนย์ทดลอง สอง', email: 'ct2@example.com', role: 'teacher', apps: { counsel_staff: true, counsel_grades: [4] } },
+      { id: 'ct3', name: 'ครูศูนย์ทดลอง สาม', email: 'ct3@example.com', role: 'teacher', apps: { counsel_staff: true } },
+      { id: 'ct4', name: 'ครูทดลอง สี่', email: 'ct4@example.com', role: 'teacher', apps: {} }]);
     if (!D.users.some((u) => u.id === 'u1')) D.users.unshift({ id: 'u1', name: NAME[role], email: 'preview@example.com', role, apps: {} });
     App.render();
   };
