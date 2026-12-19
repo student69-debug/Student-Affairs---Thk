@@ -151,7 +151,9 @@
       ${row('หมวด', esc(nameOf(x)))}${x.category === 'cash' ? row('จำนวนเงิน', x.amount != null ? esc(baht(x.amount)) : '<span class="muted">ยังไม่ได้ใส่</span>') : ''}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
       ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')}${x.finder_id ? ' · ' + esc(x.finder_id) : ''}</span>`)}
       ${row('ครูผู้รับของ', x.received_name ? `${esc(x.received_name)} · ${fmtDate(x.received_at, true)}` : '')}
-      ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')} · ${esc(x.claim_student || '')}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
+      ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')}${x.claim_student ? ' · ' + esc(x.claim_student) : ''}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
+      ${x.claim_kind === 'outsider' ? row('ติดต่อผู้รับคืน', `${UI.telLinks(x.claim_phone || '')} ${x.claim_idcheck ? '<span class="badge b-success">ตรวจบัตรประชาชนแล้ว</span>' : ''}`) : ''}
+      ${row('ผู้รับบอกลักษณะของว่า', x.claim_desc ? esc(x.claim_desc) : '')}
       ${row('ครูผู้คืนของ', x.return_name ? `${esc(x.return_name)} · ${fmtDate(x.return_at, true)}${x.return_note ? ` · ${esc(x.return_note)}` : ''}` : '')}
       ${row('นักเรียนยืนยันรับของ', x.returned_at ? fmtDate(x.returned_at, true) : '')}
       ${row('เหตุผลที่ยกเลิก', esc(x.cancel_note || ''))}</div></div>
@@ -231,29 +233,79 @@
     fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
   }
 
-  // the hand-back (8 Dec 2026: only teachers): student id → their details, a photo, ยืนยันการรับของคืน = finished; the student presses nothing
+  // the hand-back (8 Dec 2026: only teachers; 19 Dec 2026: student | staff | outsider + what the person said the item looks like)
+  const KINDS = [['student', 'นักเรียน', 'graduation-cap'], ['staff', 'ครู / บุคลากร', 'id-card'], ['outsider', 'บุคคลภายนอก', 'user']];
+  const RELATIONS = ['ผู้ปกครอง', 'ศิษย์เก่า', 'ร้านค้า / แม่ค้าในโรงเรียน', 'ผู้มาติดต่อ'];
+  let staffNames = null; // [{id, name}] once per page load
   function handBack(x) {
     let who = null;
     const dlg = dialog({ title: 'บันทึกการรับสิ่งของคืน', submitLabel: 'ยืนยันการรับของคืน', submitClass: 'accent',
       body: `<div class="lf-mini">${UI.thumbImg('lost-photos', x.photo, 'alt=""')}<div><b>${esc(nameOf(x))}</b><div class="muted small">${fmtDate(x.found_date)} · ${esc(x.place)}</div></div></div>
-        <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
-        <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
+        <div class="field"><label>ผู้รับคืนเป็น <span class="req">*</span></label><div class="lf-kinds" role="radiogroup">${KINDS.map(([k, t, ic], i) => `<label class="lf-kind"><input type="radio" name="kind" value="${k}"${i ? '' : ' checked'}>${icon(ic, 'i16')}<span>${t}</span></label>`).join('')}</div></div>
+        <div data-k="student">
+          <div class="field"><label>เลขประจำตัวนักเรียนที่รับคืน <span class="req">*</span></label><input class="input" name="sid" required ${UI.numAttrs('sid')} value="${esc(x.claim_student || '')}"></div>
+          <div id="lf-who" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก</div>
+        </div>
+        <div data-k="staff" hidden>
+          <div class="field"><label>ชื่อครู / บุคลากรที่รับคืน <span class="req">*</span></label><input class="input" name="staff" list="lf-staff-dl" autocomplete="off" placeholder="พิมพ์ชื่อแล้วเลือกจากรายชื่อ"><datalist id="lf-staff-dl"></datalist></div>
+          <div id="lf-staff-who" class="muted small"></div>
+        </div>
+        <div data-k="outsider" hidden>
+          <div class="form-grid">
+            <div class="field"><label>ชื่อ-นามสกุลผู้รับคืน <span class="req">*</span></label><input class="input" name="oname" maxlength="120"></div>
+            <div class="field"><label>เบอร์โทร <span class="req">*</span></label><input class="input" name="ophone" ${UI.numAttrs('phone')}></div>
+          </div>
+          <div class="field"><label>เกี่ยวข้องกับโรงเรียนเป็น <span class="req">*</span></label><input class="input" name="orel" list="lf-rel-dl" maxlength="80" placeholder="เช่น ผู้ปกครอง"><datalist id="lf-rel-dl">${RELATIONS.map((r) => `<option value="${r}">`).join('')}</datalist></div>
+          <label class="check"><input type="checkbox" name="oid"> ตรวจบัตรประชาชนแล้ว (ไม่ต้องจดเลขบัตร) <span class="req">*</span></label>
+        </div>
+        <div class="field"><label>ผู้รับบอกลักษณะของว่า <span class="req" data-desc-req hidden>*</span></label><textarea class="input" name="desc" rows="3" maxlength="500" placeholder="เช่น เคสสีดำ มีสติกเกอร์รูปแมว · ในกระเป๋ามีบัตรนักเรียน"></textarea><div class="muted small">ให้ผู้รับบอกก่อนเห็นของ แล้วเทียบกับของจริง</div></div>
         <div class="field"><label>ถ่ายรูปตอนส่งของคืน <span class="req">*</span></label><input class="input lf-file" type="file" name="photo" accept="image/*" required><div class="muted small">ถ่ายรูปใหม่ หรือเลือกจากคลังรูปภาพก็ได้</div></div>
         <img id="lf-prev" alt="รูปตอนส่งของคืน" hidden class="lf-big">
-        <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="ไม่บังคับ เช่น ตรวจบัตรนักเรียนแล้ว"></div>
-        <div class="notice">${icon('info', 'i16')}<span>ตรวจชื่อและรูปนักเรียนให้ตรง แล้วกด <b>ยืนยันการรับของคืน</b> = เสร็จสิ้น นักเรียนไม่ต้องกดอะไร</span></div>`,
+        <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300" placeholder="ไม่บังคับ"></div>
+        <div class="notice">${icon('info', 'i16')}<span>ตรวจตัวตนผู้รับให้ตรง แล้วกด <b>ยืนยันการรับของคืน</b> = เสร็จสิ้น</span></div>`,
       onSubmit: async (v, form) => {
-        const f = form.querySelector('[name=photo]').files[0];
-        if (!who) { toast('ไม่พบเลขประจำตัวนักเรียนนี้'); return false; }
+        const f = form.querySelector('[name=photo]').files[0], kind = v.kind || 'student', desc = (v.desc || '').trim();
+        const p = { kind, desc, note: (v.note || '').trim() };
+        if (kind === 'student') {
+          if (!who) { toast('ไม่พบเลขประจำตัวนักเรียนนี้'); return false; }
+          p.student_id = who.id;
+        } else if (kind === 'staff') {
+          const s = (staffNames || []).find((y) => y.name === (v.staff || '').trim());
+          if (!s) { toast('เลือกชื่อครู / บุคลากรจากรายชื่อ'); form.querySelector('[name=staff]').focus(); return false; }
+          p.staff_id = s.id;
+        } else {
+          Object.assign(p, { name: (v.oname || '').trim(), phone: UI.numValue('phone', v.ophone || ''), relation: (v.orel || '').trim(), idcheck: !!v.oid });
+          if (p.name.length < 3) { toast('กรอกชื่อ-นามสกุลผู้รับคืน'); return false; }
+          if (!/^0[0-9]{9}$/.test(p.phone)) { toast('กรอกเบอร์โทร 10 หลัก'); return false; }
+          if (!p.relation) { toast('ระบุว่าเกี่ยวข้องกับโรงเรียนอย่างไร'); return false; }
+          if (!p.idcheck) { toast('ตรวจบัตรประชาชนแล้วติ๊กก่อน'); return false; }
+          if (desc.length < 3) { toast('จดลักษณะของที่ผู้รับบอกก่อน'); form.querySelector('[name=desc]').focus(); return false; }
+        }
         if (!f) { toast('ถ่ายรูปตอนส่งของคืนก่อน'); return false; }
-        const path = x.id + `/return-${Date.now().toString(36)}.jpg`;
-        check(await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
-        await act(x.id, 'hand', { student_id: who.id, photo: path, note: (v.note || '').trim() });
-        Store.driveSync('lost-photos', path); // Drive copy, like every picture
+        p.photo = x.id + `/return-${Date.now().toString(36)}.jpg`;
+        check(await Store.sb.storage.from('lost-photos').upload(p.photo, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
+        await act(x.id, 'hand', p);
+        Store.driveSync('lost-photos', p.photo); // Drive copy, like every picture
         toast('คืนของเรียบร้อย · เสร็จสิ้น');
       } });
     const form = dlg.form, box = form.querySelector('#lf-who'), sid = form.querySelector('[name=sid]');
     UI.hydratePhotos(form);
+    const setKind = () => {
+      const k = form.querySelector('[name=kind]:checked').value;
+      form.querySelectorAll('[data-k]').forEach((el) => { el.hidden = el.dataset.k !== k; });
+      sid.required = k === 'student';
+      form.querySelector('[data-desc-req]').hidden = k !== 'outsider';
+      if (k === 'staff' && !staffNames) {
+        const dl = form.querySelector('#lf-staff-dl'), note = form.querySelector('#lf-staff-who');
+        note.textContent = 'กำลังโหลดรายชื่อ…';
+        Store.sb.rpc('lost_staff_names').then(({ data, error }) => {
+          if (error) { note.textContent = error.message; return; }
+          staffNames = data || []; fillStaff(dl); note.textContent = '';
+        });
+      } else if (k === 'staff') fillStaff(form.querySelector('#lf-staff-dl'));
+    };
+    const fillStaff = (dl) => { dl.innerHTML = (staffNames || []).map((y) => `<option value="${esc(y.name)}">`).join(''); };
+    form.querySelectorAll('[name=kind]').forEach((r) => r.addEventListener('change', setKind));
     const look = async () => {
       who = null;
       const v = sid.value.trim();
@@ -283,7 +335,7 @@
       if (!x) return null;
       return { title: `ของหายได้คืน · ${nameOf(x)}`, studentId: x.claim_student || x.finder_id, by: x.return_name || x.received_name,
         rows: [['หมวด', esc(nameOf(x))], ['รายละเอียด', esc(x.detail)], ['วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`], ['สถานที่ที่พบ', esc(x.place)],
-          ['ผู้เก็บได้', `${esc(x.finder_name)} ${esc(x.finder_class)}`], ['ครูผู้รับของ', esc(x.received_name)], ['ผู้รับคืน', `${esc(x.claim_name || '')} ${esc(x.claim_class || '')}`],
+          ['ผู้เก็บได้', `${esc(x.finder_name)} ${esc(x.finder_class)}`], ['ครูผู้รับของ', esc(x.received_name)], ['ผู้รับคืน', `${esc(x.claim_name || '')} ${esc(x.claim_class || '')}`], ['เบอร์ผู้รับคืน', esc(x.claim_phone || '')], ['ผู้รับบอกลักษณะของว่า', esc(x.claim_desc || '')],
           ['ครูผู้คืนของ', esc(x.return_name)], ['สถานะ', esc((STATUS[x.status] || STATUS.submitted)[0])]],
         extra: `${UI.picImg('lost-photos', x.photo, 'style="max-width:48%;max-height:300px" alt="รูปสิ่งของ"')} ${UI.picImg('lost-photos', x.return_photo, 'style="max-width:48%;max-height:300px" alt="รูปตอนคืน"')}`,
         signs: [[x.claim_name || '', 'ผู้รับของคืน'], [x.return_name || '', 'ครูผู้คืนของ'], ['', 'ผู้รับรอง']] };

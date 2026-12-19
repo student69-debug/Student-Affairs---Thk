@@ -1850,7 +1850,9 @@ const tests = {
     const c = P.lostCard();
     assert.ok(!c.includes('data-g="') && !c.includes('data-pic=')); assert.match(c, /data-pv-lf="gallery"[^>]*>.*ดูของที่มีคนเก็บได้ \(1\)/); // 11 Dec 2026: no pictures on the page, only after the button
     assert.match(c, /data-pv-lfa="cancel" data-id="f1"/); assert.ok(!/data-pv-lfa="(unclaim|confirm)"/.test(c)); // 8 Dec 2026: students never claim or confirm; the teacher records the return
-    { const src = read('lost.js'); assert.match(src, /submitLabel: 'ยืนยันการรับของคืน'/); assert.ok(!src.includes('name="close"') && !src.includes("['claims'")); }
+    { const src = read('lost.js'); assert.match(src, /submitLabel: 'ยืนยันการรับของคืน'/);
+      // 19 Dec 2026: student | staff | outsider; outsider needs phone, relation, ID-card tick and the item description; staff picked from lost_staff_names
+      for (const k of ["['student', 'นักเรียน'", "['staff', 'ครู / บุคลากร'", "['outsider', 'บุคคลภายนอก'", "rpc('lost_staff_names')", 'idcheck: !!v.oid', "if (desc.length < 3)"]) assert.ok(src.includes(k), k); assert.ok(!src.includes('name="close"') && !src.includes("['claims'")); }
     assert.ok(!c.includes('<b>ครู</b>') && !c.includes('<img src=x>'));
     const keys = Array.from(P.pvBellItems()).map((i) => i.key);
     assert.ok(keys.includes('lf:o2') && keys.includes('lf:f2') && !keys.includes('lf:f1'));

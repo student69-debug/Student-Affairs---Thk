@@ -1740,3 +1740,11 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
   body.printing-sheet #print-sheet{-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .rp .dc-rp-sec{break-before:page}
 }
+/* ของหายได้คืน hand-back: who takes it back (19 Dec 2026) */
+.lf-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lf-kind{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line,#E3E7EF);border-radius:10px;cursor:pointer;font-weight:500;text-align:center;line-height:1.25}
+.lf-kind input{position:absolute;opacity:0;pointer-events:none}
+.lf-kind:has(input:checked){border-color:var(--navy-700,#111770);background:var(--navy-50,#eef0fb);color:var(--navy-800,#111770)}
+.lf-kind:has(input:focus-visible){outline:2px solid var(--navy-700,#111770);outline-offset:2px}
+[data-k="outsider"] .check{display:flex;gap:8px;align-items:center;min-height:44px;margin:4px 0 8px}
+@media (max-width:640px){.lf-kinds{gap:6px}.lf-kind{flex-direction:column;gap:2px;font-size:13px;padding:6px}}
