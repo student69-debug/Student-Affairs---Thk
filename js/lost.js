@@ -142,7 +142,7 @@
     });
   }
   /* ---------- details + the teacher's steps ---------- */
-  const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูแจ้งเก็บของได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
+  const logTh = { found: 'นักเรียนแจ้งเก็บของได้', found_staff: 'ครูบันทึกของที่เก็บได้', receive: 'ครูรับของ', reject: 'ครูไม่ได้รับของ', cancel: 'นักเรียนยกเลิก', claim: 'นักเรียนขอรับคืน', unclaim: 'นักเรียนยกเลิกคำขอรับคืน',
     hand: 'ครูบันทึกการคืนของ · เสร็จสิ้น', category: 'ครูแก้หมวด', amount: 'ครูบันทึกจำนวนเงิน', close: 'ครูปิดงาน (นักเรียนยืนยันเองไม่ได้)', confirm: 'นักเรียนยืนยันได้รับของคืน' };
   function details(x) {
     const row = (l, v) => (v ? `<div class="lf-row"><span class="muted">${esc(l)}</span><span>${v}</span></div>` : '');
@@ -150,6 +150,8 @@
       <div>${badge(x.status)}
       ${row('หมวด', esc(nameOf(x)))}${x.category === 'cash' ? row('จำนวนเงิน', x.amount != null ? esc(baht(x.amount)) : '<span class="muted">ยังไม่ได้ใส่</span>') : ''}${row('รายละเอียด', esc(x.detail || ''))}${row('วันที่ / เวลาที่พบ', `${fmtDate(x.found_date)} ${esc(hm(x.found_time))}`)}${row('สถานที่ที่พบ', esc(x.place))}
       ${row('ผู้เก็บได้', `${esc(x.finder_name || '')} <span class="muted">${esc(x.finder_class || '')}${x.finder_id ? ' · ' + esc(x.finder_id) : ''}</span>`)}
+      ${x.finder_kind === 'outsider' && x.finder_phone ? row('ติดต่อผู้เก็บได้', UI.telLinks(x.finder_phone)) : ''}
+      ${x.finder_kind && x.finder_kind !== 'staff' && x.by_name ? row('ครูผู้บันทึก', esc(x.by_name)) : ''}
       ${row('ครูผู้รับของ', x.received_name ? `${esc(x.received_name)} · ${fmtDate(x.received_at, true)}` : '')}
       ${row('ผู้ขอรับคืน', x.claim_name ? `${esc(x.claim_name)} <span class="muted">${esc(x.claim_class || '')}${x.claim_student ? ' · ' + esc(x.claim_student) : ''}</span>${x.claim_note ? `<div class="small">"${esc(x.claim_note)}"</div>` : ''}` : '')}
       ${x.claim_kind === 'outsider' ? row('ติดต่อผู้รับคืน', `${UI.telLinks(x.claim_phone || '')} ${x.claim_idcheck ? '<span class="badge b-success">ตรวจบัตรประชาชนแล้ว</span>' : ''}`) : ''}
@@ -207,8 +209,18 @@
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), min = new Date(Date.now() + 7 * 36e5 - 30 * 864e5).toISOString().slice(0, 10);
     const d = new Date(), now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     const keep = staff();
-    const dlg = dialog({ title: 'เก็บของได้ (ครู / บุคลากร)', submitLabel: keep ? 'บันทึก · ขึ้นหน้ารวมรูป' : 'บันทึก · แจ้งห้องปกครอง', submitClass: 'accent',
-      body: `<div class="form-grid">
+    const dlg = dialog({ title: 'เก็บของได้ (บันทึกโดยครู)', submitLabel: keep ? 'บันทึก · ขึ้นหน้ารวมรูป' : 'บันทึก · แจ้งห้องปกครอง', submitClass: 'accent',
+      body: `<div class="field"><label>ผู้เก็บได้ <span class="req">*</span></label><div class="lf-kinds" role="radiogroup">${FKINDS.map(([k, t, ic], i) => `<label class="lf-kind"><input type="radio" name="fkind" value="${k}"${i ? '' : ' checked'}>${icon(ic, 'i16')}<span>${t}</span></label>`).join('')}</div></div>
+        <div data-fk="student" hidden>
+          <div class="field"><label>เลขประจำตัวนักเรียนที่เก็บได้ <span class="req">*</span></label><input class="input" name="fsid" ${UI.numAttrs('sid')}></div>
+          <div id="lf-fwho" class="lf-who muted small">พิมพ์เลขประจำตัว 5 หลัก · นับเข้าแท็บ "นักเรียนทำความดี"</div>
+        </div>
+        <div data-fk="outsider" hidden><div class="form-grid">
+          <div class="field"><label>ชื่อ-นามสกุลผู้เก็บได้ <span class="req">*</span></label><input class="input" name="fname" maxlength="120"></div>
+          <div class="field"><label>เบอร์โทร</label><input class="input" name="fphone" ${UI.numAttrs('phone')} placeholder="ไม่บังคับ"></div>
+          <div class="field full"><label>เกี่ยวข้องกับโรงเรียนเป็น <span class="req">*</span></label><input class="input" name="frel" list="lf-frel-dl" maxlength="80" placeholder="เช่น ผู้ปกครอง"><datalist id="lf-frel-dl">${RELATIONS.map((r) => `<option value="${r}">`).join('')}</datalist></div>
+        </div><div class="muted small">ชื่อและเบอร์ผู้เก็บได้เห็นเฉพาะครู</div></div>
+        <div class="form-grid">
         <div class="field"><label>วันที่เก็บได้ <span class="req">*</span></label><input class="input" type="date" name="found_date" value="${today}" min="${min}" max="${today}" required></div>
         <div class="field"><label>เวลา</label><input class="input" type="time" name="found_time" value="${now}"></div>
         <div class="field"><label>สิ่งของที่เก็บได้ <span class="req">*</span></label><select class="select" name="category" required><option value="" selected disabled>— เลือกหมวดที่เก็บได้ —</option>${catOpts('', false)}</select></div>
@@ -221,20 +233,45 @@
         const f = form.querySelector('[name=photo]').files[0];
         if (!f) { toast('แนบรูปสิ่งของที่เก็บได้ก่อน'); return false; }
         if (!(v.place || '').trim()) { toast('ระบุสถานที่ที่พบของ'); return false; }
+        const kind = v.fkind || 'staff', who = { kind };
+        if (kind === 'student') {
+          who.student_id = (v.fsid || '').trim();
+          if (!/^[0-9]{5}$/.test(who.student_id)) { toast('กรอกเลขประจำตัวนักเรียน 5 หลัก'); form.querySelector('[name=fsid]').focus(); return false; }
+        } else if (kind === 'outsider') {
+          Object.assign(who, { finder_name: (v.fname || '').trim(), phone: UI.numValue('phone', v.fphone || ''), relation: (v.frel || '').trim() });
+          if (who.finder_name.length < 3) { toast('กรอกชื่อ-นามสกุลผู้เก็บได้'); form.querySelector('[name=fname]').focus(); return false; }
+          if (who.phone && !/^0[0-9]{9}$/.test(who.phone)) { toast('เบอร์โทร 10 หลัก ขึ้นต้นด้วย 0'); return false; }
+          if (!who.relation) { toast('ระบุว่าเกี่ยวข้องกับโรงเรียนอย่างไร'); form.querySelector('[name=frel]').focus(); return false; }
+        }
         const id = crypto.randomUUID(), path = `${id}/found-${Date.now().toString(36)}.jpg`;
         check(await Store.sb.storage.from('lost-photos').upload(path, await UI.shrinkImage(f, 1280, 0.85), { contentType: 'image/jpeg' }));
         await Store.sb.storage.from('lost-photos').upload(UI.thumbPath(path), await UI.shrinkImage(f, 400, 0.8), { contentType: 'image/jpeg' }); // small copy for the tiles; a failure keeps the full photo
-        check(await Store.sb.rpc('lost_staff_found', { p: { id, photo: path, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } }));
+        check(await Store.sb.rpc('lost_staff_found', { p: { ...who, id, photo: path, found_date: v.found_date, found_time: v.found_time, category: v.category, place: v.place.trim(), detail: (v.detail || '').trim() } }));
         Store.driveSync('lost-photos', path); // Drive copy, like every picture
         await load(); if (window.Bell) Bell.update(); App.render();
         toast(keep ? 'บันทึกแล้ว · ของขึ้นหน้ารวมรูป แจ้งนักเรียนแล้ว' : 'บันทึกแล้ว · นำของไปส่งที่ห้องปกครอง');
       } });
     const fl = dlg.form.querySelector('[name=photo]'), im = dlg.form.querySelector('#lf-prev');
     fl.addEventListener('change', () => { if (im.src) URL.revokeObjectURL(im.src); const f = fl.files[0]; im.hidden = !f; if (f) im.src = URL.createObjectURL(f); });
+    const form = dlg.form, fbox = form.querySelector('#lf-fwho'), fsid = form.querySelector('[name=fsid]');
+    form.querySelectorAll('[name=fkind]').forEach((r) => r.addEventListener('change', () => {
+      const k = form.querySelector('[name=fkind]:checked').value;
+      form.querySelectorAll('[data-fk]').forEach((el) => { el.hidden = el.dataset.fk !== k; });
+    }));
+    // ห้องปกครอง staff see the student card; other teachers get the check on save (lost_student answers null for them)
+    fsid.addEventListener('input', async () => {
+      const v = fsid.value.trim();
+      if (!/^[0-9]{5}$/.test(v)) { fbox.textContent = 'พิมพ์เลขประจำตัว 5 หลัก · นับเข้าแท็บ "นักเรียนทำความดี"'; return; }
+      if (!keep) { fbox.textContent = 'ระบบตรวจรหัสตอนบันทึก'; return; }
+      const { data: s } = await Store.sb.rpc('lost_student', { p_sid: v });
+      if (fsid.value.trim() !== v) return;
+      fbox.innerHTML = s ? `<b>${esc(s.name)}</b> · ม.${esc(s.grade)}/${esc(s.room)} เลขที่ ${esc(s.no ?? '')}` : '<span class="badge b-danger">ไม่พบเลขประจำตัวนี้</span>';
+    });
   }
 
   // the hand-back (8 Dec 2026: only teachers; 19 Dec 2026: student | staff | outsider + what the person said the item looks like)
   const KINDS = [['student', 'นักเรียน', 'graduation-cap'], ['staff', 'ครู / บุคลากร', 'id-card'], ['outsider', 'บุคคลภายนอก', 'user']];
+  const FKINDS = [['staff', 'ครู / บุคลากร (ฉันเอง)', 'id-card'], ['student', 'นักเรียน', 'graduation-cap'], ['outsider', 'บุคคลภายนอก', 'user']];
   const RELATIONS = ['ผู้ปกครอง', 'ศิษย์เก่า', 'ร้านค้า / แม่ค้าในโรงเรียน', 'ผู้มาติดต่อ'];
   let staffNames = null; // [{id, name}] once per page load
   function handBack(x) {

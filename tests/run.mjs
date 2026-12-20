@@ -1890,7 +1890,12 @@ const tests = {
     assert.match(pg.actions, /id="lf-new"/); assert.match(pg.html, /ของที่ฉันแจ้งเก็บได้/); assert.match(pg.html, /data-lf="m1"/);
     assert.ok(!pg.html.includes('<i>ห้อง 101</i>')); assert.ok(!pg.html.includes('tabs'));
     const d = T.details(mine);
-    assert.ok(!d.includes('null')); assert.match(d, /ครู \/ บุคลากร/); assert.match(d, /ครูแจ้งเก็บของได้/);
+    assert.ok(!d.includes('null')); assert.match(d, /ครู \/ บุคลากร/); assert.match(d, /ครูบันทึกของที่เก็บได้/);
+    // 20 Dec 2026: a teacher files for an outsider: phone shown to staff (tap to call), name escaped, filer named
+    const out = T.details({ ...mine, finder_kind: 'outsider', finder_name: '<b>สมศรี</b>', finder_class: 'บุคคลภายนอก · แม่ค้า', finder_phone: '0812345678', by_name: 'ครูสมมติ' });
+    assert.ok(!out.includes('<b>สมศรี</b>')); assert.match(out, /ติดต่อผู้เก็บได้/); assert.match(out, /tel:0812345678/); assert.match(out, /ครูผู้บันทึก/);
+    assert.ok(!T.details(mine).includes('ติดต่อผู้เก็บได้'));
+    assert.ok(read('lost.js').includes("{ ...who, id, photo: path,"));
     Store.profile = { id: 'i', role: 'inspector', name: 'x', apps: {} };
     assert.match(a.page({}).actions, /id="lf-new"/);
   },
