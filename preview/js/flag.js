@@ -10,10 +10,11 @@
   const ST = { present: ['มา', 'green'], absent: ['ไม่มา', 'red'], leave: ['ลา', 'amber'], official: ['ไปราชการ', 'blue'] };
   const ORDER = ['present', 'absent', 'official', 'leave'];
   const RANK = { absent: 0, leave: 1, official: 2, present: 3 }; // day list: people not present first
-  const DOW = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+  const DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']; // calendar columns Sunday first (user, 21 Dec 2026)
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); // Bangkok
   const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-  const dow = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday
+  const dow = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday (weekday rules: < 5 = Mon–Fri)
+  const col = (d) => new Date(d + 'T00:00:00Z').getUTCDay(); // 0 = Sunday (calendar layout)
   const thDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const thMonth = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const me = () => (Store.user() || {}).id;
@@ -257,7 +258,7 @@
       from = at.slice(0, 7) + '-01'; to = addDays(addDays(from, 32).slice(0, 7) + '-01', -1); title = thMonth(from);
       step = (n) => { const t = new Date(from + 'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + n); return t.toISOString().slice(0, 10); };
     }
-    else if (view === 'w') { from = addDays(at, -dow(at)); to = addDays(from, 6); step = (n) => addDays(from, 7 * n); title = `${thDate(from)} – ${thDate(to)}`; }
+    else if (view === 'w') { from = addDays(at, -col(at)); to = addDays(from, 6); step = (n) => addDays(from, 7 * n); title = `${thDate(from)} – ${thDate(to)}`; }
     else { from = to = at; step = (n) => addDays(at, n); title = thDate(at); }
     const days = []; for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
     const href = (o) => Apps.hashOf(base, { tab: 'summary', g, v: view, d: at, ...o });
@@ -276,9 +277,9 @@
         : `<div class="card"><div class="card-body">${sumBar(counts(es))}${entryTables(es)}
           <p class="muted small">${byLine(at, g)}</p></div></div>`;
     } else if (view === 'w') {
-      body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[dow(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;
+      body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[col(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;
     } else {
-      const pad = dow(from);
+      const pad = col(from);
       body = `<div class="card"><div class="card-body"><div class="fg-cal">${DOW.map((x) => `<div class="fg-dow">${x}</div>`).join('')}${'<div></div>'.repeat(pad)}${days.map((d) => cell(d, g)).join('')}</div></div></div>`;
     }
     return `<div class="toolbar fg-bar no-print">
@@ -396,7 +397,7 @@
   }
   const monthsOf = (q) => {
     const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
-    const w0 = addDays(at, -dow(at));
+    const w0 = addDays(at, -col(at));
     return [at.slice(0, 7), w0.slice(0, 7), addDays(w0, 6).slice(0, 7)];
   };
 
@@ -438,6 +439,6 @@
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow } };
+  window.FlagApp = { show, forMe, loadToday, _test: { setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col } };
   Apps.all.push(app);
 })();

@@ -1337,6 +1337,8 @@ const tests = {
     const d = F.summaryHtml({ d: '2026-12-07', v: 'd' }, 2);
     assert.doesNotMatch(d, /ครู <b>/); assert.match(d, /ครู &lt;b&gt;/); assert.match(d, /ที่ปรึกษา ม\.2\/&lt;i&gt;3/, 'homeroom shown, escaped');
     assert.equal(F.dow('2026-12-07'), 0, '7 Dec 2026 is a Monday');
+    assert.equal(F.col('2026-12-06'), 0, 'calendar columns start on Sunday (user, 21 Dec 2026)');
+    assert.equal(F.col('2026-12-07'), 1);
     // report (11 Dec 2026): per-person totals, holidays, names escaped
     const R = F.reportData('2026-12-07', '2026-12-11', 2);
     assert.equal(R.done.length, 1); assert.equal(R.people.length, 4); assert.equal(R.people.find((p) => p.n === 'ครู <b>').absent, 1);
