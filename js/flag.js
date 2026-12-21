@@ -240,7 +240,12 @@
     const body = !es.length ? empty(holiday(day, grade) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(es))}
       ${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}
       <p class="muted small">${byLine(day, grade)}</p>`;
-    dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    // edit from here (user, 21 Dec 2026): admin / head of the grade, same 60-day limit as flag_save
+    const canEdit = !Store.readOnly() && writeGrades().includes(Number(grade)) && day <= today() && day >= addDays(today(), -60);
+    dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body,
+      footer: `<button type="button" class="btn ghost" data-close>ปิด</button>${canEdit ? `<button type="button" class="btn primary" data-fg-edit>${icon('pencil', 'i16')}${es.length ? 'แก้ไขการเช็คชื่อ' : 'เพิ่มเช็คชื่อ'}</button>` : ''}` });
+    const ed = document.querySelector('#dialog-root [data-fg-edit]');
+    if (ed) ed.addEventListener('click', () => { document.querySelector('#dialog-root [data-close]').click(); location.hash = Apps.hashOf(base, { tab: 'check', d: day, g: grade }); });
   }
   const cell = (d, g, big) => {
     const s = myStatus(d, g), wk = dow(d) > 4, fut = d > today();
