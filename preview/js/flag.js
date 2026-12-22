@@ -23,8 +23,9 @@
   const winOpen = () => dow(today()) < 5 && hm() >= '08:00' && hm() <= '08:55';
   const closed = (d) => d < today() || (d === today() && hm() > '08:55');
   const openDays = new Set(); // days any grade checked (rpc flag_days: dates only)
-  // user, 16 Dec 2026: on a grade's calendar a closed weekday that GRADE did not check = holiday (g given); without g = no grade checked
-  const holiday = (d, g) => dow(d) < 5 && closed(d) && (g ? !checks.some((c) => c.day === d && String(c.grade) === String(g)) : !openDays.has(d) && !checks.some((c) => c.day === d));
+  // user, 22 Dec 2026 (back to the 11 Dec rule): a closed weekday NO grade checked = school holiday; any grade checked = working day
+  // (a grade that did not check that day shows ไม่ได้บันทึก). g is ignored on purpose; callers still pass it.
+  const holiday = (d) => dow(d) < 5 && closed(d) && !openDays.has(d) && !checks.some((c) => c.day === d);
 
   let checks = [];            // rows the person may read (RLS), of the loaded months
   const loadedMonths = new Set();
@@ -139,7 +140,7 @@
     const n = counts(f.rows.filter((r) => inPart(r, f.part)).map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ${hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${saved ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by[f.part] || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · ไม่ส่งแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ระดับนี้ไม่ได้เช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
+      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · ไม่ส่งแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
       ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' : ''}
       ${sumBar(n, 'fg-live')}
       ${partsHtml()}
@@ -237,7 +238,7 @@
   const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} บันทึกโดย ${esc(c.by_name || '')}`).join(' · ');
   function dayDialog(day, grade) {
     const es = dayEntries(day, grade);
-    const body = !es.length ? empty(holiday(day, grade) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(es))}
+    const body = !es.length ? empty(holiday(day, grade) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(es))}
       ${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}
       <p class="muted small">${byLine(day, grade)}</p>`;
     // edit from here (user, 21 Dec 2026): admin / head of the grade, same 60-day limit as flag_save
@@ -271,14 +272,14 @@
     // totals of the range: own status counts + weekdays with no check
     const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
     days.forEach((d) => { const s = myStatus(d, g); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d, g)) none++; });
-    const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-hol"></i>วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
+    const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-hol"></i>วันหยุด (ไม่มีระดับใดเช็คชื่อ)</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
     // "วันทำการที่ยังไม่บันทึก" only for heads / admins (user, 11 Dec 2026: not on the homeroom teacher's page)
     const stats = `<div class="grid ${writer() ? 'g5' : 'g4'}">${ORDER.map((k) => Apps.stat(k === 'present' ? 'check' : k === 'absent' ? 'x' : k === 'leave' ? 'calendar-off' : 'briefcase', ST[k][0], tot[k], 'วัน', ST[k][1] === 'blue' ? '' : ST[k][1], 'ของคุณในช่วงนี้')).join('')}
       ${writer() ? Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับนี้ในช่วงนี้') : ''}</div>`;
     let body;
     if (view === 'd') {
       const es = dayEntries(at, g);
-      body = !es.length ? `<div class="card">${empty(holiday(at, g) ? 'วันหยุด (ระดับนี้ไม่ได้เช็คชื่อ)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
+      body = !es.length ? `<div class="card">${empty(holiday(at, g) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
         : `<div class="card"><div class="card-body">${sumBar(counts(es))}${entryTables(es)}
           <p class="muted small">${byLine(at, g)}</p></div></div>`;
     } else if (view === 'w') {
