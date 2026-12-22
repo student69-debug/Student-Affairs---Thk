@@ -1748,3 +1748,4 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .lf-kind:has(input:focus-visible){outline:2px solid var(--navy-700,#111770);outline-offset:2px}
 [data-k="outsider"] .check{display:flex;gap:8px;align-items:center;min-height:44px;margin:4px 0 8px}
 @media (max-width:640px){.lf-kinds{gap:6px}.lf-kind{flex-direction:column;gap:2px;font-size:13px;padding:6px}}
+.fg-gh{margin:18px 0 4px;font-size:16px;padding-top:10px;border-top:1px solid var(--line,#E3E7EF)}

@@ -235,28 +235,41 @@
   }
   // own status of a day: in this grade's row or the heads' row
   function myStatus(d, g) { const e = dayEntries(d, g).find((x) => x.u && x.u === me()); return e ? e.s : find(d, g) ? 'notme' : 'none'; }
-  const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} บันทึกโดย ${esc(c.by_name || '')}`).join(' · ');
-  function dayDialog(day, grade) {
-    const es = dayEntries(day, grade);
-    const body = !es.length ? empty(holiday(day, grade) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x') : `${sumBar(counts(es))}
-      ${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}
-      <p class="muted small">${byLine(day, grade)}</p>`;
-    // edit from here (user, 21 Dec 2026): admin / head of the grade, same 60-day limit as flag_save
-    const canEdit = !Store.readOnly() && writeGrades().includes(Number(grade)) && day <= today() && day >= addDays(today(), -60);
-    dialog({ title: `หน้าเสาธง ม.${grade} · ${thDate(day)}`, size: 'lg', body,
-      footer: `<button type="button" class="btn ghost" data-close>ปิด</button>${canEdit ? `<button type="button" class="btn primary" data-fg-edit>${icon('pencil', 'i16')}${es.length ? 'แก้ไขการเช็คชื่อ' : 'เพิ่มเช็คชื่อ'}</button>` : ''}` });
-    const ed = document.querySelector('#dialog-root [data-fg-edit]');
-    if (ed) ed.addEventListener('click', () => { document.querySelector('#dialog-root [data-close]').click(); location.hash = Apps.hashOf(base, { tab: 'check', d: day, g: grade }); });
+  // central calendar (user, 22 Dec 2026: no grade picker on the summary): own status in any grade row / the heads row,
+  // else 'notme' when any grade checked that day (= working day), else 'none'
+  function myStatusAll(d) {
+    for (const g of viewGrades()) { const s = myStatus(d, g); if (s !== 'none' && s !== 'notme') return s; }
+    return openDays.has(d) || checks.some((c) => c.day === d) ? 'notme' : 'none';
   }
-  const cell = (d, g, big) => {
-    const s = myStatus(d, g), wk = dow(d) > 4, fut = d > today();
-    const hol = s === 'none' && holiday(d, g);
+  const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} บันทึกโดย ${esc(c.by_name || '')}`).join(' · ');
+  // one day, every grade the person sees: heads once, then each grade that checked; edit buttons per grade (admin / heads, 60 days)
+  function dayBody(day, edit) {
+    const gs = viewGrades(), heads = headsOf(day, gs);
+    const canEdit = edit && !Store.readOnly() && day <= today() && day >= addDays(today(), -60);
+    const eb = canEdit ? writeGrades().filter((g) => gs.includes(g)).map((g) => `<button type="button" class="btn ${find(day, g) ? 'blue' : 'ghost'}" data-fg-edit="${g}">${icon('pencil', 'i16')}${find(day, g) ? 'แก้ไข' : 'เพิ่มเช็คชื่อ'} ม.${g}</button>`).join('') : '';
+    const parts = gs.filter((g) => find(day, g)).map((g) => { const es = teachOf(find(day, g));
+      return `<h3 class="fg-gh">ม.${g} <span class="muted small">${es.length} คน · มา ${pct(counts(es))}%</span></h3>${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}<p class="muted small">${byLine(day, g).split(' · ')[0] || ''}</p>`; }).join('');
+    const hp = heads.length ? `${entryTables(heads.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}${find(day, HG) ? `<p class="muted small">หัวหน้าระดับ บันทึกโดย ${esc(find(day, HG).by_name || '')}</p>` : ''}` : '';
+    const all = [...heads, ...gs.flatMap((g) => teachOf(find(day, g)))];
+    const missing = gs.filter((g) => !find(day, g));
+    return `${eb ? `<div class="fg-rep no-print">${eb}</div>` : ''}${!all.length ? empty(holiday(day) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x')
+      : `${sumBar(counts(all))}${hp}${parts}${missing.length && !holiday(day) && closed(day) ? `<p class="muted small">ไม่ได้บันทึก: ${missing.map((g) => 'ม.' + g).join(' ')}</p>` : ''}`}`;
+  }
+  const bindEdit = (root, day, close) => root.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => { if (close) close(); location.hash = Apps.hashOf(base, { tab: 'check', d: day, g: b.dataset.fgEdit }); }));
+  function dayDialog(day) {
+    // <div> wrapper: a table scroll box directly in the flex dialog body shrinks to nothing
+    const d = dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: `<div>${dayBody(day, true)}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    bindEdit(document.getElementById('dialog-root'), day, () => d.close());
+  }
+  const cell = (d, big) => {
+    const s = myStatusAll(d), wk = dow(d) > 4, fut = d > today();
+    const hol = s === 'none' && holiday(d);
     const cls = s === 'none' ? (wk ? 'fg-wk' : hol ? 'fg-hol' : 'fg-none') : s === 'notme' ? 'fg-rec' : 'fg-' + s;
     const lbl = s === 'none' ? (fut || wk ? '' : hol ? 'วันหยุด' : closed(d) ? 'ไม่ได้บันทึก' : 'ยังไม่บันทึก') : s === 'notme' ? 'บันทึกแล้ว' : ST[s][0];
     return `<button type="button" class="fg-day ${cls}${d === today() ? ' fg-today' : ''}" data-fg-day="${d}" ${fut ? 'disabled' : ''} aria-label="${esc(thDate(d))} ${lbl}">
       <span class="fg-dn">${Number(d.slice(8))}</span>${big || lbl ? `<span class="fg-dl">${lbl}</span>` : ''}</button>`;
   };
-  function summaryHtml(q, g) {
+  function summaryHtml(q) {
     const view = ['d', 'w', 'm'].includes(q.v) ? q.v : q.d && !q.v ? 'd' : 'm';
     const at = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today();
     let from, to, step, title;
@@ -267,29 +280,28 @@
     else if (view === 'w') { from = addDays(at, -col(at)); to = addDays(from, 6); step = (n) => addDays(from, 7 * n); title = `${thDate(from)} – ${thDate(to)}`; }
     else { from = to = at; step = (n) => addDays(at, n); title = thDate(at); }
     const days = []; for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
-    const href = (o) => Apps.hashOf(base, { tab: 'summary', g, v: view, d: at, ...o });
-    lastRange = { from, to, g };
+    const href = (o) => Apps.hashOf(base, { tab: 'summary', v: view, d: at, ...o });
+    lastRange = { from, to, g: 'all' };
     // totals of the range: own status counts + weekdays with no check
     const tot = { present: 0, absent: 0, leave: 0, official: 0 }; let none = 0;
-    days.forEach((d) => { const s = myStatus(d, g); if (s in tot) tot[s]++; else if (s === 'none' && dow(d) < 5 && d <= today() && !holiday(d, g)) none++; });
+    // writers: working days in the range where one of their grades did not check
+    days.forEach((d) => { const s = myStatusAll(d); if (s in tot) tot[s]++;
+      if (dow(d) < 5 && closed(d) && !holiday(d) && writeGrades().some((x) => !find(d, x))) none++; });
     const legend = `<div class="fg-legend">${ORDER.map((k) => `<span><i class="fg-sw fg-${k}"></i>${ST[k][0]}</span>`).join('')}<span><i class="fg-sw fg-hol"></i>วันหยุด (ไม่มีระดับใดเช็คชื่อ)</span><span><i class="fg-sw fg-rec"></i>บันทึกแล้ว (ไม่มีชื่อคุณ)</span></div>`;
     // "วันทำการที่ยังไม่บันทึก" only for heads / admins (user, 11 Dec 2026: not on the homeroom teacher's page)
     const stats = `<div class="grid ${writer() ? 'g5' : 'g4'}">${ORDER.map((k) => Apps.stat(k === 'present' ? 'check' : k === 'absent' ? 'x' : k === 'leave' ? 'calendar-off' : 'briefcase', ST[k][0], tot[k], 'วัน', ST[k][1] === 'blue' ? '' : ST[k][1], 'ของคุณในช่วงนี้')).join('')}
-      ${writer() ? Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับนี้ในช่วงนี้') : ''}</div>`;
+      ${writer() ? Apps.stat('calendar-x', 'วันทำการที่ยังไม่บันทึก', none, 'วัน', '', 'ระดับที่ดูแล (บางระดับยังไม่บันทึก)') : ''}</div>`;
     let body;
     if (view === 'd') {
-      const es = dayEntries(at, g);
-      body = !es.length ? `<div class="card">${empty(holiday(at, g) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'ยังไม่มีการบันทึกของ ม.' + g, 'calendar-x')}</div>`
-        : `<div class="card"><div class="card-body">${sumBar(counts(es))}${entryTables(es)}
-          <p class="muted small">${byLine(at, g)}</p></div></div>`;
+      body = `<div class="card"><div class="card-body">${dayBody(at, true)}</div></div>`;
     } else if (view === 'w') {
-      body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[col(d)]}</div>${cell(d, g, true)}</div>`).join('')}</div></div></div>`;
+      body = `<div class="card"><div class="card-body"><div class="fg-week">${days.map((d) => `<div><div class="fg-dow">${DOW[col(d)]}</div>${cell(d, true)}</div>`).join('')}</div></div></div>`;
     } else {
       const pad = col(from);
-      body = `<div class="card"><div class="card-body"><div class="fg-cal">${DOW.map((x) => `<div class="fg-dow">${x}</div>`).join('')}${'<div></div>'.repeat(pad)}${days.map((d) => cell(d, g)).join('')}</div></div></div>`;
+      body = `<div class="card"><div class="card-body"><div class="fg-cal">${DOW.map((x) => `<div class="fg-dow">${x}</div>`).join('')}${'<div></div>'.repeat(pad)}${days.map((d) => cell(d)).join('')}</div></div></div>`;
     }
     return `<div class="toolbar fg-bar no-print">
-        ${viewGrades().length > 1 ? `<select class="input" id="fg-g" aria-label="ระดับชั้น">${viewGrades().map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select>` : `<b>ม.${g}</b>`}
+        <b>${viewGrades().length === 6 ? 'ทั้งโรงเรียน' : viewGrades().map((x) => 'ม.' + x).join(' ')}</b>
         <div class="fg-views">${[['d', 'รายวัน'], ['w', 'รายสัปดาห์'], ['m', 'รายเดือน']].map(([k, l]) => `<a class="btn ${k === view ? 'primary' : 'ghost'} sm" href="${href({ v: k })}">${l}</a>`).join('')}</div>
         <div class="fg-nav"><a class="btn ghost sm" href="${href({ d: step(-1) })}" aria-label="ก่อนหน้า">${icon('chevron-left', 'i16')}</a><span class="fg-title">${esc(title)}</span><a class="btn ghost sm" href="${href({ d: step(1) })}" aria-label="ถัดไป">${icon('chevron-right', 'i16')}</a>
         <a class="btn ghost sm" href="${href({ d: today() })}">วันนี้</a></div>
@@ -432,19 +444,18 @@
             const cg = root.querySelector('#fg-cg'); if (cg) cg.addEventListener('change', go);
           } };
       }
-      const gs = viewGrades(), g = gs.includes(Number(q.g)) ? Number(q.g) : gs[0] || 1;
       const p = need(monthsOf(q)); if (p) return loading(p);
-      return { title: this.name, html: tabsBar(tabs, tab) + summaryHtml(q, g),
+      return { title: this.name, html: tabsBar(tabs, tab) + summaryHtml(q),
         after: () => {
           const root = document.getElementById('content');
-          const sel = root.querySelector('#fg-g'); if (sel) sel.addEventListener('change', () => { location.hash = Apps.hashOf(base, { ...q, tab: 'summary', g: sel.value }); });
-          root.querySelectorAll('[data-fg-day]').forEach((b) => b.addEventListener('click', () => dayDialog(b.dataset.fgDay, g)));
+          root.querySelectorAll('[data-fg-day]').forEach((b) => b.addEventListener('click', () => dayDialog(b.dataset.fgDay)));
+          bindEdit(root, /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : today());
           const pr = root.querySelector('[data-fg-print]'), xl = root.querySelector('[data-fg-xlsx]');
           if (pr) pr.addEventListener('click', () => reportDialog('print'));
           if (xl) xl.addEventListener('click', () => reportDialog('xlsx'));
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col } };
+  window.FlagApp = { show, forMe, loadToday, _test: { setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
   Apps.all.push(app);
 })();

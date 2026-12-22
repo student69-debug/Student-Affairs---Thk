@@ -1376,7 +1376,8 @@ const tests = {
     F.openDays.add('2026-12-09');
     assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
     const h2 = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
-    assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-none[^"]*" data-fg-day="2026-12-09"/, 'another grade checked, this one did not = not recorded (22 Dec 2026)'); assert.match(h2, /ไม่ได้บันทึก/); assert.ok(!F.holiday('2026-12-07', 2) && !F.holiday('2026-12-07', 1));
+    assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-rec[^"]*" data-fg-day="2026-12-09"/, 'central calendar: another grade checked = working day (22 Dec 2026)'); assert.doesNotMatch(h2, /id="fg-g"/, 'no grade picker on the summary');
+    assert.equal(F.myStatusAll('2026-12-07'), 'absent'); assert.equal(F.myStatusAll('2026-12-09'), 'notme'); assert.equal(F.myStatusAll('2026-12-08'), 'none'); assert.ok(!F.holiday('2026-12-07', 2) && !F.holiday('2026-12-07', 1));
     Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
     // the bell: a grade head's own grades with no check today, weekdays only, never for admins / teachers
     const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), wk = F.dow(td) < 5;
