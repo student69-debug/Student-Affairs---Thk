@@ -1749,3 +1749,12 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 [data-k="outsider"] .check{display:flex;gap:8px;align-items:center;min-height:44px;margin:4px 0 8px}
 @media (max-width:640px){.lf-kinds{gap:6px}.lf-kind{flex-direction:column;gap:2px;font-size:13px;padding:6px}}
 .fg-gh{margin:18px 0 4px;font-size:16px;padding-top:10px;border-top:1px solid var(--line,#E3E7EF)}
+
+/* flag day window: one editable table per grade (22 Dec 2026) */
+.fg-sec{border:1px solid var(--line,#E3E7EF);border-radius:12px;margin:10px 0;padding:0 12px;background:#fff}
+.fg-sec>summary{cursor:pointer;padding:10px 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-height:44px}
+.fg-sec[open]>summary{border-bottom:1px solid var(--line,#E3E7EF);margin-bottom:10px}
+.fg-sec .fg-sst{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.fg-sec .fg-list{margin:10px 0 12px}
+.fg-dlg .fg-sum{position:static}
+.fg-sec .fg-tools .btn{white-space:normal;min-height:44px;height:auto}

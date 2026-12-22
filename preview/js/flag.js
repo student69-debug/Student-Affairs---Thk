@@ -90,10 +90,9 @@
 
   // ---- grade head: check one grade on one day ----
   let form = null; // { day, grade, rows: [{u, n, s, note, head}], seen }
-  // the form is drawn on the check tab, or inside the day window (user, 22 Dec 2026: "ทำบนหน้านี้ได้เลย"); host = that window
-  let host = null;
-  const redraw = () => { if (host && host.live()) host.draw(); else { host = null; App.render(); } }; // a closed window never swallows a redraw
-  async function openForm(day, grade, part = 'teach') {
+  const redraw = () => App.render();
+  async function openForm(day, grade, part = 'teach') { form = await build(day, grade, part); }
+  async function build(day, grade, part = 'teach') {
     for (const g of [grade, HG]) if (!rosters.has(g)) rosters.set(g, check(await Store.sb.rpc('flag_roster', { p_grade: g })) || []);
     await loadMonth(day.slice(0, 7));
     const old = find(day, grade), oldH = find(day, HG), roster = rosters.get(grade), rosterH = rosters.get(HG);
@@ -114,7 +113,7 @@
     const hrows = hs.map((e) => ({ u: e.u || null, n: e.n, s: e.s, note: e.note || '' }));
     rosterH.forEach((p) => { if (!hrows.some((r) => r.u === p.u)) hrows.push({ u: p.u, n: p.n, s: '', note: '' }); });
     hrows.forEach((r) => { const p = rosterH.find((x) => x.u && x.u === r.u) || {}; r.head = true; r.room = p.r || ''; });
-    form = { day, grade, rows: rows.concat(hrows), seen: { teach: old ? old.updated_at : null, head: oldH ? oldH.updated_at : null },
+    return { day, grade, rows: rows.concat(hrows), seen: { teach: old ? old.updated_at : null, head: oldH ? oldH.updated_at : null },
       old: { teach: !!old, head: !!oldH }, by: { teach: old ? old.by_name : '', head: oldH ? oldH.by_name : '' }, hist: [], part }; // hist: undo steps, gone with the form
   }
   // undo (user, 15 Dec 2026): a step = copy of the rows (plain fields) before a tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove a name; max 20
@@ -204,7 +203,7 @@
       if (window.Bell) Bell.update();
       await openForm(form.day, form.grade, part);
       toast(`บันทึกเช็คชื่อ ${what} แล้ว`, 'success');
-      if (host && host.live()) { App.render(); host.saved(); } else { host = null; App.render(); }
+      App.render();
     } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
   }
   function settingsHtml() {
@@ -258,28 +257,90 @@
     return `${eb ? `<div class="fg-rep no-print">${eb}</div>` : ''}${!all.length ? empty(holiday(day) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x')
       : `${sumBar(counts(all))}${hp}${parts}${missing.length && !holiday(day) && closed(day) ? `<p class="muted small">ไม่ได้บันทึก: ${missing.map((g) => 'ม.' + g).join(' ')}</p>` : ''}`}`;
   }
-  const bindEdit = (root, day, close) => root.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => { if (close) close(); location.hash = Apps.hashOf(base, { tab: 'check', d: day, g: b.dataset.fgEdit }); }));
+  // day view on the page: the edit buttons open the day window, every table editable there (22 Dec 2026, no jump to the check tab)
+  const bindEdit = (root, day) => root.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => dayDialog(day)));
+  // the day window edits in place (user, 22 Dec 2026: "ทุกแท็บเมื่อกดแล้วก็สามารถแก้ในหน้านี้ได้เลย"): heads + every grade the person
+  // may write, status buttons + note on each row, one save per table (flag_save needs every row of a table to have a status)
+  async function editSecs(day) {
+    const gs = writeGrades().filter((g) => viewGrades().includes(g)), built = [];
+    for (const g of gs) built.push(await build(day, g));
+    if (!built.length) return [];
+    const sec = (key, f, head) => ({ key, grade: head ? HG : f.grade, rows: f.rows.filter((r) => !!r.head === head).map((r) => ({ ...r })),
+      seen: f.seen[head ? 'head' : 'teach'], old: f.old[head ? 'head' : 'teach'], by: f.by[head ? 'head' : 'teach'], dirty: false });
+    return [sec('head', built[0], true), ...built.map((f) => sec(String(f.grade), f, false))];
+  }
+  const secTitle = (s) => (s.key === 'head' ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + s.grade);
+  const secState = (s) => { const n = counts(s.rows.map((r) => ({ s: r.s || 'none' })));
+    return `${s.dirty ? '<span class="badge b-warning">ยังไม่บันทึกการแก้ไข</span>' : s.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(s.by || '')}</span>` : '<span class="badge b-neutral">ยังไม่ได้เช็ค</span>'}
+      <span class="muted small">${s.rows.length} คน · มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave}${n.none ? ` · ยังไม่เลือก ${n.none}` : ''}</span>`; };
+  function secHtml(s, k) {
+    return `<details class="fg-sec" data-k="${k}" ${s.open ? 'open' : ''}><summary><b>${secTitle(s)}</b> <span class="fg-sst">${secState(s)}</span></summary>
+      ${s.rows.length ? `<div class="fg-tools"><button type="button" class="btn green" data-ea>${icon('check-check', 'i16')}ทุกคนมา</button>
+        <button type="button" class="btn primary" data-es>${icon('save', 'i16')}บันทึกตารางนี้</button>
+        <span class="muted small">กดสถานะที่เลือกไว้ซ้ำเพื่อยกเลิก</span></div>
+      <div class="fg-list">${s.rows.map((r, i) => `<div class="fg-row" data-i="${i}">
+        <div class="fg-name">${esc(r.n)}${!r.u ? ' <span class="badge b-neutral">เพิ่มเอง</span>' : ''}${r.room ? `<div class="fg-room">${icon('door-open', 'i16')}ที่ปรึกษา ${esc(r.room)}</div>` : ''}</div>
+        <div class="fg-seg" role="radiogroup" aria-label="สถานะของ ${esc(r.n)}">${ORDER.map((x) => `<button type="button" class="fg-b fg-${x}${r.s === x ? ' on' : ''}" data-s="${x}" aria-pressed="${r.s === x}">${ST[x][0]}</button>`).join('')}</div>
+        <input class="input fg-note" maxlength="200" placeholder="หมายเหตุ" value="${esc(r.note)}" aria-label="หมายเหตุของ ${esc(r.n)}"></div>`).join('')}</div>`
+        : empty('ยังไม่มีรายชื่อ · เพิ่มชื่อครูเองได้ที่แท็บ เช็คชื่อครู', 'users')}</details>`;
+  }
+  async function saveSec(day, s, btn) {
+    const left = s.rows.filter((r) => !r.s);
+    if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return false; }
+    const n = counts(s.rows);
+    const ok = await UI.confirm(`บันทึกเช็คชื่อ ${secTitle(s)} วันที่ ${thDate(day)}?`, { title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p>${s.old ? '<p class="muted small">แก้ไขแล้วไม่ส่งแจ้งเตือนซ้ำ</p>' : ''}` });
+    if (!ok) return false;
+    btn.disabled = true;
+    try {
+      check(await Store.sb.rpc('flag_save', { p: { day, grade: s.grade, seen: s.seen, entries: s.rows.map((r) => ({ u: r.u, n: r.n, s: r.s, note: (r.note || '').trim() })) } }));
+      await loadMonth(day.slice(0, 7), true);
+      if (s.grade !== HG && doneToday && day === doneToday.day) doneToday.grades.add(s.grade);
+      if (window.Bell) Bell.update();
+      toast(`บันทึกเช็คชื่อ ${secTitle(s)} แล้ว`, 'success');
+      App.render(); return true;
+    } catch (e) { toast(e.message, 'error'); btn.disabled = false; return false; }
+  }
   function dayDialog(day) {
     // <div> wrapper: a table scroll box directly in the flex dialog body shrinks to nothing
     dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: '<div class="fg-dlg"></div>', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
     const box = document.querySelector('#dialog-root .fg-dlg');
+    const canEdit = writer() && !Store.readOnly() && day <= today() && day >= addDays(today(), -60);
+    if (!canEdit) { box.innerHTML = dayBody(day, false); UI.refreshIcons(); return; }
     // the dialog is a <form>: Enter in a note box would submit = close it
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
-    const gone = () => !box.isConnected && ((host = null), true);
-    const view = () => {
-      host = null; if (!box.isConnected) return;
-      box.innerHTML = dayBody(day, true); UI.refreshIcons();
-      box.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => edit(Number(b.dataset.fgEdit))));
+    let secs = [];
+    const draw = () => {
+      const all = secs.flatMap((x) => x.rows), miss = secs.filter((x) => x.key !== 'head' && !x.old).map((x) => 'ม.' + x.grade);
+      box.innerHTML = `${sumBar(counts(all.map((r) => ({ s: r.s || 'none' }))))}
+        <p class="muted small">แตะชื่อตารางเพื่อเปิด / ปิด · แก้สถานะได้ในหน้านี้ แล้วกดบันทึกของแต่ละตาราง${holiday(day) ? ' · ตอนนี้วันนี้นับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ)' : ''}${miss.length && closed(day) && !holiday(day) ? ` · ไม่ได้บันทึก: ${miss.join(' ')}` : ''}</p>
+        ${secs.map(secHtml).join('')}`;
+      UI.refreshIcons();
     };
-    const edit = async (g, part = 'teach') => {
+    const load = async () => {
       box.innerHTML = `<p class="muted">${icon('loader', 'i16')} กำลังโหลด…</p>`; UI.refreshIcons();
-      try { await openForm(day, g, part); } catch (e) { toast(e.message, 'error'); view(); return; }
-      if (gone()) return;
-      host = { live: () => box.isConnected, draw: () => { if (gone()) return; box.innerHTML = `<div class="fg-rep no-print"><button type="button" class="btn ghost" data-fg-back>${icon('arrow-left', 'i16')}กลับไปดูทุกระดับ</button></div>${formHtml()}`;
-        UI.refreshIcons(); bindForm(box); box.querySelector('[data-fg-back]').addEventListener('click', view); }, saved: view };
-      host.draw();
+      try { secs = await editSecs(day); } catch (e) { toast(e.message, 'error'); box.innerHTML = dayBody(day, false); UI.refreshIcons(); return; }
+      if (!box.isConnected) return;
+      secs.forEach((x) => { x.open = x.old || x.key === 'head' && !secs.some((y) => y.key !== 'head' && y.old); });
+      draw();
     };
-    view();
+    const secOf = (el) => { const d = el.closest('.fg-sec'); return d ? [secs[Number(d.dataset.k)], d] : [null, null]; };
+    const head = (s, d) => { d.querySelector('.fg-sst').innerHTML = secState(s); };
+    box.addEventListener('toggle', (e) => { const [s, d] = secOf(e.target); if (s && d === e.target) s.open = d.open; }, true);
+    box.addEventListener('click', async (e) => {
+      const [s, d] = secOf(e.target); if (!s) return;
+      const b = e.target.closest('.fg-b');
+      if (b) {
+        const row = b.closest('.fg-row'), r = s.rows[Number(row.dataset.i)];
+        r.s = r.s === b.dataset.s ? '' : b.dataset.s; s.dirty = true;
+        row.querySelectorAll('.fg-b').forEach((x) => { const on = x.dataset.s === r.s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        head(s, d); return;
+      }
+      if (e.target.closest('[data-ea]')) { s.rows.forEach((r) => { r.s = 'present'; }); s.dirty = true; s.open = true; draw(); return; }
+      const sb = e.target.closest('[data-es]'); if (sb && await saveSec(day, s, sb)) await load();
+    });
+    box.addEventListener('input', (e) => { if (!e.target.classList.contains('fg-note')) return; const [s, d] = secOf(e.target); s.rows[Number(e.target.closest('.fg-row').dataset.i)].note = e.target.value; if (!s.dirty) { s.dirty = true; head(s, d); } });
+    load();
   }
   const cell = (d, big) => {
     const s = myStatusAll(d), wk = dow(d) > 4, fut = d > today();
