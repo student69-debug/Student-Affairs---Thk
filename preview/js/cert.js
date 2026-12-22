@@ -97,7 +97,7 @@
       <p class="ck">${ck(pass)} ตรวจสอบแล้วนักเรียนมีคะแนนพฤติกรรมผ่านเกณฑ์</p>
       <p class="ck">${ck(fail)} ตรวจสอบแล้วนักเรียนมีคะแนนพฤติกรรม<u>ไม่ผ่านเกณฑ์</u> เนื่องจาก มีคะแนนพฤติกรรมเท่ากับ ${u(fail ? x.score : '')} คะแนน</p>
       <p class="sg">ลงชื่อ ${sig(x.head_sign)}<br>( ${u(x.head_name || '', 'w')} )</p>
-      <table class="pk13-t"><tr><th>ความเห็นของ<br>หัวหน้ากลุ่มบริหารกิจการนักเรียน</th><th>ความเห็นของครูปฏิบัติหน้าที่<br>รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</th></tr>
+      <table class="pk13-t"><tr><th>ความเห็นของ<br>หัวหน้ากลุ่มบริหารกิจการนักเรียน</th><th>ความเห็นของ<br>รองผู้อำนวยการ กลุ่มบริหารกิจการนักเรียน</th></tr>
         <tr><td>${ck(x.affairs_ok === true)} เห็นควรอนุญาตให้ดำเนินการ<br>${ck(x.affairs_ok === false)} ไม่เห็นควรอนุญาตให้ดำเนินการ<br>เนื่องจาก ${u(x.affairs_ok === false ? x.affairs_note : '', 'w')}<div class="pk13-sg">ลงชื่อ ${sig(x.affairs_sign)}<br>( ${esc(x.affairs_name || NAMES.head)} )</div></td>
           <td>${ck(x.deputy_ok === true)} อนุญาตให้ดำเนินการ<br>${ck(x.deputy_ok === false)} ไม่อนุญาตให้ดำเนินการ เนื่องจาก<br>${u(x.deputy_ok === false ? x.deputy_note : '', 'w')}<div class="pk13-sg">ลงชื่อ ${sig(x.deputy_sign)}<br>( ${esc(x.deputy_name || NAMES.deputy)} )</div></td></tr></table></div>`;
   }
