@@ -1128,6 +1128,7 @@ const tests = {
     assert.equal(JSON.stringify(df.map((d) => d[0])), '["mother"]', 'only the mother differs');
     Store.student = () => ({ id: '30001', mine: false, father: null, mother: null, studentPhone: null }); Store.isAdmin = () => false;
     assert.equal(C.regDiff({ student_id: '30001', info: { grade: 1 }, father: 'นายก ข' }).length, 0, 'masked row = no box');
+    assert.equal(JSON.stringify(C.regDiff({ student_id: '30001', info: { grade: 1 }, father: 'นายก ข', mother: 'นางค ง' }, { father: 'นายก ข', mother: null, phone: null }).map((d) => d[0])), '["mother"]', 'masked row + cert_registry values (inspector, 22 Dec 2026) = box');
     Store.student = st0; Store.isAdmin = ia0;
     const src = fs.readFileSync(new URL('../js/cert.js', import.meta.url), 'utf8'), par = fs.readFileSync(new URL('../js/parent.js', import.meta.url), 'utf8');
     assert.match(src, /btn\('edit', 'แก้ไขข้อมูล'/); assert.match(src, /p_action: 'edit', p: \{ seen: x\.updated_at/); assert.match(src, /r === 'same'/); assert.match(src, /rpc\('cert_to_registry'/);

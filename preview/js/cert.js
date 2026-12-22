@@ -127,17 +127,19 @@
   const digits = (v) => String(v || '').replace(/\D/g, '');
   const same = (a, b) => String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
   // only people the registry lets write the student (cert_to_registry checks the same in the database), with the full (unmasked) row
-  function regDiff(x) {
-    const s = Store.student(x.student_id);
-    if (!s || !(Store.isAdmin() || ownHead(x) || s.mine)) return [];
+  // reg = registry values fetched by cert_registry (inspectors / certificate staff read students masked; 22 Dec 2026)
+  const regFetch = (x) => { const s = Store.student(x.student_id); return !Store.readOnly() && !(Store.isAdmin() || ownHead(x) || (s && s.mine)) && (role() === 'inspector' || certStaff()); };
+  function regDiff(x, reg) {
+    const s = reg ? { father: reg.father, mother: reg.mother, studentPhone: reg.phone } : Store.student(x.student_id);
+    if (!s || !(reg || Store.isAdmin() || ownHead(x) || s.mine)) return [];
     const out = [];
     if (x.father && !same(x.father, s.father)) out.push(['father', 'ชื่อบิดา', s.father, x.father]);
     if (x.mother && !same(x.mother, s.mother)) out.push(['mother', 'ชื่อมารดา', s.mother, x.mother]);
     if (/^0\d{9}$/.test(digits(x.phone)) && digits(x.phone) !== digits(s.studentPhone)) out.push(['phone', 'เบอร์นักเรียน', s.studentPhone, x.phone]);
     return out;
   }
-  function regBox(x, ro) {
-    const df = regDiff(x); if (!df.length) return '';
+  function regBox(x, ro, reg) {
+    const df = regDiff(x, reg); if (!df.length) return '';
     return `<div class="notice warn" style="margin-top:12px;display:block">${icon('database', 'i16')} <b>ข้อมูลในคำร้องไม่ตรงกับทะเบียนนักเรียน</b>
       <table class="tbl cert-reg" data-no-page style="margin:8px 0"><thead><tr><th></th><th>ในทะเบียน</th><th>ในคำร้อง</th></tr></thead><tbody>${df.map(([k, l, a, b]) =>
         `<tr><td>${ro ? '' : `<label class="check"><input type="checkbox" data-reg="${k}" checked> </label>`}${esc(l)}</td><td>${esc(a || '—')}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table>
@@ -179,12 +181,17 @@
             ${x.score != null ? `<dt>คะแนนพฤติกรรม</dt><dd>${Number(x.score)} · ${x.score_pass ? '<span class="badge b-success">ผ่านเกณฑ์</span>' : '<span class="badge b-danger">ไม่ผ่านเกณฑ์</span>'}</dd>` : ''}
             ${x.reject_note ? `<dt>เหตุผล</dt><dd>${esc(x.reject_note)}</dd>` : ''}
             ${x.student_sign ? `<dt>ลายมือชื่อนักเรียน</dt><dd>${UI.picImg('cert-photos', x.student_sign, 'class="pk-sign" alt="ลายมือชื่อนักเรียน"')}</dd>` : ''}</dl></div></div>
-        ${regBox(x, ro)}
+        <div data-reg-box>${regFetch(x) ? '' : regBox(x, ro)}</div>
         ${acts.length ? `<div class="actions" style="margin-top:12px;flex-wrap:wrap">${acts.join('')}</div>` : ''}
         <details style="margin-top:12px"><summary class="muted small">ขั้นตอนที่ผ่านมา</summary>${log}</details>` });
     UI.hydratePhotos(d.form);
     d.form.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => step(x, b.dataset.cert)));
-    const rb = d.form.querySelector('[data-cert-reg]'); if (rb) rb.addEventListener('click', () => toRegistry(x, d));
+    const bindReg = () => { const rb = d.form.querySelector('[data-cert-reg]'); if (rb) rb.addEventListener('click', () => toRegistry(x, d)); };
+    bindReg();
+    if (regFetch(x)) Store.sb.rpc('cert_registry', { p_id: x.id }).then(({ data, error }) => {
+      const box = d.form.querySelector('[data-reg-box]'); if (error || !data || !box || !box.isConnected) return; // no box when it cannot be read
+      box.innerHTML = regBox(x, ro, data); UI.refreshIcons(); bindReg();
+    });
   }
   // a file of this request (photo or a signature), copied to Drive like every picture
   async function upload(x, kind, blob) {
