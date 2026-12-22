@@ -1377,6 +1377,7 @@ const tests = {
     assert.ok(F.holiday('2026-12-08') && !F.holiday('2026-12-09') && !F.holiday('2026-12-07') && !F.holiday('2026-12-12'), 'holiday rules');
     const h2 = F.summaryHtml({ d: '2026-12-07', v: 'm' }, 2);
     assert.match(h2, /fg-day fg-hol[^"]*" data-fg-day="2026-12-08"/); assert.match(h2, /fg-day fg-rec[^"]*" data-fg-day="2026-12-09"/, 'central calendar: another grade checked = working day (22 Dec 2026)'); assert.doesNotMatch(h2, /id="fg-g"/, 'no grade picker on the summary');
+    { const src = read('flag.js'); assert.ok(/function dayDialog[\s\S]*openForm\(day, g, part\)[\s\S]*bindForm\(box\)/.test(src), 'day window edits in place (22 Dec 2026)'); assert.ok(/if \(host && host\.live\(\)\) host\.draw\(\); else \{ host = null; App\.render\(\); \}/.test(src), 'a closed window never swallows a redraw'); }
     assert.equal(F.myStatusAll('2026-12-07'), 'absent'); assert.equal(F.myStatusAll('2026-12-09'), 'notme'); assert.equal(F.myStatusAll('2026-12-08'), 'none'); assert.ok(!F.holiday('2026-12-07', 2) && !F.holiday('2026-12-07', 1));
     Store.data.teacherRooms = []; assert.ok(!ctx.FlagApp.show(), 'no grade, no menu');
     // the bell: a grade head's own grades with no check today, weekdays only, never for admins / teachers

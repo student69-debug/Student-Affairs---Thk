@@ -90,6 +90,9 @@
 
   // ---- grade head: check one grade on one day ----
   let form = null; // { day, grade, rows: [{u, n, s, note, head}], seen }
+  // the form is drawn on the check tab, or inside the day window (user, 22 Dec 2026: "ทำบนหน้านี้ได้เลย"); host = that window
+  let host = null;
+  const redraw = () => { if (host && host.live()) host.draw(); else { host = null; App.render(); } }; // a closed window never swallows a redraw
   async function openForm(day, grade, part = 'teach') {
     for (const g of [grade, HG]) if (!rosters.has(g)) rosters.set(g, check(await Store.sb.rpc('flag_roster', { p_grade: g })) || []);
     await loadMonth(day.slice(0, 7));
@@ -167,17 +170,17 @@
         row.querySelectorAll('.fg-b').forEach((x) => { const on = x.dataset.s === r.s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
         live(); return;
       }
-      const pb = e.target.closest('[data-fg-part]'); if (pb) { form.part = pb.dataset.fgPart; App.render(); return; }
-      if (e.target.closest('[data-fg-undo]')) { undo(); App.render(); return; }
-      if (e.target.closest('.fg-del')) { remember(); form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); App.render(); return; }
+      const pb = e.target.closest('[data-fg-part]'); if (pb) { form.part = pb.dataset.fgPart; redraw(); return; }
+      if (e.target.closest('[data-fg-undo]')) { undo(); redraw(); return; }
+      if (e.target.closest('.fg-del')) { remember(); form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); redraw(); return; }
       // ทุกคนมา / ยกเลิกทั้งหมด act on the open tab only (17 Dec 2026)
-      if (e.target.closest('[data-fg-all]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = 'present'; }); App.render(); return; }
-      if (e.target.closest('[data-fg-clear]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = ''; }); App.render(); return; } // notes kept
+      if (e.target.closest('[data-fg-all]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = 'present'; }); redraw(); return; }
+      if (e.target.closest('[data-fg-clear]')) { remember(); partIdx().forEach((i) => { form.rows[i].s = ''; }); redraw(); return; } // notes kept
       if (e.target.closest('[data-fg-add]')) { // typed names = homeroom tab
         const inp = card.querySelector('#fg-new'), v = inp.value.trim();
         if (!v) { inp.focus(); return; }
         if (form.rows.some((r) => r.n === v)) { toast('มีชื่อนี้ในรายการแล้ว', 'error'); return; }
-        remember(); form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '', head: false }); App.render(); return;
+        remember(); form.rows.push({ u: null, n: v.slice(0, 120), s: '', note: '', head: false }); redraw(); return;
       }
       if (e.target.closest('[data-fg-save]')) save(e.target.closest('[data-fg-save]'));
     });
@@ -201,7 +204,7 @@
       if (window.Bell) Bell.update();
       await openForm(form.day, form.grade, part);
       toast(`บันทึกเช็คชื่อ ${what} แล้ว`, 'success');
-      App.render();
+      if (host && host.live()) { App.render(); host.saved(); } else { host = null; App.render(); }
     } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
   }
   function settingsHtml() {
@@ -258,8 +261,25 @@
   const bindEdit = (root, day, close) => root.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => { if (close) close(); location.hash = Apps.hashOf(base, { tab: 'check', d: day, g: b.dataset.fgEdit }); }));
   function dayDialog(day) {
     // <div> wrapper: a table scroll box directly in the flex dialog body shrinks to nothing
-    const d = dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: `<div>${dayBody(day, true)}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
-    bindEdit(document.getElementById('dialog-root'), day, () => d.close());
+    dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: '<div class="fg-dlg"></div>', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    const box = document.querySelector('#dialog-root .fg-dlg');
+    // the dialog is a <form>: Enter in a note box would submit = close it
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+    const gone = () => !box.isConnected && ((host = null), true);
+    const view = () => {
+      host = null; if (!box.isConnected) return;
+      box.innerHTML = dayBody(day, true); UI.refreshIcons();
+      box.querySelectorAll('[data-fg-edit]').forEach((b) => b.addEventListener('click', () => edit(Number(b.dataset.fgEdit))));
+    };
+    const edit = async (g, part = 'teach') => {
+      box.innerHTML = `<p class="muted">${icon('loader', 'i16')} กำลังโหลด…</p>`; UI.refreshIcons();
+      try { await openForm(day, g, part); } catch (e) { toast(e.message, 'error'); view(); return; }
+      if (gone()) return;
+      host = { live: () => box.isConnected, draw: () => { if (gone()) return; box.innerHTML = `<div class="fg-rep no-print"><button type="button" class="btn ghost" data-fg-back>${icon('arrow-left', 'i16')}กลับไปดูทุกระดับ</button></div>${formHtml()}`;
+        UI.refreshIcons(); bindForm(box); box.querySelector('[data-fg-back]').addEventListener('click', view); }, saved: view };
+      host.draw();
+    };
+    view();
   }
   const cell = (d, big) => {
     const s = myStatusAll(d), wk = dow(d) > 4, fut = d > today();
