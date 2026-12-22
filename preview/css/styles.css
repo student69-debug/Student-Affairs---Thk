@@ -1758,3 +1758,5 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .fg-sec .fg-list{margin:10px 0 12px}
 .fg-dlg .fg-sum{position:static}
 .fg-sec .fg-tools .btn{white-space:normal;min-height:44px;height:auto}
+
+.pk13 .pk13-t .pk13-sg{text-align:center;margin-top:10px} /* ปค.13 bottom table: signature + name centred in the cell (22 Dec 2026) */
