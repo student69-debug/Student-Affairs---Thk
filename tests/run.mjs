@@ -1955,6 +1955,20 @@ const tests = {
     assert.ok(src.includes('u.disabled = locked || !hist.length') && src.includes('#dc-clear, #dc-undo,'), 'disabled at 0 and when sent from the other device');
     assert.ok(src.includes('if (live) sendCells(back)'), 'undo saved like a tap');
   },
+  'หน้าเสาธง คำร้อง (23 Dec 2026): own absent days, one open request, names / reasons escaped, only the affairs group decides': () => {
+    const F = ctx.FlagApp._test, td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; Store.data.teacherRooms = [{ userId: 't', grade: 2, room: 1 }]; Store.data.teacherGrades = [];
+    F.set([{ id: '1', day: td, grade: 2, entries: [{ u: 't', n: 'x', s: 'absent' }], by_name: 'h' }]); F.setAppeals([]);
+    assert.deepEqual([...F.absentDays()], [td]); assert.ok(F.canFile(td)); assert.ok(!F.judge());
+    assert.match(F.appealHtml(), /data-ap-new/); assert.doesNotMatch(F.appealHtml(), /รอพิจารณา \(/);
+    const a = { id: 'a1', user_id: 't', by_name: 'ครู <b>', day: td, want: 'leave', reason: '<img src=x>', photos: [], status: 'pending' };
+    F.setAppeals([a]); assert.ok(!F.canFile(td), 'one open request a day'); assert.match(F.appealHtml(), /data-ap-act="cancel"/); assert.doesNotMatch(F.appealHtml(), /data-ap-act="approve"|<img src=x>/);
+    F.setAppeals([{ ...a, status: 'rejected' }]); assert.ok(F.canFile(td), 'may file again after a refusal');
+    Store.profile = { id: 'j', role: 'grade_head', name: 'j', apps: { affairs_head: true } }; F.setAppeals([a]);
+    assert.ok(F.judge()); assert.match(F.appealHtml(), /data-ap-act="approve"/); assert.match(F.appealHtml(), /ครู &lt;b&gt;/); assert.doesNotMatch(F.appealHtml(), /<img src=x>/);
+    F.setAppeals([{ ...a, user_id: 'j' }]); assert.doesNotMatch(F.appealHtml(), /data-ap-act="approve"/, 'never the own request');
+    F.set([]); F.setAppeals(null);
+  },
   'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {
     const src = read('flag.js');
     assert.ok(src.includes('UNDO_MAX = 20') && src.includes('if (form.hist.length > UNDO_MAX) form.hist.shift()'));

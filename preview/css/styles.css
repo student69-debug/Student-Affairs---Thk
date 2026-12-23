@@ -1763,3 +1763,15 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .fg-sec .fg-tools .btn{white-space:normal;min-height:44px;height:auto}
 
 .pk13 .pk13-t .pk13-sg{text-align:center;margin-top:10px} /* ปค.13 bottom table: signature + name centred in the cell (22 Dec 2026) */
+/* หน้าเสาธง: คำร้อง (23 Dec 2026) */
+.fg-aps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px}
+.fg-ap{border:1px solid var(--line,#E3E7EF);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.fg-ap-h{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between}
+.fg-ap-r{margin:8px 0;white-space:pre-wrap}
+.fg-ap-p{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fg-ap-p button{padding:0;border:1px solid var(--line,#E3E7EF);border-radius:10px;overflow:hidden;width:84px;height:84px;background:#f1f3f7;cursor:pointer}
+.fg-ap-p img{width:100%;height:100%;object-fit:cover;display:block}
+.fg-ap-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fg-ap-b .btn,.fg-ap-d .btn{min-height:44px}
+.fg-ap-d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line,#E3E7EF)}
+.fg-ap-d:last-child{border-bottom:0}

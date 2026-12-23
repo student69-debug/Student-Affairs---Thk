@@ -110,7 +110,7 @@
       if (n) out.push(['stethoscope', `นัดติดตามห้องพยาบาลถึงวันนัด ${n} คน`, '#/apps/nurse?tab=follow&fs=due', n]);
     }
     if (on('nurse') && Apps.get('nurse')) { const n = Apps.get('nurse').pendingAck().length; if (n) out.push(['signature', `ห้องพยาบาล: รอคุณรับทราบ (กลับบ้าน / ส่ง รพ.) ${n} คน`, '#/apps/nurse?tab=ack', n]); }
-    if (flagOn()) { const gs = FlagApp.forMe(); if (gs.length) out.push(['flag', `ยังไม่ได้เช็คชื่อครูหน้าเสาธงวันนี้ ${gs.map((g) => 'ม.' + g).join(', ')}`, `#/apps/flag?tab=check&g=${gs[0]}`, gs.length]); }
+    if (flagOn()) { const gs = FlagApp.forMe(); if (gs.length) out.push(['flag', `ยังไม่ได้เช็คชื่อครูหน้าเสาธงวันนี้ ${gs.map((g) => 'ม.' + g).join(', ')}`, `#/apps/flag?tab=check&g=${gs[0]}`, gs.length]); const n = FlagApp.toJudge(); if (n) out.push(['file-pen-line', `คำร้องหน้าเสาธงรอพิจารณา ${n} รายการ`, '#/apps/flag?tab=appeal', n]); }
     if (pollOn()) { const n = PollApp.forMe().length; if (n) out.push(['clipboard-list', `แบบสำรวจรอคุณตอบ ${n} ห้อง`, '#/apps/poll', n]); }
     if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
@@ -126,7 +126,7 @@
     notices = l;
     if (fresh.some((x) => x.tag === 'signup') && Store.isAdmin()) await Store.refresh('users').catch(() => {});
     if (fresh.some((x) => /^poll/.test(x.tag || ''))) pollNews = true;
-    if (fresh.some((x) => /^flag-/.test(x.tag || ''))) flagNews = true; // another head of the grade saved today's check
+    if (fresh.some((x) => /^flag-/.test(x.tag || ''))) { flagNews = true; if (window.FlagApp) FlagApp.stale(); } // a check saved / a คำร้อง sent or decided: the app reads again
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
     if (fresh.some((x) => /^cert-/.test(x.tag || ''))) certNews = true; // a new ปค.13 request
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)

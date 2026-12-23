@@ -2,6 +2,7 @@
    หัวหน้าระดับ / รองหัวหน้าระดับ (และผู้ดูแล): เลือกวัน + ระดับ → มา / ไม่มา / ไปราชการ / ลา + หมายเหตุ, "ทุกคนมา", บันทึกทั้งรายการครั้งเดียว
    ครูที่ปรึกษา: ปฏิทินสีสถานะของตัวเอง รายวัน / สัปดาห์ / เดือน, กดวัน = รายชื่อทั้งระดับ (user เลือก ก)
    ทุกสิทธิ์ตรวจในฐานข้อมูล: flag_save / flag_roster (เฉพาะหัวหน้าระดับของระดับนั้น), RLS อ่านได้เฉพาะครูของระดับ
+   คนที่ถูกเช็คว่าไม่มาได้แจ้งเตือนทันทีที่ระดับนั้นบันทึก และยื่นคำร้องได้ (23 Dec 2026)
    แจ้งเตือนทั้งระดับวันละครั้ง (private.flag_notify): หลังบันทึก หรือตามเวลาที่ผู้ดูแลตั้ง (app_settings.flag_notify) */
 (function () {
   const { esc, icon, empty, toast, dialog } = UI;
@@ -35,11 +36,12 @@
   const writer = () => Store.isAdmin() || (Store.headRole() && Store.myGrades().length > 0);
   const writeGrades = () => (Store.isAdmin() ? [1, 2, 3, 4, 5, 6] : Store.myGrades().map(Number));
   const viewGrades = () => (Store.readsAll() ? [1, 2, 3, 4, 5, 6] : [...new Set([...Store.myGrades().map(Number), ...Store.myRooms().map((t) => Number(t.grade))])].sort());
-  const show = () => Store.isAdmin() || viewGrades().length > 0;
+  const show = () => Store.isAdmin() || viewGrades().length > 0 || judge();
   // the bell (user, 11 Dec 2026: "กระดิ่งเตือนหัวหน้าระดับว่ายังไม่ได้เช็คชื่อ"): own grades not checked today, Mon–Fri, grade heads only
   // (admins are not reminded for six grades). Gone after 08:55 (no saving after; the day may be a holiday)
   let doneToday = null; // grades with a check today (null = not loaded)
   async function loadToday() {
+    if (judge()) { const r = await Store.sb.from('flag_appeals').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('user_id', me()); check(r); waiting = r.count || 0; }
     if (!Store.headRole() || !Store.myGrades().length) return;
     const rows = check(await Store.sb.from('flag_checks').select('grade').eq('day', today())) || [];
     doneToday = { day: today(), grades: new Set(rows.map((x) => Number(x.grade))) };
@@ -142,7 +144,7 @@
     const n = counts(f.rows.filter((r) => inPart(r, f.part)).map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ${hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${saved ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by[f.part] || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · ไม่ส่งแจ้งเตือนซ้ำ' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
+      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · แจ้งเตือนเฉพาะคนที่เพิ่งถูกเปลี่ยนเป็นไม่มา' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
       ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' : ''}
       ${sumBar(n, 'fg-live')}
       ${partsHtml()}
@@ -192,7 +194,7 @@
     const n = counts(rows), what = hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ครูที่ปรึกษา ม.' + form.grade;
     const ok = await UI.confirm(`บันทึกเช็คชื่อ ${what} วันที่ ${thDate(form.day)}?`, {
       title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
-      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}จะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง</p>` });
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}จะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง${n.absent ? ' · คนที่ไม่มาได้รับแจ้งเตือนทันที และยื่นคำร้องได้' : ''}</p>` });
     if (!ok) return;
     btn.disabled = true;
     try {
@@ -214,7 +216,7 @@
       <label class="pl-choice"><input type="radio" name="fg-mode" value="time" ${c.mode === 'time' ? 'checked' : ''}> <span>ส่งตามเวลา (วันจันทร์–ศุกร์) เวลา <input class="input fg-time" type="time" id="fg-time" value="${esc(c.time || '08:30')}"> น. (บันทึกหลังเวลานี้ ส่งทันที)</span></label>
       <hr><label class="pl-choice"><input type="checkbox" id="fg-rm-on" ${rm ? 'checked' : ''}> <span>เตือนหัวหน้าระดับ / รองตอนเช้า (เด้งบนมือถือ) ถ้าระดับยังไม่ได้เช็คชื่อ เวลา <input class="input fg-time" type="time" id="fg-rm" min="08:00" max="08:50" value="${esc(rm || '08:30')}"> น. (จันทร์–ศุกร์ วันละครั้ง ไม่เกิน 08:55 น. เพราะหลังจากนั้นบันทึกไม่ได้)</span></label>
       <div class="form-actions"><button type="button" class="btn blue" data-fg-set>${icon('save', 'i16')}บันทึกการตั้งค่า</button></div>
-      <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · แก้ไขภายหลังไม่ส่งซ้ำ</p></div></details>`;
+      <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · สรุปไม่ส่งซ้ำเมื่อแก้ไข · คนที่ถูกเช็คว่าไม่มาได้รับแจ้งเตือนส่วนตัวทันทีที่บันทึกเสมอ</p></div></details>`;
   }
   function bindSettings(root) {
     const b = root.querySelector('[data-fg-set]'); if (!b) return;
@@ -289,7 +291,7 @@
     if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return false; }
     const n = counts(s.rows);
     const ok = await UI.confirm(`บันทึกเช็คชื่อ ${secTitle(s)} วันที่ ${thDate(day)}?`, { title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
-      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p>${s.old ? '<p class="muted small">แก้ไขแล้วไม่ส่งแจ้งเตือนซ้ำ</p>' : ''}` });
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p>${n.absent ? '<p class="muted small">คนที่เพิ่งถูกเช็คว่าไม่มาได้รับแจ้งเตือนทันที และยื่นคำร้องได้</p>' : ''}` });
     if (!ok) return false;
     btn.disabled = true;
     try {
@@ -303,7 +305,8 @@
   }
   function dayDialog(day) {
     // <div> wrapper: a table scroll box directly in the flex dialog body shrinks to nothing
-    dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: '<div class="fg-dlg"></div>', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    dialog({ title: `หน้าเสาธง · ${thDate(day)}`, size: 'lg', body: '<div class="fg-dlg"></div>', footer: `${myStatusAll(day) === 'absent' && !Store.readOnly() && day >= addDays(today(), -60) ? `<button type="button" class="btn primary" data-ap-go>${icon('file-pen-line', 'i16')}ยื่นคำร้อง</button>` : ''}<button type="button" class="btn ghost" data-close>ปิด</button>` });
+    const go = document.querySelector('#dialog-root [data-ap-go]'); if (go) go.addEventListener('click', () => { asked = ''; document.querySelector('#dialog-root [data-close]').click(); location.hash = Apps.hashOf(base, { tab: 'appeal', d: day }); });
     const box = document.querySelector('#dialog-root .fg-dlg');
     const canEdit = writer() && !Store.readOnly() && day <= today() && day >= addDays(today(), -60);
     if (!canEdit) { box.innerHTML = dayBody(day, false); UI.refreshIcons(); return; }
@@ -500,6 +503,90 @@
     return [at.slice(0, 7), w0.slice(0, 7), addDays(w0, 6).slice(0, 7)];
   };
 
+  // ---- คำร้อง (user, 23 Dec 2026): a teacher marked ไม่มา is told when the grade saves and may file a reason + evidence photos;
+  // กลุ่มบริหารกิจการนักเรียน (admin / affairs_head / deputy_director) decides, approval changes the status in the check (flag_appeal_* RPCs)
+  const BUCKET = 'flag-files';
+  const judge = () => !Store.readOnly() && (Store.isAdmin() || ['affairs_head', 'deputy_director'].some((k) => ((Store.user() || {}).apps || {})[k] === true));
+  const WANT = ['present', 'leave', 'official'];
+  const AST = { pending: ['รอพิจารณา', 'b-warning'], approved: ['อนุมัติแล้ว', 'b-success'], rejected: ['ไม่อนุมัติ', 'b-danger'], cancelled: ['ยกเลิกแล้ว', 'b-neutral'] };
+  let appeals = null, waiting = 0, asked = ''; // waiting: bell count for judges; asked: day whose window already opened by itself
+  async function loadAppeals() {
+    appeals = check(await Store.sb.from('flag_appeals').select('id,user_id,by_name,room,day,want,reason,photos,status,review_name,review_at,review_note,at').order('at', { ascending: false }).limit(300)) || [];
+    if (judge()) waiting = toJudge().length;
+  }
+  const toJudge = () => (appeals || []).filter((a) => a.status === 'pending' && a.user_id !== me());
+  const appealOf = (day) => (appeals || []).find((a) => a.user_id === me() && a.day === day && a.status !== 'cancelled'); // newest first
+  const appealMonths = () => { const out = []; for (let m = addDays(today(), -60).slice(0, 7); m <= today().slice(0, 7); m = addDays(m + '-28', 5).slice(0, 7)) out.push(m); return out; };
+  const absentDays = () => [...new Set(checks.filter((c) => c.day >= addDays(today(), -60) && c.entries.some((e) => e.u && e.u === me() && e.s === 'absent')).map((c) => c.day))].sort().reverse();
+  const canFile = (day) => { const a = appealOf(day); return !Store.readOnly() && (!a || a.status !== 'pending') && absentDays().includes(day); };
+  const appealInfo = (a, own) => `<div class="fg-ap" data-ap="${esc(a.id)}"><div class="fg-ap-h"><b>${own ? '' : esc(a.by_name) + ' · '}${esc(thDate(a.day))}</b> <span class="badge ${AST[a.status][1]}">${AST[a.status][0]}</span></div>
+      ${!own && a.room ? `<div class="muted small">ที่ปรึกษา ${esc(a.room)}</div>` : ''}
+      <div class="small">ขอแก้จาก ${badge('absent')} เป็น ${badge(a.want)}</div>
+      <p class="fg-ap-r">${esc(a.reason)}</p>
+      ${(a.photos || []).length ? `<div class="fg-ap-p">${a.photos.map((p, i) => `<button type="button" data-ap-pic="${esc(p)}" aria-label="ดูหลักฐานรูปที่ ${i + 1}">${UI.picImg(BUCKET, p, 'alt="" loading="lazy"')}</button>`).join('')}</div>` : own ? '' : '<p class="muted small">ไม่ได้แนบรูป</p>'}
+      ${a.review_name ? `<p class="muted small">${a.status === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${esc(a.review_name)}${a.review_note ? ' · ' + esc(a.review_note) : ''}</p>` : ''}
+      ${a.status === 'pending' && !Store.readOnly() ? `<div class="fg-ap-b">${own ? `<button type="button" class="btn ghost" data-ap-act="cancel">${icon('x', 'i16')}ยกเลิกคำร้อง</button>`
+        : `<button type="button" class="btn green" data-ap-act="approve">${icon('check', 'i16')}อนุมัติ</button><button type="button" class="btn accent" data-ap-act="reject">${icon('x', 'i16')}ไม่อนุมัติ</button>`}</div>` : ''}</div>`;
+  function appealHtml() {
+    const days = absentDays(), mine = appeals.filter((a) => a.user_id === me()), todo = judge() ? toJudge() : [], done = judge() ? appeals.filter((a) => a.user_id !== me() && ['approved', 'rejected'].includes(a.status)).slice(0, 30) : [];
+    const free = days.filter((d) => !appealOf(d) || appealOf(d).status !== 'pending');
+    const card = (ic, title, body) => `<div class="card"><div class="card-head"><h3>${icon(ic, 'i16')} ${title}</h3></div><div class="card-body">${body}</div></div>`;
+    return `${judge() ? card('inbox', `คำร้องรอพิจารณา (${todo.length})`, todo.length ? `<div class="fg-aps">${todo.map((a) => appealInfo(a, false)).join('')}</div>` : empty('ไม่มีคำร้องรอพิจารณา', 'check-check')) : ''}
+      ${card('flag', 'วันที่ฉันถูกเช็คว่าไม่มา (60 วัน)', free.length ? free.map((d) => { const a = appealOf(d);
+        return `<div class="fg-ap-d"><span><b>${esc(thDate(d))}</b> ${badge('absent')}${a ? ` <span class="badge ${AST[a.status][1]}">คำร้องเดิม: ${AST[a.status][0]}</span>` : ''}</span>${canFile(d) ? `<button type="button" class="btn primary" data-ap-new="${d}">${icon('file-pen-line', 'i16')}ยื่นคำร้อง</button>` : ''}</div>`; }).join('') : empty('ไม่มีวันที่ต้องยื่นคำร้อง', 'check-check'))}
+      ${mine.length ? card('history', 'คำร้องของฉัน', `<div class="fg-aps">${mine.map((a) => appealInfo(a, true)).join('')}</div>`) : ''}
+      ${done.length ? card('archive', 'พิจารณาแล้วล่าสุด', `<div class="fg-aps">${done.map((a) => appealInfo(a, false)).join('')}</div>`) : ''}`;
+  }
+  function appealDialog(day) {
+    const d = dialog({ title: 'ยื่นคำร้อง · ไม่ได้เข้าแถวหน้าเสาธง', submitLabel: 'ส่งคำร้อง',
+      body: `<div class="notice info">${icon('flag', 'i16')} <span>${esc(thDate(day))} คุณถูกเช็คว่า "ไม่มา" · ชี้แจงเหตุผลและแนบหลักฐานได้ กลุ่มบริหารกิจการนักเรียนเป็นผู้พิจารณา</span></div>
+        <div class="field"><label>ขอแก้สถานะเป็น <span class="req">*</span></label>${WANT.map((k) => `<label class="pl-choice"><input type="radio" name="want" value="${k}" required> <span>${{ present: 'มา (มาเข้าแถวแล้ว แต่ถูกเช็คว่าไม่มา)', leave: 'ลา', official: 'ไปราชการ' }[k]}</span></label>`).join('')}</div>
+        <div class="field"><label>เหตุผล <span class="req">*</span></label><textarea class="textarea" name="reason" rows="4" minlength="5" maxlength="1000" required placeholder="เช่น คุมนักเรียนที่ประตูหน้าโรงเรียนตั้งแต่ 07:30 น."></textarea></div>
+        <div class="field"><label>รูปหลักฐาน (ไม่บังคับ ไม่เกิน 3 รูป)</label><input class="input lf-file" type="file" id="ap-photos" accept="image/*" multiple><div class="muted small" id="ap-n"></div></div>`,
+      onSubmit: async (v) => {
+        const files = [...d.form.querySelector('#ap-photos').files];
+        if (files.length > 3) { toast('แนบรูปได้ไม่เกิน 3 รูป', 'error'); return false; }
+        if (v.reason.trim().length < 5) { toast('ใส่เหตุผลอย่างน้อย 5 ตัวอักษร', 'error'); return false; }
+        try {
+          const id = crypto.randomUUID(), photos = [];
+          for (const [i, f] of files.entries()) { const path = `${id}/proof-${Date.now()}-${i}.jpg`; check(await Store.sb.storage.from(BUCKET).upload(path, await UI.shrinkImage(f, 1600, 0.85), { contentType: 'image/jpeg' })); photos.push(path); }
+          check(await Store.sb.rpc('flag_appeal_save', { p: { id, day, want: v.want, reason: v.reason.trim(), photos } }));
+          photos.forEach((p) => Store.driveSync(BUCKET, p));
+        } catch (e) { toast(e.message, 'error'); return false; }
+        toast('ส่งคำร้องแล้ว · รอกลุ่มบริหารกิจการนักเรียนพิจารณา', 'success');
+        d.close(); appeals = null; App.render(); return false;
+      } });
+    d.form.querySelector('#ap-photos').addEventListener('change', (e) => { const n = e.target.files.length; d.form.querySelector('#ap-n').textContent = n ? `เลือกแล้ว ${n} รูป${n > 3 ? ' · เกิน 3 รูป' : ''}` : ''; });
+  }
+  async function appealAct(a, act) {
+    const run = async (note) => { const r = check(await Store.sb.rpc('flag_appeal_action', { p_id: a.id, p_action: act, p_note: note || '' }));
+      if (act === 'approve') loadedMonths.delete(a.day.slice(0, 7)); if (form && form.day === a.day) form = null; // the check changed
+      return r; };
+    const after = (msg) => { appeals = null; toast(msg, 'success'); App.render(); };
+    const fail = (e) => { toast(e.message, 'error'); appeals = null; App.render(); };
+    if (act === 'reject') {
+      const d = dialog({ title: 'ไม่อนุมัติคำร้อง', size: 'sm', submitLabel: 'ไม่อนุมัติ', submitClass: 'accent', undo: false,
+        body: `<p>${esc(a.by_name)} · ${esc(thDate(a.day))}</p><div class="field"><label>เหตุผล (ครูจะเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" rows="3" maxlength="500" required></textarea></div>`,
+        onSubmit: async (v) => { if (!v.note.trim()) { toast('ใส่เหตุผล', 'error'); return false; } try { await run(v.note.trim()); d.close(); after('ไม่อนุมัติคำร้องแล้ว'); } catch (e) { d.close(); fail(e); } return false; } });
+      return;
+    }
+    const ok = await UI.confirm(act === 'approve' ? `อนุมัติคำร้องของ ${a.by_name} วันที่ ${thDate(a.day)}? สถานะจะเปลี่ยนเป็น "${ST[a.want][0]}"` : `ยกเลิกคำร้องวันที่ ${thDate(a.day)}?`,
+      { title: act === 'approve' ? 'อนุมัติคำร้อง' : 'ยกเลิกคำร้อง', ok: act === 'approve' ? 'อนุมัติ' : 'ยกเลิกคำร้อง', cancel: 'กลับ', tone: act === 'approve' ? 'info' : 'warn' });
+    if (!ok) return;
+    try { await run(); after(act === 'approve' ? 'อนุมัติแล้ว · เปลี่ยนสถานะให้เรียบร้อย' : 'ยกเลิกคำร้องแล้ว'); } catch (e) { fail(e); }
+  }
+  function bindAppeals(root, q) {
+    root.querySelectorAll('[data-ap-new]').forEach((b) => b.addEventListener('click', () => appealDialog(b.dataset.apNew)));
+    root.querySelectorAll('[data-ap-act]').forEach((b) => b.addEventListener('click', () => { const a = appeals.find((x) => x.id === b.closest('[data-ap]').dataset.ap); if (a) appealAct(a, b.dataset.apAct); }));
+    root.querySelectorAll('[data-ap-pic]').forEach((b) => b.addEventListener('click', () => {
+      dialog({ title: 'หลักฐาน', body: `<div>${UI.picImg(BUCKET, b.dataset.apPic, 'class="photo-full" alt="รูปหลักฐาน"')}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+      UI.hydratePhotos(document.getElementById('dialog-root'));
+    }));
+    // opened from the notice: the window comes up by itself, once
+    if (q.d && asked !== q.d && !appealOf(q.d) && canFile(q.d)) { asked = q.d; appealDialog(q.d); }
+    if (window.Bell) Bell.update();
+  }
+
   const tabsBar = (tabs, cur) => `<div class="tabs no-print">${tabs.map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const app = {
     id: 'flag', name: 'กิจกรรมหน้าเสาธง', short: 'หน้าเสาธง', icon: 'flag', rule: '', staffOnly: true, show,
@@ -507,7 +594,7 @@
     report: () => null,
     page(q) {
       if (!show()) return { title: this.name, html: `<div class="card">${empty('เมนูนี้สำหรับหัวหน้าระดับ / รองหัวหน้าระดับ และครูที่ปรึกษา', 'lock')}</div>` };
-      const tabs = [...(writer() ? [['check', 'เช็คชื่อครู']] : []), ['summary', 'สรุปผลกิจกรรมหน้าเสาธง']];
+      const tabs = [...(writer() ? [['check', 'เช็คชื่อครู']] : []), ['summary', 'สรุปผลกิจกรรมหน้าเสาธง'], ['appeal', 'คำร้อง' + (judge() && waiting ? ` (${waiting})` : '')]];
       const tab = tabs.some(([k]) => k === q.tab) ? q.tab : writer() && !q.d ? 'check' : 'summary';
       const loading = (p) => ({ title: this.name, html: tabsBar(tabs, tab) + `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`, after: () => p.then(() => App.render()).catch((e) => toast(e.message, 'error')) });
       if (tab === 'check') {
@@ -525,6 +612,11 @@
             const cg = root.querySelector('#fg-cg'); if (cg) cg.addEventListener('change', go);
           } };
       }
+      if (tab === 'appeal') {
+        const pm = need(appealMonths()); if (pm) return loading(pm);
+        if (!appeals) return loading(loadAppeals());
+        return { title: this.name, html: tabsBar(tabs, tab) + appealHtml(), after: () => bindAppeals(document.getElementById('content'), q) };
+      }
       const p = need(monthsOf(q)); if (p) return loading(p);
       return { title: this.name, html: tabsBar(tabs, tab) + summaryHtml(q),
         after: () => {
@@ -537,6 +629,6 @@
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, _test: { setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
+  window.FlagApp = { show, forMe, loadToday, toJudge: () => (judge() ? waiting : 0), stale: () => { appeals = null; loadedMonths.clear(); }, _test: { appealHtml, absentDays, canFile, judge, setAppeals: (a) => { appeals = a; }, setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
   Apps.all.push(app);
 })();
