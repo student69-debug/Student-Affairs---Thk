@@ -1620,6 +1620,9 @@ td>.sr-tel{margin-top:0}
 .ctf .ctf-reg{text-align:center}
 .ctf .ctf-note{text-align:center;margin-top:10mm}
 .rp-preview:has(.ctf){overflow:auto}
+/* user, 23 Dec 2026: the 120-day note fell onto a 2nd page — one A4 page always: no sheet padding, fixed page height, note pinned to the bottom */
+body.printing-sheet #print-sheet:has(.ctf){padding:0}
+@media print{.ctf{min-height:0;height:296mm;overflow:hidden;break-after:avoid;break-inside:avoid}.ctf .ctf-note{position:absolute;left:0;right:0;bottom:14mm;margin:0}}
 @media (max-width:900px){.rp-preview .ctf{width:auto;min-height:0;padding:16px;font-size:18px}.rp-preview .ctf .ctf-dir{padding-left:0;text-align:center;white-space:normal;padding-bottom:0}.rp-preview .ctf .ctf-dt{position:static;display:block;transform:none}}
 .cert-nophoto{display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed var(--line);border-radius:8px}
 /* gate TV: TK-ONE emergency banner (fire / dangerous person), 16 Dec 2026 */
