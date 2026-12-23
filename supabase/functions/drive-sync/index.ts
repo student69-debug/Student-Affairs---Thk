@@ -12,11 +12,13 @@
 // 7 Dec 2026: retry mode. pg_cron (private.drive_retry_kick, every 15 min) POSTs with header x-retry-secret; the function
 // asks drive_sync_take() for ≤ 10 files that still lack a Drive copy and copies them one by one with the service role
 // (the database chose the files, the caller chooses nothing). A document's bucket copy is removed after success, as the browser does.
+// 23 Dec 2026: + flag-files (หน้าเสาธง คำร้อง evidence), cert-photos (ปค.13), gift-photos (ของขวัญ): copied at once.
+// Buckets of the other sites (repair-files, sv-photos, …) are not listed: the retry copies them.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.45.4";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos", "staff-photos", "nurse-signs", "lost-photos", "behavior-tasks", "repair-files", "sv-photos"];
+const BUCKETS = ["student-photos", "drug-evidence", "leave-photos", "visit-photos", "inquiry-signs", "documents", "cctv-photos", "staff-photos", "nurse-signs", "lost-photos", "behavior-tasks", "flag-files", "cert-photos", "gift-photos"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

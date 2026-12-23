@@ -551,7 +551,7 @@
           const id = crypto.randomUUID(), photos = [];
           for (const [i, f] of files.entries()) { const path = `${id}/proof-${Date.now()}-${i}.jpg`; check(await Store.sb.storage.from(BUCKET).upload(path, await UI.shrinkImage(f, 1600, 0.85), { contentType: 'image/jpeg' })); photos.push(path); }
           check(await Store.sb.rpc('flag_appeal_save', { p: { id, day, want: v.want, reason: v.reason.trim(), photos } }));
-          photos.forEach((p) => Store.driveSync(BUCKET, p));
+          (async () => { for (const p of photos) await Store.driveSync(BUCKET, p); })(); // Drive copy in the background, one by one (its lock times out on parallel calls)
         } catch (e) { toast(e.message, 'error'); return false; }
         toast('ส่งคำร้องแล้ว · รอกลุ่มบริหารกิจการนักเรียนพิจารณา', 'success');
         d.close(); appeals = null; App.render(); return false;
