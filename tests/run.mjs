@@ -21,7 +21,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: (
   document: { addEventListener() {}, getElementById: () => null, querySelector: () => null }, addEventListener() {}, MutationObserver: class { observe() {} } });
 ctx.window = ctx; ctx.supabase = { createClient: () => sb };
 ctx.App = { hash: () => ctx.location.hash || '#/', setRoute: () => {}, render: () => {} }; // main.js is not loaded here
-for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'cert.js', 'gift.js', 'poll.js', 'flag.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'ui.js', 'charts.js', 'counsel.js', 'apps.js', 'homemap.js', 'visitreport.js', 'drugs.js', 'nurse.js', 'discipline.js', 'leave.js', 'gate.js', 'inquiry.js', 'pk04.js', 'cctv.js', 'lost.js', 'cert.js', 'gift.js', 'poll.js', 'flag.js', 'announce.js', 'docs.js', 'pages.js', 'inforeport.js', 'parent.js', 'help.js']) vm.runInContext(read(f), ctx, { filename: f });
 const { Store, Pages, UI } = ctx;
 
 const fresh = () => {
@@ -1972,6 +1972,14 @@ const tests = {
     assert.match(F.dayBody(td, false), /บันทึกไปแล้วเมื่อ .* เวลา 08:33 น\. โดย หัว&lt;b&gt;/, 'who saved it and when (Bangkok)');
     { const src = read('flag.js'); assert.ok(/id="ap-photos"[^>]*required/.test(src) && src.includes("!files.length ? 'ต้องแนบ"), 'evidence required'); }
     F.set([]); F.setAppeals(null);
+  },
+  'ประกาศหน้าแรก (24 Dec 2026): escaped, hidden / expired only for admins, no signed links, only https links, teachers get no write buttons': () => {
+    const A = ctx.Announce._test, r = { id: 'n1', title: '<b>x', body: '<img src=x>', url: 'https://a.b/c', files: [{ p: 'n1/1-0.pdf', n: 'a<i>.pdf' }], until: null, hidden: false, by_name: 'ผู้<u>', at: '2026-12-24T01:00:00Z' };
+    Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; A.set([r, { ...r, id: 'n2', title: 'ลับ', hidden: true }, { ...r, id: 'n3', title: 'เก่า', until: '2020-01-01' }, { ...r, id: 'n4', title: 'ร้าย', url: 'javascript:alert(1)' }]);
+    const h = A.cardHtml(); assert.doesNotMatch(h, /<b>x|<img src=x>|a<i>|<u>|ลับ|เก่า|data-an-edit|data-an-new|javascript:/); assert.match(h, /data-an-see[\s\S]*data-an-get/);
+    A.set([]); assert.equal(A.cardHtml(), '', 'no card for a teacher without news');
+    Store.profile.role = 'admin'; A.set([{ ...r, hidden: true }]); assert.match(A.cardHtml(), /ซ่อนอยู่[\s\S]*data-an-edit/); A.set(null);
+    assert.doesNotMatch(read('announce.js'), /createSignedUrl|signedUrls\(/, 'a file never gets an address that works when passed on');
   },
   'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {
     const src = read('flag.js');

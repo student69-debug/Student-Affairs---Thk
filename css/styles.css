@@ -1778,3 +1778,13 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .fg-ap-pdf{display:grid;place-content:center;justify-items:center;gap:4px;height:100%;font-size:13px;font-weight:600;color:var(--navy-800,#111770)}
 .fg-ap-st{text-align:center;padding:12px 0}.fg-ap-st>.badge{font-size:18px;padding:8px 18px}
 .fg-saved{margin-bottom:10px}
+/* ประกาศ on the home page (24 Dec 2026) */
+.an-card .btn{min-height:44px}
+.an-item{padding:12px 0;border-bottom:1px solid var(--line,#E3E7EF);min-width:0;overflow-wrap:anywhere}
+.an-item:first-child{padding-top:0}.an-item:last-child{border-bottom:0;padding-bottom:0}
+.an-off{opacity:.7}
+.an-b{margin:6px 0;white-space:pre-wrap}
+.an-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 10px;border-radius:10px;background:#F4F6FB}
+.an-f .an-n{flex:1 1 180px;min-width:0}
+.an-a{display:flex;flex-wrap:wrap;gap:8px}.an-item>.an-a{margin-top:8px}
+.an-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue-600,#2563eb)}
