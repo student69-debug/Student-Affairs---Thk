@@ -1981,9 +1981,10 @@ const tests = {
   'ประกาศหน้าแรก (24 Dec 2026): escaped, hidden / expired only for admins, no signed links, only https links, teachers get no write buttons': () => {
     const A = ctx.Announce._test, r = { id: 'n1', title: '<b>x', body: '<img src=x>', url: 'https://a.b/c', files: [{ p: 'n1/1-0.pdf', n: 'a<i>.pdf' }], until: null, hidden: false, by_name: 'ผู้<u>', at: '2026-12-24T01:00:00Z' };
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; A.set([r, { ...r, id: 'n2', title: 'ลับ', hidden: true }, { ...r, id: 'n3', title: 'เก่า', until: '2020-01-01' }, { ...r, id: 'n4', title: 'ร้าย', url: 'javascript:alert(1)' }]);
-    const h = A.cardHtml(); assert.doesNotMatch(h, /<b>x|<img src=x>|a<i>|<u>|ลับ|เก่า|data-an-edit|data-an-new|data-an-push|javascript:/); assert.match(h, /data-an-see[\s\S]*data-an-get/);
+    const h = A.cardHtml(); assert.doesNotMatch(h, /<b>x|<img src=x>|a<i>|<u>|ลับ|เก่า|data-an-edit|data-an-new|data-an-push|data-an-who|javascript:/); assert.match(h, /data-an-see[\s\S]*data-an-get/);
     A.set([]); assert.equal(A.cardHtml(), '', 'no card for a teacher without news');
     Store.profile.role = 'admin'; A.set([{ ...r, hidden: true }]); assert.match(A.cardHtml(), /ซ่อนอยู่[\s\S]*data-an-edit/); assert.doesNotMatch(A.cardHtml(), /data-an-push/, 'no notice for a hidden one'); A.set([r]); assert.match(A.cardHtml(), /data-an-push/); A.set(null);
+    { const w = A.whoHtml([{ name: 'ก<b>', n: 2, last: '2026-12-24T01:00:00Z' }, { name: 'ข', n: 0 }], ''); assert.match(w, /เปิดแล้ว 1 คน[\s\S]*ก&lt;b&gt;[\s\S]*2 ครั้ง[\s\S]*ยังไม่เปิด 1 คน/); assert.match(A.whoHtml([{ name: 'ข', n: 0 }], 'zz'), /ยังไม่เปิด 0 คน/); }
     assert.doesNotMatch(read('announce.js'), /createSignedUrl|signedUrls\(/, 'a file never gets an address that works when passed on');
   },
   'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {

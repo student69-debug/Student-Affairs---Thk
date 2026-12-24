@@ -1789,3 +1789,4 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .an-a{display:flex;flex-wrap:wrap;gap:8px}.an-item>.an-a{margin-top:8px}
 .an-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue-600,#2563eb)}
 .em-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.em-btns .btn{min-height:44px}
+.an-p{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line,#E3E7EF)}

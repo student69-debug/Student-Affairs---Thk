@@ -21,8 +21,8 @@
       ${r.body ? `<p class="an-b">${esc(r.body)}</p>` : ''}
       ${(r.files || []).map((f, i) => { const see = ['pdf', 'jpg', 'png'].includes(extOf(f.p));
         return `<div class="an-f"><span class="an-n">${icon('paperclip', 'i16')} ${esc(f.n)}</span><span class="an-a">${see ? `<button type="button" class="btn blue" data-an-see="${i}">${icon('eye', 'i16')}ดู</button>` : ''}<button type="button" class="btn green" data-an-get="${i}">${icon('download', 'i16')}ดาวน์โหลด</button></span></div>`; }).join('')}
-      ${r.url && /^https:\/\//.test(r.url) ? `<div class="an-a"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon('external-link', 'i16')}เปิดลิงก์</a></div>` : ''}
-      ${adm ? `<div class="an-a no-print">${live(r) ? `<button type="button" class="btn amber" data-an-push>${icon('bell-ring', 'i16')}แจ้งเตือนครูอีกครั้ง</button>` : ''}<button type="button" class="btn ghost" data-an-edit>${icon('pencil', 'i16')}แก้ไข</button><button type="button" class="btn ghost" data-an-hide>${icon(r.hidden ? 'eye' : 'eye-off', 'i16')}${r.hidden ? 'แสดงอีกครั้ง' : 'ซ่อน'}</button></div>` : ''}</article>`;
+      ${r.url && /^https:\/\//.test(r.url) ? `<div class="an-a"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" data-an-link>${icon('external-link', 'i16')}เปิดลิงก์</a></div>` : ''}
+      ${adm ? `<div class="an-a no-print">${live(r) ? `<button type="button" class="btn amber" data-an-push>${icon('bell-ring', 'i16')}แจ้งเตือนครูอีกครั้ง</button>` : ''}<button type="button" class="btn blue" data-an-who>${icon('users', 'i16')}ใครเปิดแล้ว</button><button type="button" class="btn ghost" data-an-edit>${icon('pencil', 'i16')}แก้ไข</button><button type="button" class="btn ghost" data-an-hide>${icon(r.hidden ? 'eye' : 'eye-off', 'i16')}${r.hidden ? 'แสดงอีกครั้ง' : 'ซ่อน'}</button></div>` : ''}</article>`;
   }
   function cardHtml() {
     const list = (rows || []).filter(live), off = canWrite() ? (rows || []).filter((r) => !live(r)) : [];
@@ -58,8 +58,10 @@
     if (e.target.closest('[data-an-new]')) { form(null); return; }
     const box = e.target.closest('[data-an]'), r = box && (rows || []).find((x) => x.id === box.dataset.an); if (!r) return;
     const see = e.target.closest('[data-an-see]'), get = e.target.closest('[data-an-get]');
+    if (see || get || e.target.closest('[data-an-link]')) Store.sb.rpc('life_news_open', { p_id: r.id }).then(({ error }) => { if (error) console.warn('announce open', error.message); }); // for the admin's list, never in the way
     if (see || get) { const b = see || get; b.disabled = true; await openFile(r.files[Number(see ? see.dataset.anSee : get.dataset.anGet)], !!get); b.disabled = false; return; }
     if (e.target.closest('[data-an-edit]')) { form(r); return; }
+    if (e.target.closest('[data-an-who]')) { who(r); return; }
     if (e.target.closest('[data-an-push]')) {
       if (!await UI.confirm(`ส่งแจ้งเตือน "${r.title}" ถึงครูและบุคลากรทุกคนอีกครั้ง?`, { title: 'แจ้งเตือนครูอีกครั้ง', ok: 'ส่งแจ้งเตือน', tone: 'info' })) return;
       try { const n = check(await Store.sb.rpc('life_news_notify', { p_id: r.id })); toast(`ส่งแจ้งเตือนแล้ว ${n} คน`, 'success'); } catch (x) { toast(x.message, 'error'); }
@@ -70,6 +72,21 @@
       try { check(await Store.sb.rpc('life_news_save', { p: { ...r, seen: r.updated_at, hidden: !r.hidden } })); toast(r.hidden ? 'แสดงประกาศแล้ว' : 'ซ่อนประกาศแล้ว', 'success'); } catch (x) { toast(x.message, 'error'); }
       reload();
     }
+  }
+  // who pressed the link / a file (admin only: life_news_opens refuses everybody else)
+  async function who(r) {
+    let all; try { all = check(await Store.sb.rpc('life_news_opens', { p_id: r.id })) || []; } catch (x) { toast(x.message, 'error'); return; }
+    dialog({ title: 'ใครเปิดแล้ว', body: `<p><b>${esc(r.title)}</b></p><input class="input" id="an-q" placeholder="ค้นหาชื่อครู" aria-label="ค้นหาชื่อครู" style="flex:none;height:44px"><div id="an-who"></div>
+      <p class="muted small">นับเมื่อกดปุ่ม เปิดลิงก์ / ดู / ดาวน์โหลด ในประกาศ เริ่มเก็บ 24 ธ.ค. 2569 · ไม่รู้ว่าเปิดใน Google Drive สำเร็จหรือไม่</p>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    const q = document.getElementById('an-q');
+    q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.preventDefault(); });
+    const list = () => { document.getElementById('an-who').innerHTML = whoHtml(all, q.value); };
+    q.addEventListener('input', list); list();
+  }
+  function whoHtml(all, q) {
+    const t = (q || '').trim().toLowerCase(), f = all.filter((x) => !t || String(x.name).toLowerCase().includes(t)), yes = f.filter((x) => x.n), no = f.filter((x) => !x.n);
+    return `<details class="an-more" open><summary><b>เปิดแล้ว ${yes.length} คน</b></summary>${yes.map((x) => `<div class="an-p"><span>${esc(x.name)}</span><span class="muted small">${esc(UI.fmtDate(x.last, true))}${x.n > 1 ? ` · ${Number(x.n)} ครั้ง` : ''}</span></div>`).join('') || '<p class="muted">ยังไม่มี</p>'}</details>
+      <details class="an-more" ${t ? 'open' : ''}><summary><b>ยังไม่เปิด ${no.length} คน</b></summary>${no.map((x) => `<div class="an-p"><span>${esc(x.name)}</span></div>`).join('') || '<p class="muted">ไม่มี</p>'}</details>`;
   }
   function form(r) {
     const id = r ? r.id : crypto.randomUUID(), old = r ? r.files || [] : [];
@@ -94,5 +111,5 @@
         d.close(); toast(r ? 'บันทึกประกาศแล้ว' : 'ลงประกาศแล้ว', 'success'); reload(); return false; // the 15-minute job copies new files to Drive
       } });
   }
-  window.Announce = { homeCard, homeAfter, _test: { cardHtml, set: (x) => { rows = x; } } };
+  window.Announce = { homeCard, homeAfter, _test: { cardHtml, whoHtml, set: (x) => { rows = x; } } };
 })();
