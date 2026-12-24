@@ -1533,6 +1533,7 @@
     discipline: [['disc_check', 'ผู้ตรวจระเบียบ', 'ตรวจได้ทุกห้องของระดับที่เลือก ไม่เฉพาะห้องที่ปรึกษา', true, 'disc_check_grades'], ['disc_review', 'ผู้ตรวจสอบผล (แทนหัวหน้าระดับ)', 'เลือกตักเตือน / ตัดคะแนน ของระดับที่เลือก และได้รับแจ้งเตือน', false, 'disc_review_grades']],
     // user, 17 Dec 2026 (approved proposal): DB checks in private.duty_grades / beh_student_ok; grades none = every grade
     behavior: [['beh_record', 'ผู้บันทึกพฤติกรรม', 'บันทึก ตัด / คืนคะแนน และกรอก ปค.04 ให้นักเรียนในระดับที่เลือก', false, 'beh_record_grades'], ['beh_task', 'ผู้อนุมัติรายงานตัว / บำเพ็ญประโยชน์ (ปค.04)', 'อนุมัติรูปที่นักเรียนส่งในระดับที่เลือก และได้รับแจ้งเตือน', false, 'beh_task_grades'], ['beh_head', 'ผู้ลงนาม ปค.03 แทนหัวหน้าระดับ', 'ลงนามขั้นหัวหน้าระดับ (ตัดคะแนน) ในระดับที่เลือก ไม่ใช่เคสที่ตัวเองสอบสวน', false, 'beh_head_grades'], ...POSTS.map(([k, t, s]) => [k, t, s + ' ปค.03'])],
+    flag: [['flag_judge', 'ผู้พิจารณาคำร้องหน้าเสาธง', 'อนุมัติ / ไม่อนุมัติคำร้องของครูที่ถูกเช็คว่าไม่มา และได้รับแจ้งเตือน'], ['deputy_director', 'ครูปฏิบัติหน้าที่รองผู้อำนวยการ', 'พิจารณาคำร้องหน้าเสาธง และลงนามขั้นสุดท้าย ปค.03 / ปค.13']],
     gift: [['gift_staff', 'ผู้รับของขวัญ (กิจการพิเศษ)', 'กดรับของ ดูสรุปทั้งโรงเรียน / รายกลุ่มสาระ และส่งออก Excel']],
     cert: [['cert_staff', 'เจ้าหน้าที่ใบรับรองความประพฤติ', 'รับคำร้องและรูปถ่าย พิมพ์หนังสือรับรอง'], ...POSTS.map(([k, t, s]) => [k, t, s + ' ปค.13'])],
     // user, 17 Dec 2026 (approved proposal): DB checks in leave_step1 / leave_head / leave_action (gate) via private.beh_student_ok
@@ -1543,7 +1544,7 @@
   // switches set only in the app's own "สิทธิ์ครูในแอปนี้" (with their grade lists): the ทะเบียนครู dialog keeps them on save
   // duties of discipline / behaviour / leave: no grade list = every grade, [] = none yet (database private.duty_grade_list); counsel_grades keeps none = every grade
   const STRICT = (k) => /^(disc|beh|leave)_/.test(k);
-  const FINE_BADGE = { disc_check: 'ผู้ตรวจระเบียบ', disc_review: 'ผู้ตรวจสอบผลระเบียบ', beh_record: 'ผู้บันทึกพฤติกรรม', beh_task: 'ผู้อนุมัติ ปค.04', beh_head: 'ผู้ลงนาม ปค.03', leave_step1: 'อนุมัติออก ขั้น 1', leave_step2: 'อนุมัติออก ขั้น 2', leave_gate: 'บันทึกออกที่ประตู' };
+  const FINE_BADGE = { disc_check: 'ผู้ตรวจระเบียบ', disc_review: 'ผู้ตรวจสอบผลระเบียบ', beh_record: 'ผู้บันทึกพฤติกรรม', beh_task: 'ผู้อนุมัติ ปค.04', beh_head: 'ผู้ลงนาม ปค.03', leave_step1: 'อนุมัติออก ขั้น 1', leave_step2: 'อนุมัติออก ขั้น 2', leave_gate: 'บันทึกออกที่ประตู', flag_judge: 'พิจารณาคำร้องหน้าเสาธง' };
   const PERM_MAX = 40;
   function appPermsDialog(appId) {
     const app = Apps.all.find((a) => a.id === appId);

@@ -2,8 +2,8 @@
    หัวหน้าระดับ / รองหัวหน้าระดับ (และผู้ดูแล): เลือกวัน + ระดับ → มา / ไม่มา / ไปราชการ / ลา + หมายเหตุ, "ทุกคนมา", บันทึกทั้งรายการครั้งเดียว
    ครูที่ปรึกษา: ปฏิทินสีสถานะของตัวเอง รายวัน / สัปดาห์ / เดือน, กดวัน = รายชื่อทั้งระดับ (user เลือก ก)
    ทุกสิทธิ์ตรวจในฐานข้อมูล: flag_save / flag_roster (เฉพาะหัวหน้าระดับของระดับนั้น), RLS อ่านได้เฉพาะครูของระดับ
-   คนที่ถูกเช็คว่าไม่มาได้แจ้งเตือนทันทีที่ระดับนั้นบันทึก และยื่นคำร้องได้ (23 Dec 2026)
-   แจ้งเตือนทั้งระดับวันละครั้ง (private.flag_notify): หลังบันทึก หรือตามเวลาที่ผู้ดูแลตั้ง (app_settings.flag_notify) */
+   ครูแต่ละคนได้แจ้งเตือนสถานะของตัวเองทันทีที่บันทึก (private.flag_tell, 24 Dec 2026) คนที่ไม่มายื่นคำร้องพร้อมหลักฐานได้
+   สรุปทั้งระดับส่งถึงหัวหน้าระดับวันละครั้ง (private.flag_notify): หลังบันทึก หรือตามเวลาที่ผู้ดูแลตั้ง (app_settings.flag_notify) */
 (function () {
   const { esc, icon, empty, toast, dialog } = UI;
   const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
@@ -61,7 +61,7 @@
     if (!force && loadedMonths.has(m)) return;
     const from = m + '-01', to = addDays(addDays(from, 32).slice(0, 7) + '-01', -1);
     const [rows, days] = await Promise.all([
-      Store.sb.from('flag_checks').select('id,day,grade,entries,by_name,updated_at,notified_at').gte('day', from).lte('day', to).then(check),
+      Store.sb.from('flag_checks').select('id,day,grade,entries,by_name,updated_at,saved_at,notified_at').gte('day', from).lte('day', to).then(check),
       Store.sb.rpc('flag_days', { p_from: from, p_to: to }).then(check),
       heads ? null : Store.sb.rpc('flag_heads').then((r) => { if (!r.error && r.data) heads = r.data; })]); // once per page load
     (days || []).forEach((d) => openDays.add(String(d).slice(0, 10)));
@@ -74,6 +74,9 @@
     busy = busy || Promise.all(todo.map((m) => loadMonth(m))).finally(() => { busy = null; });
     return busy;
   };
+  // "บันทึกไปแล้วเมื่อ … โดย …" (user, 24 Dec 2026): saved_at = the last press of บันทึก (an approved คำร้อง does not move it)
+  const thTime = (iso) => { const t = new Date(new Date(iso).getTime() + 7 * 36e5).toISOString(); return `${new Date(t.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })} เวลา ${t.slice(11, 16)} น.`; };
+  const savedBy = (by, at) => `${at ? `บันทึกไปแล้วเมื่อ ${esc(thTime(at))} ` : 'บันทึกแล้ว '}โดย ${esc(by || '')}`;
   const find = (day, grade) => checks.find((c) => c.day === day && Number(c.grade) === Number(grade));
   const teachOf = (c) => (c ? c.entries.filter((e) => !isHead(e)).map((e) => ({ ...e, h: false })) : []);
   // heads of a day: their own row; days saved before 17 Dec 2026 kept them inside the grade rows (one each)
@@ -116,7 +119,7 @@
     rosterH.forEach((p) => { if (!hrows.some((r) => r.u === p.u)) hrows.push({ u: p.u, n: p.n, s: '', note: '' }); });
     hrows.forEach((r) => { const p = rosterH.find((x) => x.u && x.u === r.u) || {}; r.head = true; r.room = p.r || ''; });
     return { day, grade, rows: rows.concat(hrows), seen: { teach: old ? old.updated_at : null, head: oldH ? oldH.updated_at : null },
-      old: { teach: !!old, head: !!oldH }, by: { teach: old ? old.by_name : '', head: oldH ? oldH.by_name : '' }, hist: [], part }; // hist: undo steps, gone with the form
+      old: { teach: !!old, head: !!oldH }, by: { teach: old ? old.by_name : '', head: oldH ? oldH.by_name : '' }, at: { teach: old ? old.saved_at : null, head: oldH ? oldH.saved_at : null }, hist: [], part }; // hist: undo steps, gone with the form
   }
   // undo (user, 15 Dec 2026): a step = copy of the rows (plain fields) before a tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove a name; max 20
   const UNDO_MAX = 20;
@@ -143,8 +146,8 @@
     const hp = f.part === 'head', saved = f.old[f.part];
     const n = counts(f.rows.filter((r) => inPart(r, f.part)).map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ${hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + f.grade} · ${esc(thDate(f.day))}</h3>
-      <div>${saved ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(f.by[f.part] || '')}</span>` : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
-      <div class="card-body">${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · แจ้งเตือนเฉพาะคนที่เพิ่งถูกเปลี่ยนเป็นไม่มา' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}ได้รับแจ้งเตือนสรุป 1 ครั้ง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
+      <div>${saved ? '<span class="badge b-success">บันทึกแล้ว</span>' : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
+      <div class="card-body">${saved ? `<div class="notice success fg-saved">${icon('circle-check', 'i16')} <b>${savedBy(f.by[f.part], f.at[f.part])}</b></div>` : ''}${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · แจ้งเตือนเฉพาะคนที่สถานะเปลี่ยน' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ครูทุกคนในรายการได้รับแจ้งเตือนสถานะของตัวเอง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
       ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' : ''}
       ${sumBar(n, 'fg-live')}
       ${partsHtml()}
@@ -194,7 +197,7 @@
     const n = counts(rows), what = hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ครูที่ปรึกษา ม.' + form.grade;
     const ok = await UI.confirm(`บันทึกเช็คชื่อ ${what} วันที่ ${thDate(form.day)}?`, {
       title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
-      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">${hp ? 'หัวหน้าระดับทุกคน' : 'ครูในระดับ'}จะได้รับแจ้งเตือนสรุปวันละ 1 ครั้ง${n.absent ? ' · คนที่ไม่มาได้รับแจ้งเตือนทันที และยื่นคำร้องได้' : ''}</p>` });
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p><p class="muted small">ครูแต่ละคนได้รับแจ้งเตือนสถานะของตัวเองทันที${n.absent ? ' · คนที่ไม่มายื่นคำร้องได้' : ''}</p>` });
     if (!ok) return;
     btn.disabled = true;
     try {
@@ -204,7 +207,7 @@
       if (!hp && doneToday && form.day === doneToday.day) doneToday.grades.add(form.grade);
       if (window.Bell) Bell.update();
       await openForm(form.day, form.grade, part);
-      toast(`บันทึกเช็คชื่อ ${what} แล้ว`, 'success');
+      { const c = find(form.day, hp ? HG : form.grade); toast(`บันทึกเช็คชื่อ ${what} แล้ว${c && c.saved_at ? ` · ${thTime(c.saved_at)} โดย ${c.by_name}` : ''}`, 'success'); }
       App.render();
     } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
   }
@@ -216,7 +219,7 @@
       <label class="pl-choice"><input type="radio" name="fg-mode" value="time" ${c.mode === 'time' ? 'checked' : ''}> <span>ส่งตามเวลา (วันจันทร์–ศุกร์) เวลา <input class="input fg-time" type="time" id="fg-time" value="${esc(c.time || '08:30')}"> น. (บันทึกหลังเวลานี้ ส่งทันที)</span></label>
       <hr><label class="pl-choice"><input type="checkbox" id="fg-rm-on" ${rm ? 'checked' : ''}> <span>เตือนหัวหน้าระดับ / รองตอนเช้า (เด้งบนมือถือ) ถ้าระดับยังไม่ได้เช็คชื่อ เวลา <input class="input fg-time" type="time" id="fg-rm" min="08:00" max="08:50" value="${esc(rm || '08:30')}"> น. (จันทร์–ศุกร์ วันละครั้ง ไม่เกิน 08:55 น. เพราะหลังจากนั้นบันทึกไม่ได้)</span></label>
       <div class="form-actions"><button type="button" class="btn blue" data-fg-set>${icon('save', 'i16')}บันทึกการตั้งค่า</button></div>
-      <p class="muted small">ส่งถึงครูที่ปรึกษาและหัวหน้าระดับของระดับนั้น: วันที่ จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ · สรุปไม่ส่งซ้ำเมื่อแก้ไข · คนที่ถูกเช็คว่าไม่มาได้รับแจ้งเตือนส่วนตัวทันทีที่บันทึกเสมอ</p></div></details>`;
+      <p class="muted small">เวลานี้ใช้กับสรุปของระดับ ส่งถึงหัวหน้า / รองหัวหน้าระดับของระดับนั้น: จำนวนแต่ละสถานะ รายชื่อคนที่ไม่มา / ลา / ไปราชการ ไม่ส่งซ้ำเมื่อแก้ไข · ครูแต่ละคนได้รับแจ้งเตือนสถานะของตัวเองทันทีที่บันทึกเสมอ</p></div></details>`;
   }
   function bindSettings(root) {
     const b = root.querySelector('[data-fg-set]'); if (!b) return;
@@ -245,15 +248,15 @@
     for (const g of viewGrades()) { const s = myStatus(d, g); if (s !== 'none' && s !== 'notme') return s; }
     return openDays.has(d) || checks.some((c) => c.day === d) ? 'notme' : 'none';
   }
-  const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} บันทึกโดย ${esc(c.by_name || '')}`).join(' · ');
+  const byLine = (d, g) => [find(d, g), find(d, HG)].filter(Boolean).map((c) => `${Number(c.grade) === HG ? 'หัวหน้าระดับ' : 'ม.' + c.grade} ${savedBy(c.by_name, c.saved_at)}`);
   // one day, every grade the person sees: heads once, then each grade that checked; edit buttons per grade (admin / heads, 60 days)
   function dayBody(day, edit) {
     const gs = viewGrades(), heads = headsOf(day, gs);
     const canEdit = edit && !Store.readOnly() && day <= today() && day >= addDays(today(), -60);
     const eb = canEdit ? writeGrades().filter((g) => gs.includes(g)).map((g) => `<button type="button" class="btn ${find(day, g) ? 'blue' : 'ghost'}" data-fg-edit="${g}">${icon('pencil', 'i16')}${find(day, g) ? 'แก้ไข' : 'เพิ่มเช็คชื่อ'} ม.${g}</button>`).join('') : '';
     const parts = gs.filter((g) => find(day, g)).map((g) => { const es = teachOf(find(day, g));
-      return `<h3 class="fg-gh">ม.${g} <span class="muted small">${es.length} คน · มา ${pct(counts(es))}%</span></h3>${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}<p class="muted small">${byLine(day, g).split(' · ')[0] || ''}</p>`; }).join('');
-    const hp = heads.length ? `${entryTables(heads.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}${find(day, HG) ? `<p class="muted small">หัวหน้าระดับ บันทึกโดย ${esc(find(day, HG).by_name || '')}</p>` : ''}` : '';
+      return `<h3 class="fg-gh">ม.${g} <span class="muted small">${es.length} คน · มา ${pct(counts(es))}%</span></h3>${entryTables(es.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}<p class="muted small">${byLine(day, g)[0] || ''}</p>`; }).join('');
+    const hp = heads.length ? `${entryTables(heads.slice().sort((a, b) => RANK[a.s] - RANK[b.s]))}${find(day, HG) ? `<p class="muted small">หัวหน้าระดับ ${savedBy(find(day, HG).by_name, find(day, HG).saved_at)}</p>` : ''}` : '';
     const all = [...heads, ...gs.flatMap((g) => teachOf(find(day, g)))];
     const missing = gs.filter((g) => !find(day, g));
     return `${eb ? `<div class="fg-rep no-print">${eb}</div>` : ''}${!all.length ? empty(holiday(day) ? 'วันหยุด (ไม่มีระดับใดเช็คชื่อ)' : 'วันนี้ยังไม่มีการบันทึก', 'calendar-x')
@@ -268,12 +271,12 @@
     for (const g of gs) built.push(await build(day, g));
     if (!built.length) return [];
     const sec = (key, f, head) => ({ key, grade: head ? HG : f.grade, rows: f.rows.filter((r) => !!r.head === head).map((r) => ({ ...r })),
-      seen: f.seen[head ? 'head' : 'teach'], old: f.old[head ? 'head' : 'teach'], by: f.by[head ? 'head' : 'teach'], dirty: false });
+      seen: f.seen[head ? 'head' : 'teach'], old: f.old[head ? 'head' : 'teach'], by: f.by[head ? 'head' : 'teach'], at: f.at[head ? 'head' : 'teach'], dirty: false });
     return [sec('head', built[0], true), ...built.map((f) => sec(String(f.grade), f, false))];
   }
   const secTitle = (s) => (s.key === 'head' ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + s.grade);
   const secState = (s) => { const n = counts(s.rows.map((r) => ({ s: r.s || 'none' })));
-    return `${s.dirty ? '<span class="badge b-warning">ยังไม่บันทึกการแก้ไข</span>' : s.old ? `<span class="badge b-success">บันทึกแล้ว</span> <span class="muted small">โดย ${esc(s.by || '')}</span>` : '<span class="badge b-neutral">ยังไม่ได้เช็ค</span>'}
+    return `${s.dirty ? '<span class="badge b-warning">ยังไม่บันทึกการแก้ไข</span>' : s.old ? `<span class="badge b-success">${savedBy(s.by, s.at)}</span>` : '<span class="badge b-neutral">ยังไม่ได้เช็ค</span>'}
       <span class="muted small">${s.rows.length} คน · มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave}${n.none ? ` · ยังไม่เลือก ${n.none}` : ''}</span>`; };
   function secHtml(s, k) {
     return `<details class="fg-sec" data-k="${k}" ${s.open ? 'open' : ''}><summary><b>${secTitle(s)}</b> <span class="fg-sst">${secState(s)}</span></summary>
@@ -291,7 +294,7 @@
     if (left.length) { toast(`ยังไม่ได้เลือกสถานะ ${left.length} คน: ${left.slice(0, 3).map((r) => r.n).join(', ')}${left.length > 3 ? ' …' : ''}`, 'error'); return false; }
     const n = counts(s.rows);
     const ok = await UI.confirm(`บันทึกเช็คชื่อ ${secTitle(s)} วันที่ ${thDate(day)}?`, { title: 'ยืนยันการบันทึก', ok: 'บันทึก', tone: 'info',
-      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p>${n.absent ? '<p class="muted small">คนที่เพิ่งถูกเช็คว่าไม่มาได้รับแจ้งเตือนทันที และยื่นคำร้องได้</p>' : ''}` });
+      html: `<p>มา ${n.present} · ไม่มา ${n.absent} · ไปราชการ ${n.official} · ลา ${n.leave} (มา ${pct(n)}%)</p>${n.absent ? '<p class="muted small">ครูที่สถานะเปลี่ยนได้รับแจ้งเตือนทันที · คนที่ไม่มายื่นคำร้องได้</p>' : ''}` });
     if (!ok) return false;
     btn.disabled = true;
     try {
@@ -299,7 +302,7 @@
       await loadMonth(day.slice(0, 7), true);
       if (s.grade !== HG && doneToday && day === doneToday.day) doneToday.grades.add(s.grade);
       if (window.Bell) Bell.update();
-      toast(`บันทึกเช็คชื่อ ${secTitle(s)} แล้ว`, 'success');
+      { const c = find(day, s.grade); toast(`บันทึกเช็คชื่อ ${secTitle(s)} แล้ว${c && c.saved_at ? ` · ${thTime(c.saved_at)} โดย ${c.by_name}` : ''}`, 'success'); }
       App.render(); return true;
     } catch (e) { toast(e.message, 'error'); btn.disabled = false; return false; }
   }
@@ -503,11 +506,11 @@
     return [at.slice(0, 7), w0.slice(0, 7), addDays(w0, 6).slice(0, 7)];
   };
 
-  // ---- คำร้อง (user, 23 Dec 2026): a teacher marked ไม่มา is told when the grade saves and may file a reason + evidence photos;
-  // กลุ่มบริหารกิจการนักเรียน (admin / affairs_head / deputy_director) decides, approval changes the status in the check (flag_appeal_* RPCs)
+  // ---- คำร้อง (user, 23–24 Dec 2026): a teacher marked ไม่มา files a reason + required evidence (pictures / PDF); only admins, the deputy
+  // director or accounts given the switch flag_judge decide; approved = the check says มา, refused = stays ไม่มา (flag_appeal_* RPCs)
   const BUCKET = 'flag-files';
-  const judge = () => !Store.readOnly() && (Store.isAdmin() || ['affairs_head', 'deputy_director'].some((k) => ((Store.user() || {}).apps || {})[k] === true));
-  const WANT = ['present', 'leave', 'official'];
+  const judge = () => !Store.readOnly() && (Store.isAdmin() || ['deputy_director', 'flag_judge'].some((k) => ((Store.user() || {}).apps || {})[k] === true));
+  const isPdf = (p) => /\.pdf$/i.test(p);
   const AST = { pending: ['รอพิจารณา', 'b-warning'], approved: ['อนุมัติแล้ว', 'b-success'], rejected: ['ไม่อนุมัติ', 'b-danger'], cancelled: ['ยกเลิกแล้ว', 'b-neutral'] };
   let appeals = null, waiting = 0, asked = ''; // waiting: bell count for judges; asked: day whose window already opened by itself
   async function loadAppeals() {
@@ -519,14 +522,18 @@
   const appealMonths = () => { const out = []; for (let m = addDays(today(), -60).slice(0, 7); m <= today().slice(0, 7); m = addDays(m + '-28', 5).slice(0, 7)) out.push(m); return out; };
   const absentDays = () => [...new Set(checks.filter((c) => c.day >= addDays(today(), -60) && c.entries.some((e) => e.u && e.u === me() && e.s === 'absent')).map((c) => c.day))].sort().reverse();
   const canFile = (day) => { const a = appealOf(day); return !Store.readOnly() && (!a || a.status !== 'pending') && absentDays().includes(day); };
+  const resultLine = (a) => (a.review_name ? `<p class="muted small">${a.status === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${esc(a.review_name)}${a.review_at ? ' · ' + esc(thTime(a.review_at)) : ''}${a.review_note ? ' · ' + esc(a.review_note) : ''}</p>` : '');
+  // own request while waiting = the status only (user, 24 Dec 2026)
   const appealInfo = (a, own) => `<div class="fg-ap" data-ap="${esc(a.id)}"><div class="fg-ap-h"><b>${own ? '' : esc(a.by_name) + ' · '}${esc(thDate(a.day))}</b> <span class="badge ${AST[a.status][1]}">${AST[a.status][0]}</span></div>
-      ${!own && a.room ? `<div class="muted small">ที่ปรึกษา ${esc(a.room)}</div>` : ''}
-      <div class="small">ขอแก้จาก ${badge('absent')} เป็น ${badge(a.want)}</div>
+      ${own && a.status === 'pending' ? '' : `${!own && a.room ? `<div class="muted small">ที่ปรึกษา ${esc(a.room)}</div>` : ''}
       <p class="fg-ap-r">${esc(a.reason)}</p>
-      ${(a.photos || []).length ? `<div class="fg-ap-p">${a.photos.map((p, i) => `<button type="button" data-ap-pic="${esc(p)}" aria-label="ดูหลักฐานรูปที่ ${i + 1}">${UI.picImg(BUCKET, p, 'alt="" loading="lazy"')}</button>`).join('')}</div>` : own ? '' : '<p class="muted small">ไม่ได้แนบรูป</p>'}
-      ${a.review_name ? `<p class="muted small">${a.status === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${esc(a.review_name)}${a.review_note ? ' · ' + esc(a.review_note) : ''}</p>` : ''}
-      ${a.status === 'pending' && !Store.readOnly() ? `<div class="fg-ap-b">${own ? `<button type="button" class="btn ghost" data-ap-act="cancel">${icon('x', 'i16')}ยกเลิกคำร้อง</button>`
-        : `<button type="button" class="btn green" data-ap-act="approve">${icon('check', 'i16')}อนุมัติ</button><button type="button" class="btn accent" data-ap-act="reject">${icon('x', 'i16')}ไม่อนุมัติ</button>`}</div>` : ''}</div>`;
+      <div class="fg-ap-p">${(a.photos || []).map((p, i) => `<button type="button" data-ap-pic="${esc(p)}" aria-label="เปิดหลักฐานที่ ${i + 1}">${isPdf(p) ? `<span class="fg-ap-pdf">${icon('file-text')}PDF</span>` : UI.picImg(BUCKET, p, 'alt="" loading="lazy"')}</button>`).join('')}</div>
+      ${resultLine(a)}`}
+      ${a.status === 'pending' && !own && !Store.readOnly() ? `<div class="fg-ap-b"><button type="button" class="btn green" data-ap-act="approve">${icon('check', 'i16')}อนุมัติ (บันทึกว่ามา)</button><button type="button" class="btn accent" data-ap-act="reject">${icon('x', 'i16')}ไม่อนุมัติ</button></div>` : ''}</div>`;
+  function statusDialog(a) {
+    dialog({ title: `คำร้อง · ${thDate(a.day)}`, size: 'sm', body: `<div class="fg-ap-st"><span class="badge ${AST[a.status][1]}">${AST[a.status][0]}</span>${a.status === 'pending' ? '' : `<p>สถานะในระบบ: ${badge(a.status === 'approved' ? a.want : 'absent')}</p>${resultLine(a)}`}</div>`,
+      footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+  }
   function appealHtml() {
     const days = absentDays(), mine = appeals.filter((a) => a.user_id === me()), todo = judge() ? toJudge() : [], done = judge() ? appeals.filter((a) => a.user_id !== me() && ['approved', 'rejected'].includes(a.status)).slice(0, 30) : [];
     const free = days.filter((d) => !appealOf(d) || appealOf(d).status !== 'pending');
@@ -538,52 +545,54 @@
       ${done.length ? card('archive', 'พิจารณาแล้วล่าสุด', `<div class="fg-aps">${done.map((a) => appealInfo(a, false)).join('')}</div>`) : ''}`;
   }
   function appealDialog(day) {
-    const d = dialog({ title: 'ยื่นคำร้อง · ไม่ได้เข้าแถวหน้าเสาธง', submitLabel: 'ส่งคำร้อง',
-      body: `<div class="notice info">${icon('flag', 'i16')} <span>${esc(thDate(day))} คุณถูกเช็คว่า "ไม่มา" · ชี้แจงเหตุผลและแนบหลักฐานได้ กลุ่มบริหารกิจการนักเรียนเป็นผู้พิจารณา</span></div>
-        <div class="field"><label>ขอแก้สถานะเป็น <span class="req">*</span></label>${WANT.map((k) => `<label class="pl-choice"><input type="radio" name="want" value="${k}" required> <span>${{ present: 'มา (มาเข้าแถวแล้ว แต่ถูกเช็คว่าไม่มา)', leave: 'ลา', official: 'ไปราชการ' }[k]}</span></label>`).join('')}</div>
-        <div class="field"><label>เหตุผล <span class="req">*</span></label><textarea class="textarea" name="reason" rows="4" minlength="5" maxlength="1000" required placeholder="เช่น คุมนักเรียนที่ประตูหน้าโรงเรียนตั้งแต่ 07:30 น."></textarea></div>
-        <div class="field"><label>รูปหลักฐาน (ไม่บังคับ ไม่เกิน 3 รูป)</label><input class="input lf-file" type="file" id="ap-photos" accept="image/*" multiple><div class="muted small" id="ap-n"></div></div>`,
+    const d = dialog({ title: 'ยื่นคำร้องกรณีมีเหตุจำเป็น', submitLabel: 'ยื่นคำร้อง',
+      body: `<div class="notice info">${icon('flag', 'i16')} <span>${esc(thDate(day))} ไม่มาปฏิบัติหน้าที่กิจกรรมหน้าเสาธง · รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียนเป็นผู้พิจารณา ถ้าอนุมัติจะบันทึกว่ามา</span></div>
+        <div class="field"><label>เหตุผลความจำเป็น <span class="req">*</span></label><textarea class="textarea" name="reason" rows="4" minlength="5" maxlength="1000" required placeholder="เช่น คุมนักเรียนที่ประตูหน้าโรงเรียนตั้งแต่ 07:30 น."></textarea></div>
+        <div class="field"><label>รูปภาพหรือเอกสารประกอบ <span class="req">*</span></label><input class="input lf-file" type="file" id="ap-photos" accept="image/*,application/pdf,.pdf" multiple required><div class="muted small" id="ap-n">ต้องแนบ 1–3 ไฟล์ (รูปภาพ หรือ PDF ไม่เกิน 10 MB)</div></div>`,
       onSubmit: async (v) => {
-        const files = [...d.form.querySelector('#ap-photos').files];
-        if (files.length > 3) { toast('แนบรูปได้ไม่เกิน 3 รูป', 'error'); return false; }
-        if (v.reason.trim().length < 5) { toast('ใส่เหตุผลอย่างน้อย 5 ตัวอักษร', 'error'); return false; }
+        const files = [...d.form.querySelector('#ap-photos').files], pdf = (f) => f.type === 'application/pdf' || isPdf(f.name);
+        const bad = !files.length ? 'ต้องแนบรูปภาพหรือเอกสารประกอบอย่างน้อย 1 ไฟล์' : files.length > 3 ? 'แนบได้ไม่เกิน 3 ไฟล์' : files.some((f) => !pdf(f) && !/^image\//.test(f.type)) ? 'แนบได้เฉพาะรูปภาพหรือไฟล์ PDF'
+          : files.some((f) => pdf(f) && f.size > 10485760) ? 'ไฟล์ PDF ใหญ่เกิน 10 MB' : v.reason.trim().length < 5 ? 'ใส่เหตุผลอย่างน้อย 5 ตัวอักษร' : '';
+        if (bad) { toast(bad, 'error'); return false; }
         try {
           const id = crypto.randomUUID(), photos = [];
-          for (const [i, f] of files.entries()) { const path = `${id}/proof-${Date.now()}-${i}.jpg`; check(await Store.sb.storage.from(BUCKET).upload(path, await UI.shrinkImage(f, 1600, 0.85), { contentType: 'image/jpeg' })); photos.push(path); }
-          check(await Store.sb.rpc('flag_appeal_save', { p: { id, day, want: v.want, reason: v.reason.trim(), photos } }));
+          for (const [i, f] of files.entries()) { const doc = pdf(f), path = `${id}/proof-${Date.now()}-${i}.${doc ? 'pdf' : 'jpg'}`; check(await Store.sb.storage.from(BUCKET).upload(path, doc ? new Blob([f], { type: 'application/pdf' }) : await UI.shrinkImage(f, 1600, 0.85), { contentType: doc ? 'application/pdf' : 'image/jpeg' })); photos.push(path); }
+          check(await Store.sb.rpc('flag_appeal_save', { p: { id, day, reason: v.reason.trim(), photos } }));
           (async () => { for (const p of photos) await Store.driveSync(BUCKET, p); })(); // Drive copy in the background, one by one (its lock times out on parallel calls)
         } catch (e) { toast(e.message, 'error'); return false; }
-        toast('ส่งคำร้องแล้ว · รอกลุ่มบริหารกิจการนักเรียนพิจารณา', 'success');
-        d.close(); appeals = null; App.render(); return false;
+        toast('ยื่นคำร้องแล้ว', 'success');
+        d.close(); appeals = null; asked = day; App.render(); statusDialog({ day, status: 'pending' }); return false;
       } });
-    d.form.querySelector('#ap-photos').addEventListener('change', (e) => { const n = e.target.files.length; d.form.querySelector('#ap-n').textContent = n ? `เลือกแล้ว ${n} รูป${n > 3 ? ' · เกิน 3 รูป' : ''}` : ''; });
+    d.form.querySelector('#ap-photos').addEventListener('change', (e) => { const n = e.target.files.length; d.form.querySelector('#ap-n').textContent = n ? `เลือกแล้ว ${n} ไฟล์${n > 3 ? ' · เกิน 3 ไฟล์' : ''}` : 'ต้องแนบ 1–3 ไฟล์ (รูปภาพ หรือ PDF ไม่เกิน 10 MB)'; });
   }
   async function appealAct(a, act) {
-    const run = async (note) => { const r = check(await Store.sb.rpc('flag_appeal_action', { p_id: a.id, p_action: act, p_note: note || '' }));
-      if (act === 'approve') loadedMonths.delete(a.day.slice(0, 7)); if (form && form.day === a.day) form = null; // the check changed
-      return r; };
+    const run = async (note) => { check(await Store.sb.rpc('flag_appeal_action', { p_id: a.id, p_action: act, p_note: note || '' }));
+      if (act === 'approve') { loadedMonths.delete(a.day.slice(0, 7)); if (form && form.day === a.day) form = null; } }; // the check changed
     const after = (msg) => { appeals = null; toast(msg, 'success'); App.render(); };
     const fail = (e) => { toast(e.message, 'error'); appeals = null; App.render(); };
     if (act === 'reject') {
       const d = dialog({ title: 'ไม่อนุมัติคำร้อง', size: 'sm', submitLabel: 'ไม่อนุมัติ', submitClass: 'accent', undo: false,
-        body: `<p>${esc(a.by_name)} · ${esc(thDate(a.day))}</p><div class="field"><label>เหตุผล (ครูจะเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" rows="3" maxlength="500" required></textarea></div>`,
+        body: `<p>${esc(a.by_name)} · ${esc(thDate(a.day))} · สถานะจะคงไว้ว่าไม่มา</p><div class="field"><label>เหตุผล (ครูจะเห็นข้อความนี้) <span class="req">*</span></label><textarea class="textarea" name="note" rows="3" maxlength="500" required></textarea></div>`,
         onSubmit: async (v) => { if (!v.note.trim()) { toast('ใส่เหตุผล', 'error'); return false; } try { await run(v.note.trim()); d.close(); after('ไม่อนุมัติคำร้องแล้ว'); } catch (e) { d.close(); fail(e); } return false; } });
       return;
     }
-    const ok = await UI.confirm(act === 'approve' ? `อนุมัติคำร้องของ ${a.by_name} วันที่ ${thDate(a.day)}? สถานะจะเปลี่ยนเป็น "${ST[a.want][0]}"` : `ยกเลิกคำร้องวันที่ ${thDate(a.day)}?`,
-      { title: act === 'approve' ? 'อนุมัติคำร้อง' : 'ยกเลิกคำร้อง', ok: act === 'approve' ? 'อนุมัติ' : 'ยกเลิกคำร้อง', cancel: 'กลับ', tone: act === 'approve' ? 'info' : 'warn' });
-    if (!ok) return;
-    try { await run(); after(act === 'approve' ? 'อนุมัติแล้ว · เปลี่ยนสถานะให้เรียบร้อย' : 'ยกเลิกคำร้องแล้ว'); } catch (e) { fail(e); }
+    if (!await UI.confirm(`อนุมัติคำร้องของ ${a.by_name} วันที่ ${thDate(a.day)}? ระบบจะบันทึกว่า "มา"`, { title: 'อนุมัติคำร้อง', ok: 'อนุมัติ', cancel: 'กลับ', tone: 'info' })) return;
+    try { await run(); after('อนุมัติแล้ว · บันทึกว่ามาเรียบร้อย'); } catch (e) { fail(e); }
   }
   function bindAppeals(root, q) {
     root.querySelectorAll('[data-ap-new]').forEach((b) => b.addEventListener('click', () => appealDialog(b.dataset.apNew)));
     root.querySelectorAll('[data-ap-act]').forEach((b) => b.addEventListener('click', () => { const a = appeals.find((x) => x.id === b.closest('[data-ap]').dataset.ap); if (a) appealAct(a, b.dataset.apAct); }));
-    root.querySelectorAll('[data-ap-pic]').forEach((b) => b.addEventListener('click', () => {
+    root.querySelectorAll('[data-ap-pic]').forEach((b) => b.addEventListener('click', async () => {
+      if (isPdf(b.dataset.apPic)) { // the tab opens inside the tap (a later window.open would be blocked)
+        const w = window.open('', '_blank'), url = (await Store.signedUrls(BUCKET, [b.dataset.apPic]).catch(() => new Map())).get(b.dataset.apPic);
+        if (url && w) { w.opener = null; w.location.href = url; } else { if (w) w.close(); toast('เปิดเอกสารไม่สำเร็จ ลองอีกครั้ง', 'error'); }
+        return;
+      }
       dialog({ title: 'หลักฐาน', body: `<div>${UI.picImg(BUCKET, b.dataset.apPic, 'class="photo-full" alt="รูปหลักฐาน"')}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
       UI.hydratePhotos(document.getElementById('dialog-root'));
     }));
     // opened from the notice: the window comes up by itself, once
-    if (q.d && asked !== q.d && !appealOf(q.d) && canFile(q.d)) { asked = q.d; appealDialog(q.d); }
+    if (q.d && asked !== q.d) { const a = appealOf(q.d); if (a) { asked = q.d; statusDialog(a); } else if (canFile(q.d)) { asked = q.d; appealDialog(q.d); } }
     if (window.Bell) Bell.update();
   }
 

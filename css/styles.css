@@ -1775,3 +1775,6 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .fg-ap-b .btn,.fg-ap-d .btn{min-height:44px}
 .fg-ap-d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line,#E3E7EF)}
 .fg-ap-d:last-child{border-bottom:0}
+.fg-ap-pdf{display:grid;place-content:center;justify-items:center;gap:4px;height:100%;font-size:13px;font-weight:600;color:var(--navy-800,#111770)}
+.fg-ap-st{text-align:center;padding:12px 0}.fg-ap-st>.badge{font-size:18px;padding:8px 18px}
+.fg-saved{margin-bottom:10px}

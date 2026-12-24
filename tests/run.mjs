@@ -1962,11 +1962,15 @@ const tests = {
     assert.deepEqual([...F.absentDays()], [td]); assert.ok(F.canFile(td)); assert.ok(!F.judge());
     assert.match(F.appealHtml(), /data-ap-new/); assert.doesNotMatch(F.appealHtml(), /รอพิจารณา \(/);
     const a = { id: 'a1', user_id: 't', by_name: 'ครู <b>', day: td, want: 'leave', reason: '<img src=x>', photos: [], status: 'pending' };
-    F.setAppeals([a]); assert.ok(!F.canFile(td), 'one open request a day'); assert.match(F.appealHtml(), /data-ap-act="cancel"/); assert.doesNotMatch(F.appealHtml(), /data-ap-act="approve"|<img src=x>/);
+    F.setAppeals([a]); assert.ok(!F.canFile(td), 'one open request a day'); assert.match(F.appealHtml(), /รอพิจารณา/); assert.doesNotMatch(F.appealHtml(), /data-ap-act|<img src=x>|&lt;img/, 'own waiting request = the status only');
     F.setAppeals([{ ...a, status: 'rejected' }]); assert.ok(F.canFile(td), 'may file again after a refusal');
-    Store.profile = { id: 'j', role: 'grade_head', name: 'j', apps: { affairs_head: true } }; F.setAppeals([a]);
+    Store.profile = { id: 'j', role: 'grade_head', name: 'j', apps: { affairs_head: true } }; assert.ok(!F.judge(), 'only admin / deputy / the switch (24 Dec 2026)');
+    Store.profile.apps = { flag_judge: true }; F.setAppeals([{ ...a, photos: ['a1/proof-1-0.pdf'] }]); assert.match(F.appealHtml(), /fg-ap-pdf/);
     assert.ok(F.judge()); assert.match(F.appealHtml(), /data-ap-act="approve"/); assert.match(F.appealHtml(), /ครู &lt;b&gt;/); assert.doesNotMatch(F.appealHtml(), /<img src=x>/);
     F.setAppeals([{ ...a, user_id: 'j' }]); assert.doesNotMatch(F.appealHtml(), /data-ap-act="approve"/, 'never the own request');
+    F.set([{ id: '1', day: td, grade: 2, entries: [{ u: 't', n: 'x', s: 'present' }], by_name: 'หัว<b>', saved_at: td + 'T01:33:00Z' }]);
+    assert.match(F.dayBody(td, false), /บันทึกไปแล้วเมื่อ .* เวลา 08:33 น\. โดย หัว&lt;b&gt;/, 'who saved it and when (Bangkok)');
+    { const src = read('flag.js'); assert.ok(/id="ap-photos"[^>]*required/.test(src) && src.includes("!files.length ? 'ต้องแนบ"), 'evidence required'); }
     F.set([]); F.setAppeals(null);
   },
   'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {
@@ -2072,7 +2076,7 @@ const tests = {
     const m = read('main.js');
     assert.match(m, /am && Store\.isAdmin\(\) && Apps\.all\.some/, 'button only for admins on a real app');
     assert.match(m, /'app-perms': \(el\) => Pages\.appPermsDialog/);
-    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review', 'beh_record', 'beh_task', 'beh_head', 'leave_step1', 'leave_step2', 'leave_gate', 'gift_staff'];
+    const known = ['nurse_staff', 'counsel_staff', 'cctv_staff', 'lost_staff', 'cert_staff', 'affairs_head', 'deputy_director', 'disc_check', 'disc_review', 'beh_record', 'beh_task', 'beh_head', 'leave_step1', 'leave_step2', 'leave_gate', 'gift_staff', 'flag_judge'];
     for (const [app, list] of Object.entries(Pages.APP_DUTIES)) {
       assert.ok(ctx.Apps.all.some((a) => a.id === app), app);
       for (const d of list) assert.ok(known.includes(d[0]), d[0]);
