@@ -810,6 +810,7 @@
     'users-bulk-role': () => Pages.bulkRoleDialog(),
     'users-bulk-apps': () => Pages.bulkAppsDialog(),
     'users-bulk-push': () => Pages.bulkPushDialog(),
+    'staff-emails': () => Pages.staffEmailsDialog(),
     'users-bulk-delete': () => Pages.bulkDeleteDialog(),
     'apps-edit': (el) => Pages.appsDialog(el.dataset.id),
     'app-perms': (el) => Pages.appPermsDialog(el.dataset.app),

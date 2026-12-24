@@ -1973,6 +1973,11 @@ const tests = {
     { const src = read('flag.js'); assert.ok(/id="ap-photos"[^>]*required/.test(src) && src.includes("!files.length ? 'ต้องแนบ"), 'evidence required'); }
     F.set([]); F.setAppeals(null);
   },
+  'คัดลอกอีเมลครู (24 Dec 2026): working approved staff only, once each, school addresses apart': () => {
+    const u0 = Store.data.users, mk = (id, role, email, status) => ({ id, role, email, name: id, status });
+    Store.data.users = [mk('1', 'teacher', 'A@thk.ac.th'), mk('2', 'admin', 'a@thk.ac.th '), mk('3', 'teacher', 'b@gmail.com'), mk('4', 'pending', 'p@thk.ac.th'), mk('5', 'parent', 'x@thk.ac.th'), mk('6', 'teacher', 'old@thk.ac.th', 'retired'), mk('7', 'teacher', 'bad,x@thk.ac.th'), mk('8', 'security', 'tv@thk.ac.th')];
+    const E = ctx.Pages.staffEmails(); assert.deepEqual([[...E.school], [...E.other]], [['a@thk.ac.th'], ['b@gmail.com']]); Store.data.users = u0;
+  },
   'ประกาศหน้าแรก (24 Dec 2026): escaped, hidden / expired only for admins, no signed links, only https links, teachers get no write buttons': () => {
     const A = ctx.Announce._test, r = { id: 'n1', title: '<b>x', body: '<img src=x>', url: 'https://a.b/c', files: [{ p: 'n1/1-0.pdf', n: 'a<i>.pdf' }], until: null, hidden: false, by_name: 'ผู้<u>', at: '2026-12-24T01:00:00Z' };
     Store.profile = { id: 't', role: 'teacher', name: 'x', apps: {} }; A.set([r, { ...r, id: 'n2', title: 'ลับ', hidden: true }, { ...r, id: 'n3', title: 'เก่า', until: '2020-01-01' }, { ...r, id: 'n4', title: 'ร้าย', url: 'javascript:alert(1)' }]);

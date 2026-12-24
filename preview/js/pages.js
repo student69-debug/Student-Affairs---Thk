@@ -554,11 +554,32 @@
     </div></div>`;
   }
   const picked = new Set(); // ticked accounts in ทะเบียนครู (bulk role / apps)
+  // e-mails of the working staff, ready to paste into a Google Drive share box (user, 24 Dec 2026); admin page only
+  const EMAIL_BATCH = 100; // pasting everybody at once may be refused by the share box
+  function staffEmails() {
+    const all = [...new Set(D().users.filter((u) => !['pending', 'parent', 'security', 'intern'].includes(u.role) && !inactive(u)).map((u) => String(u.email || '').trim().toLowerCase()).filter((e) => /^[^\s,;@]+@[^\s,;@]+$/.test(e)))].sort();
+    return { school: all.filter((e) => e.endsWith('@thk.ac.th')), other: all.filter((e) => !e.endsWith('@thk.ac.th')) };
+  }
+  function staffEmailsDialog() {
+    const E = staffEmails(), sets = [];
+    const part = (t, note, list) => { let h = ''; for (let i = 0; i < list.length; i += EMAIL_BATCH) { const b = list.slice(i, i + EMAIL_BATCH); sets.push(b);
+      h += `<button type="button" class="btn blue" data-em="${sets.length - 1}">${icon('copy', 'i16')}คัดลอก ${i + 1}–${i + b.length}</button>`; }
+      return `<div class="field"><label>${t} (${list.length} อีเมล)</label><div class="muted small">${note}</div><div class="em-btns">${h || '<span class="muted">ไม่มี</span>'}</div></div>`; };
+    UI.dialog({ title: 'คัดลอกอีเมลครู', body: `<div class="notice info">${icon('info', 'i16')}<span>ใช้วางในช่องแชร์ของ Google Drive: กดคัดลอกทีละชุด → วางในช่อง "เพิ่มผู้คน" → เลือก "ผู้มีสิทธิ์อ่าน" → เอาติ๊ก "แจ้งผู้คน" ออก → แชร์ แล้วทำชุดถัดไป</span></div>
+      ${part('อีเมลโรงเรียน @thk.ac.th', 'แนะนำ', E.school)}${part('อีเมลส่วนตัว / อื่น ๆ', 'บัญชีที่ครูใช้สมัครระบบด้วยอีเมลอื่น ตรวจก่อนให้สิทธิ์', E.other)}
+      <p class="muted small">รวมเฉพาะครูและบุคลากรที่อนุมัติแล้วและยังปฏิบัติงาน ไม่รวมนักเรียน ผู้ปกครอง และบัญชีรออนุมัติ</p><textarea class="textarea" id="em-out" rows="4" readonly hidden aria-label="อีเมลที่คัดลอก"></textarea>`,
+      footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+    document.querySelectorAll('#dialog-root [data-em]').forEach((b) => b.addEventListener('click', async () => {
+      const list = sets[Number(b.dataset.em)], text = list.join(', ');
+      try { await navigator.clipboard.writeText(text); UI.toast(`คัดลอกแล้ว ${list.length} อีเมล`, 'success'); b.classList.replace('blue', 'green'); }
+      catch (e) { const o = document.getElementById('em-out'); o.hidden = false; o.value = text; o.select(); UI.toast('กด Ctrl+C เพื่อคัดลอก'); }
+    }));
+  }
   function teachers(q) {
     if (!Store.isAdmin()) return { title: 'ทะเบียนครู', html: `<div class="card lock-box">${icon('lock', 'i28')}<h3>เฉพาะผู้ดูแลระบบ</h3><p class="muted" style="margin:0">ทะเบียนครูดูได้เฉพาะผู้ดูแลระบบ และหัวหน้า/รองหัวหน้าระดับ (เฉพาะระดับชั้นที่ดูแล)</p></div>` };
     const tab = q.tab === 'history' ? 'history' : 'list';
     const tabs = `<div class="tabs">${[['list', 'รายชื่อครู'], ['history', 'ประวัติการเปลี่ยนแปลง']].map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="go" data-href="#/teachers?tab=${k}">${l}</button>`).join('')}</div>`;
-    const actions = `<button class="btn blue" data-action="room-auto">${icon('wand-sparkles')}จับคู่ห้อง / ระดับชั้นอัตโนมัติ</button>`;
+    const actions = `<button class="btn blue" data-action="room-auto">${icon('wand-sparkles')}จับคู่ห้อง / ระดับชั้นอัตโนมัติ</button><button class="btn green" data-action="staff-emails">${icon('mail')}คัดลอกอีเมลครู</button>`;
     if (tab === 'history') {
       const h = D().history.filter(isStaffEvent);
       return { title: 'ทะเบียนครู', actions, html: tabs + `<div class="card"><div class="card-head"><h3>ประวัติการเปลี่ยนแปลง · ครู / บัญชีผู้ใช้</h3><span class="muted small">สมัคร อนุมัติ เปลี่ยนบทบาท สิทธิ์แอป ห้อง/ระดับชั้น และการลบบัญชี</span></div>
@@ -1855,5 +1876,5 @@
     });
   }
 
-  window.Pages = { unregistered, appPermsDialog, APP_DUTIES, studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
+  window.Pages = { staffEmails, staffEmailsDialog, unregistered, appPermsDialog, APP_DUTIES, studentAppsSet, studentAppsCard, mHomeHtml, watchRows, usersTable, usageReport, dbUsageHtml, roomCover, mergeApps, approveAllDialog, bulkRoleDialog, bulkAppsDialog, bulkPushDialog, bulkDeleteDialog, home, myRoomsHtml, numberRows, search, student, registry, teachers, reports, settings, roomDialog, gradeDialog, autoRooms, appsDialog, studentDialog, statusDialog, deleteDialog, promoteDialog, exportCSV, importDialog, template, reportExport, ROLES, approveRequest, planFor, importRows, contactRows, sexOf, contactTemplate, photoRows, backupDialog };
 })();

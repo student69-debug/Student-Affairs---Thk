@@ -1788,3 +1788,4 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .an-f .an-n{flex:1 1 180px;min-width:0}
 .an-a{display:flex;flex-wrap:wrap;gap:8px}.an-item>.an-a{margin-top:8px}
 .an-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue-600,#2563eb)}
+.em-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.em-btns .btn{min-height:44px}
