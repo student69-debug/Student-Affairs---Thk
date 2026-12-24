@@ -106,8 +106,8 @@
     const [term, year] = String(x.issue_term || x.term || '/').split('/');
     return `<div class="ctf"><img class="ctf-garuda" src="img/garuda.png?v=20261215k" alt="" onerror="this.remove()">
       <h1>หนังสือรับรองความประพฤติ</h1>
-      <p class="i">หนังสือรับรองฉบับนี้ให้ไว้เพื่อแสดงว่า <b>${esc(nameOf(x))}</b> เลขประจำตัว ${esc(TH_DIGIT(x.student_id))}
-        เกิดวันที่ ${esc(TH_DIGIT(b.d || ''))} เดือน ${esc(b.m || '')} พ.ศ.${esc(TH_DIGIT(b.y || ''))} บิดาชื่อ ${esc(x.father || '-')} มารดาชื่อ ${esc(x.mother || '-')}
+      <p class="i">หนังสือรับรองฉบับนี้ให้ไว้เพื่อแสดงว่า <b class="nm">${esc(nameOf(x))}</b> เลขประจำตัว ${esc(TH_DIGIT(x.student_id))}
+        เกิดวันที่ ${esc(TH_DIGIT(b.d || ''))} เดือน ${esc(b.m || '')} พ.ศ.${esc(TH_DIGIT(b.y || ''))} บิดาชื่อ <span class="nm">${esc(x.father || '-')}</span> มารดาชื่อ <span class="nm">${esc(x.mother || '-')}</span>
         เป็นนักเรียนชั้นมัธยมศึกษาปีที่ ${esc(TH_DIGIT(i.grade || ''))} ภาคเรียนที่ ${esc(TH_DIGIT(term))} ปีการศึกษา ${esc(TH_DIGIT(year))} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม
         สังกัดสำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน กระทรวงศึกษาธิการ เป็นผู้มีความประพฤติ <b>เรียบร้อย</b></p>
       <p class="i">หนังสือรับรองฉบับนี้ออกให้ไว้สำหรับใช้ประกอบ ${esc(x.purpose)}</p>
