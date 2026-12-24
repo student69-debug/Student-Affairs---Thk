@@ -17,12 +17,12 @@
     const adm = canWrite();
     return `<article class="an-item${live(r) ? '' : ' an-off'}" data-an="${esc(r.id)}">
       <div class="an-h"><b>${esc(r.title)}</b>${live(r) ? '' : ` <span class="badge b-neutral">${r.hidden ? 'ซ่อนอยู่' : 'หมดเวลาแสดง'}</span>`}</div>
-      <div class="muted small">${esc(UI.fmtDate(r.at))} · ${esc(r.by_name)}${adm && r.until ? ` · แสดงถึง ${esc(UI.fmtDate(r.until))}` : ''}</div>
+      <div class="muted small">${esc(UI.fmtDate(r.at))} · ${esc(r.by_name)}${adm && r.until ? ` · แสดงถึง ${esc(UI.fmtDate(r.until))}` : ''}${adm && r.notified_at ? ` · แจ้งเตือนล่าสุด ${esc(UI.fmtDate(r.notified_at, true))}` : ''}</div>
       ${r.body ? `<p class="an-b">${esc(r.body)}</p>` : ''}
       ${(r.files || []).map((f, i) => { const see = ['pdf', 'jpg', 'png'].includes(extOf(f.p));
         return `<div class="an-f"><span class="an-n">${icon('paperclip', 'i16')} ${esc(f.n)}</span><span class="an-a">${see ? `<button type="button" class="btn blue" data-an-see="${i}">${icon('eye', 'i16')}ดู</button>` : ''}<button type="button" class="btn green" data-an-get="${i}">${icon('download', 'i16')}ดาวน์โหลด</button></span></div>`; }).join('')}
       ${r.url && /^https:\/\//.test(r.url) ? `<div class="an-a"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon('external-link', 'i16')}เปิดลิงก์</a></div>` : ''}
-      ${adm ? `<div class="an-a no-print"><button type="button" class="btn ghost" data-an-edit>${icon('pencil', 'i16')}แก้ไข</button><button type="button" class="btn ghost" data-an-hide>${icon(r.hidden ? 'eye' : 'eye-off', 'i16')}${r.hidden ? 'แสดงอีกครั้ง' : 'ซ่อน'}</button></div>` : ''}</article>`;
+      ${adm ? `<div class="an-a no-print">${live(r) ? `<button type="button" class="btn amber" data-an-push>${icon('bell-ring', 'i16')}แจ้งเตือนครูอีกครั้ง</button>` : ''}<button type="button" class="btn ghost" data-an-edit>${icon('pencil', 'i16')}แก้ไข</button><button type="button" class="btn ghost" data-an-hide>${icon(r.hidden ? 'eye' : 'eye-off', 'i16')}${r.hidden ? 'แสดงอีกครั้ง' : 'ซ่อน'}</button></div>` : ''}</article>`;
   }
   function cardHtml() {
     const list = (rows || []).filter(live), off = canWrite() ? (rows || []).filter((r) => !live(r)) : [];
@@ -38,7 +38,7 @@
     const el = document.getElementById('ann-card'); if (!el) return;
     el.addEventListener('click', onClick);
     if (rows && Date.now() - at < 60000) return; // redraws of the home page do not ask again
-    try { rows = check(await Store.sb.from('life_news').select('id,title,body,url,files,until,hidden,by_name,at,updated_at').order('at', { ascending: false }).limit(50)) || []; at = Date.now(); draw(); } catch (e) { console.warn('announce', e.message); }
+    try { rows = check(await Store.sb.from('life_news').select('id,title,body,url,files,until,hidden,by_name,at,updated_at,notified_at').order('at', { ascending: false }).limit(50)) || []; at = Date.now(); draw(); } catch (e) { console.warn('announce', e.message); }
   }
   const reload = async () => { at = 0; const el = document.getElementById('ann-card'); if (el) { el.removeEventListener('click', onClick); await homeAfter(); } };
 
@@ -60,6 +60,11 @@
     const see = e.target.closest('[data-an-see]'), get = e.target.closest('[data-an-get]');
     if (see || get) { const b = see || get; b.disabled = true; await openFile(r.files[Number(see ? see.dataset.anSee : get.dataset.anGet)], !!get); b.disabled = false; return; }
     if (e.target.closest('[data-an-edit]')) { form(r); return; }
+    if (e.target.closest('[data-an-push]')) {
+      if (!await UI.confirm(`ส่งแจ้งเตือน "${r.title}" ถึงครูและบุคลากรทุกคนอีกครั้ง?`, { title: 'แจ้งเตือนครูอีกครั้ง', ok: 'ส่งแจ้งเตือน', tone: 'info' })) return;
+      try { const n = check(await Store.sb.rpc('life_news_notify', { p_id: r.id })); toast(`ส่งแจ้งเตือนแล้ว ${n} คน`, 'success'); } catch (x) { toast(x.message, 'error'); }
+      reload(); return;
+    }
     if (e.target.closest('[data-an-hide]')) {
       if (!r.hidden && !await UI.confirm(`ซ่อนประกาศ "${r.title}"? ครูจะไม่เห็นประกาศและเปิดไฟล์แนบไม่ได้ แสดงอีกครั้งได้ทุกเมื่อ`, { title: 'ซ่อนประกาศ', ok: 'ซ่อน', tone: 'warn' })) return;
       try { check(await Store.sb.rpc('life_news_save', { p: { ...r, seen: r.updated_at, hidden: !r.hidden } })); toast(r.hidden ? 'แสดงประกาศแล้ว' : 'ซ่อนประกาศแล้ว', 'success'); } catch (x) { toast(x.message, 'error'); }
