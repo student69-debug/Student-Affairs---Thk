@@ -324,6 +324,16 @@
      the same page) and puts the bare main address back in the bar. App.hash() = the current route for every reader. */
   let curRoute = location.hash && location.hash !== '#' ? location.hash : (sessionStorage.getItem('sa-route') || '#/');
   const bare = () => location.pathname + location.search;
+  /* a teacher's request, 25 Dec 2026: an installed app has no browser back button. Opening a student remembers the page (and scroll) it was
+     opened from; ย้อนกลับ in the top bar returns there, past any tabs of the student page. */
+  const isStu = (h) => /^#\/student\//.test(h);
+  let backTo = null, backNow = null;
+  try { backTo = JSON.parse(sessionStorage.getItem('sa-back') || 'null'); } catch (e) { /* private mode */ }
+  function rememberBack(next) {
+    if (!isStu(next) || isStu(curRoute)) return;
+    backTo = { h: curRoute, y: window.scrollY };
+    try { sessionStorage.setItem('sa-back', JSON.stringify(backTo)); } catch (e) { /* */ }
+  }
   function hideHash() {
     if (!location.hash || location.hash === '#') {
       // the first page of the tab (opened without #/…) also gets its route, so coming back to it works
@@ -331,6 +341,7 @@
       return;
     }
     if (/access_token|type=recovery|error_description/.test(location.hash)) return; // sign-in links: Supabase reads these itself
+    rememberBack(location.hash);
     curRoute = location.hash;
     try { sessionStorage.setItem('sa-route', curRoute); } catch (e) { /* private mode */ }
     history.replaceState({ route: curRoute }, '', bare());
@@ -491,6 +502,7 @@
       if (tq) { qsEl.placeholder = 'พิมพ์ชื่อครู / อีเมล'; qsEl.setAttribute('aria-label', 'ค้นหาครู'); if (document.activeElement !== qsEl) qsEl.value = q.q || ''; qsEl.dataset.mode = 'staff'; }
       else if (qsEl.dataset.mode) { qsEl.placeholder = 'พิมพ์รหัส / ชื่อนักเรียน'; qsEl.setAttribute('aria-label', 'ค้นหานักเรียน'); qsEl.value = ''; delete qsEl.dataset.mode; } }
     document.querySelector('.topbar .home-btn').hidden = path === '';
+    document.querySelector('.topbar .back-btn').hidden = !path.startsWith('student/');
     document.title = page.title + ' · Student Life – Thk';
     // the app's name is already in the top bar (user, 4 Dec 2026): no big title here, the buttons take its place (title kept for screen readers)
     // user, 17 Dec 2026: every app page gives the admin "สิทธิ์ครูในแอปนี้" (search a teacher, set this app's rights there)
@@ -517,8 +529,9 @@
     if (!samePage && window.Charts) Charts.animate(contentEl);
     UI.studentCards(document.getElementById('content'));
     UI.hydratePhotos(document.getElementById('content'));
-    window.scrollTo(0, window.__keepScroll);
-    const target = q.go && document.getElementById(q.go);
+    const back = backNow && backNow.h === curHash() ? backNow : null; backNow = null;
+    window.scrollTo(0, back ? back.y : window.__keepScroll);
+    const target = !back && q.go && document.getElementById(q.go);
     if (target) { target.scrollIntoView({ block: 'start' }); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1600); }
     if (statJump) { const j = statJump; statJump = null; statLanded(j, !target); }
   }
@@ -827,6 +840,7 @@
       } catch (err) { fail(err); }
     },
     logout: () => Store.signOut(),
+    'page-back': () => { backNow = backTo || { h: '#/', y: 0 }; location.hash = backNow.h; },
     'toggle-nav': () => document.querySelector('.shell').classList.toggle('nav-open'),
   };
 

@@ -1592,6 +1592,11 @@ const tests = {
     const n = UI.studentCard({ id: '30002', prefix: 'ด.ช.', first: 'ค', last: 'ง', grade: 1, room: 1, no: 2, mine: false, studentPhone: '' });
     assert.doesNotMatch(n, /href="tel:/); assert.match(n, /เบอร์โทรและรูปถ่ายเห็นได้เฉพาะครูที่ดูแล/);
   },
+  'student page back button (25 Dec 2026): in the top bar, only on a student page, returns to the page it was opened from': () => {
+    const m = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    if (!/class="btn blue sm back-btn" data-action="page-back"[^>]*hidden/.test(h)) throw new Error('no button');
+    if (!m.includes("'.topbar .back-btn').hidden = !path.startsWith('student/')") || !/rememberBack\(location\.hash\);\s+curRoute = location\.hash/.test(m)) throw new Error('not wired');
+  },
   'phone app look (11 Dec 2026): home has the greeting / waiting-tasks card / app shortcuts, name escaped; index has the 5-item bottom bar': () => {
     Store.profile = { id: 't', role: 'teacher', name: 'ครู <b>x' }; Store.data.teacherRooms = []; Store.data.teacherGrades = [];
     const h = Pages.mHomeHtml();
