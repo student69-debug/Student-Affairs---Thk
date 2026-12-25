@@ -394,7 +394,7 @@
     if (parts[0] === 'settings') return Pages.settings(q);
     if (parts[0] === 'apps') {
       const a = Apps.get(parts[1]);
-      if (a && Store.s.apps[a.id] !== false && Store.appOk(a.id)) return a.page(q);
+      if (a && Store.s.apps[a.id] !== false && (Store.appOk(a.id) || a.own)) return a.page(q); // own: the person's own part stays open when the app is off for them
       return { title: 'ไม่พบแอป', html: `<div class="card">${UI.empty('แอปนี้ไม่ได้เปิดใช้งาน', 'package-x')}</div>` };
     }
     // anything else (a first sign-in comes back with #access_token=… from Google / the confirm e-mail, or #/parent / #/tv from the

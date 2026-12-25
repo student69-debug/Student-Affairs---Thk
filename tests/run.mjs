@@ -1972,7 +1972,10 @@ const tests = {
     F.set([{ id: '1', day: td, grade: 2, entries: [{ u: 't', n: 'x', s: 'present' }], by_name: 'หัว<b>', saved_at: td + 'T01:33:00Z' }]);
     assert.match(F.dayBody(td, false), /บันทึกไปแล้วเมื่อ .* เวลา 08:33 น\. โดย หัว&lt;b&gt;/, 'who saved it and when (Bangkok)');
     { const src = read('flag.js'); assert.ok(/id="ap-photos"[^>]*required/.test(src) && src.includes("!files.length ? 'ต้องแนบ"), 'evidence required'); }
-    F.set([]); F.setAppeals(null);
+    // the app switched off for the person (25 Dec 2026): own statuses + คำร้อง still open, nothing else
+    F.set([]); F.setAppeals([]); F.setMyDays([{ d: td, s: 'absent' }]); Store.profile = { id: 't', role: 'teacher', name: 'x', apps: { flag: false, flag_judge: true } };
+    { const h = F.app.page({ tab: 'summary' }).html; assert.match(h, /data-ap-new/); assert.match(h, /สถานะของฉันล่าสุด/); assert.doesNotMatch(h, /สรุปผล/); assert.ok(!F.judge()); assert.ok(read('main.js').includes('Store.appOk(a.id) || a.own')); }
+    F.setMyDays([]); F.set([]); F.setAppeals(null);
   },
   'คัดลอกอีเมลครู (24 Dec 2026): working approved staff only, once each, school addresses apart': () => {
     const u0 = Store.data.users, mk = (id, role, email, status) => ({ id, role, email, name: id, status });

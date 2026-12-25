@@ -509,18 +509,19 @@
   // ---- คำร้อง (user, 23–24 Dec 2026): a teacher marked ไม่มา files a reason + required evidence (pictures / PDF); only admins, the deputy
   // director or accounts given the switch flag_judge decide; approved = the check says มา, refused = stays ไม่มา (flag_appeal_* RPCs)
   const BUCKET = 'flag-files';
-  const judge = () => !Store.readOnly() && (Store.isAdmin() || ['deputy_director', 'flag_judge'].some((k) => ((Store.user() || {}).apps || {})[k] === true));
+  const judge = () => !Store.readOnly() && Store.appOk('flag') && (Store.isAdmin() || ['deputy_director', 'flag_judge'].some((k) => ((Store.user() || {}).apps || {})[k] === true));
   const isPdf = (p) => /\.pdf$/i.test(p);
   const AST = { pending: ['รอพิจารณา', 'b-warning'], approved: ['อนุมัติแล้ว', 'b-success'], rejected: ['ไม่อนุมัติ', 'b-danger'], cancelled: ['ยกเลิกแล้ว', 'b-neutral'] };
+  let myDays = []; // [{d, s}] own statuses of the last 60 days (rpc flag_my_days: works with the app switched off for the person, 25 Dec 2026)
   let appeals = null, waiting = 0, asked = ''; // waiting: bell count for judges; asked: day whose window already opened by itself
   async function loadAppeals() {
-    appeals = check(await Store.sb.from('flag_appeals').select('id,user_id,by_name,room,day,want,reason,photos,status,review_name,review_at,review_note,at').order('at', { ascending: false }).limit(300)) || [];
+    const [rows, days] = await Promise.all([Store.sb.from('flag_appeals').select('id,user_id,by_name,room,day,want,reason,photos,status,review_name,review_at,review_note,at').order('at', { ascending: false }).limit(300).then(check), Store.sb.rpc('flag_my_days').then(check)]);
+    myDays = (days || []).map((x) => ({ d: String(x.d).slice(0, 10), s: x.s })); appeals = rows || [];
     if (judge()) waiting = toJudge().length;
   }
   const toJudge = () => (appeals || []).filter((a) => a.status === 'pending' && a.user_id !== me());
   const appealOf = (day) => (appeals || []).find((a) => a.user_id === me() && a.day === day && a.status !== 'cancelled'); // newest first
-  const appealMonths = () => { const out = []; for (let m = addDays(today(), -60).slice(0, 7); m <= today().slice(0, 7); m = addDays(m + '-28', 5).slice(0, 7)) out.push(m); return out; };
-  const absentDays = () => [...new Set(checks.filter((c) => c.day >= addDays(today(), -60) && c.entries.some((e) => e.u && e.u === me() && e.s === 'absent')).map((c) => c.day))].sort().reverse();
+  const absentDays = () => [...new Set([...myDays.filter((x) => x.s === 'absent').map((x) => x.d), ...checks.filter((c) => c.day >= addDays(today(), -60) && c.entries.some((e) => e.u && e.u === me() && e.s === 'absent')).map((c) => c.day)])].sort().reverse();
   const canFile = (day) => { const a = appealOf(day); return !Store.readOnly() && (!a || a.status !== 'pending') && absentDays().includes(day); };
   const resultLine = (a) => (a.review_name ? `<p class="muted small">${a.status === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${esc(a.review_name)}${a.review_at ? ' · ' + esc(thTime(a.review_at)) : ''}${a.review_note ? ' · ' + esc(a.review_note) : ''}</p>` : '');
   // own request while waiting = the status only (user, 24 Dec 2026)
@@ -544,6 +545,7 @@
       ${mine.length ? card('history', 'คำร้องของฉัน', `<div class="fg-aps">${mine.map((a) => appealInfo(a, true)).join('')}</div>`) : ''}
       ${done.length ? card('archive', 'พิจารณาแล้วล่าสุด', `<div class="fg-aps">${done.map((a) => appealInfo(a, false)).join('')}</div>`) : ''}`;
   }
+  const myDaysHtml = () => `<div class="card"><div class="card-head"><h3>${icon('calendar-check', 'i16')} สถานะของฉันล่าสุด</h3></div><div class="card-body">${myDays.length ? myDays.slice(0, 10).map((x) => `<div class="fg-ap-d"><b>${esc(thDate(x.d))}</b>${badge(x.s)}</div>`).join('') : empty('ยังไม่มีการเช็คชื่อ', 'calendar')}</div></div>`;
   function appealDialog(day) {
     const d = dialog({ title: 'ยื่นคำร้องกรณีมีเหตุจำเป็น', submitLabel: 'ยื่นคำร้อง',
       body: `<div class="notice info">${icon('flag', 'i16')} <span>${esc(thDate(day))} ไม่มาปฏิบัติหน้าที่กิจกรรมหน้าเสาธง · รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียนเป็นผู้พิจารณา ถ้าอนุมัติจะบันทึกว่ามา</span></div>
@@ -598,13 +600,13 @@
 
   const tabsBar = (tabs, cur) => `<div class="tabs no-print">${tabs.map(([k, l]) => `<button data-action="go" data-href="${base}?tab=${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const app = {
-    id: 'flag', name: 'กิจกรรมหน้าเสาธง', short: 'หน้าเสาธง', icon: 'flag', rule: '', staffOnly: true, show,
+    id: 'flag', name: 'กิจกรรมหน้าเสาธง', short: 'หน้าเสาธง', icon: 'flag', rule: '', staffOnly: true, show, own: true,
     list: () => [], events: () => [], studentTab: () => '', summary: () => ({ big: '', label: '', badge: '', rows: [] }),
     report: () => null,
     page(q) {
-      if (!show()) return { title: this.name, html: `<div class="card">${empty('เมนูนี้สำหรับหัวหน้าระดับ / รองหัวหน้าระดับ และครูที่ปรึกษา', 'lock')}</div>` };
-      const tabs = [...(writer() ? [['check', 'เช็คชื่อครู']] : []), ['summary', 'สรุปผลกิจกรรมหน้าเสาธง'], ['appeal', 'คำร้อง' + (judge() && waiting ? ` (${waiting})` : '')]];
-      const tab = tabs.some(([k]) => k === q.tab) ? q.tab : writer() && !q.d ? 'check' : 'summary';
+      const own = !show() || !Store.appOk('flag'); // no app: only the own statuses and คำร้อง (every teacher gets the notice)
+      const tabs = own ? [['appeal', 'คำร้อง']] : [...(writer() ? [['check', 'เช็คชื่อครู']] : []), ['summary', 'สรุปผลกิจกรรมหน้าเสาธง'], ['appeal', 'คำร้อง' + (judge() && waiting ? ` (${waiting})` : '')]];
+      const tab = own ? 'appeal' : tabs.some(([k]) => k === q.tab) ? q.tab : writer() && !q.d ? 'check' : 'summary';
       const loading = (p) => ({ title: this.name, html: tabsBar(tabs, tab) + `<div class="card card-body muted">${icon('loader', 'i16')} กำลังโหลด…</div>`, after: () => p.then(() => App.render()).catch((e) => toast(e.message, 'error')) });
       if (tab === 'check') {
         const gs = writeGrades(), g = gs.includes(Number(q.g)) ? Number(q.g) : gs[0];
@@ -622,9 +624,8 @@
           } };
       }
       if (tab === 'appeal') {
-        const pm = need(appealMonths()); if (pm) return loading(pm);
         if (!appeals) return loading(loadAppeals());
-        return { title: this.name, html: tabsBar(tabs, tab) + appealHtml(), after: () => bindAppeals(document.getElementById('content'), q) };
+        return { title: this.name, html: tabsBar(tabs, tab) + appealHtml() + (own ? myDaysHtml() : ''), after: () => bindAppeals(document.getElementById('content'), q) };
       }
       const p = need(monthsOf(q)); if (p) return loading(p);
       return { title: this.name, html: tabsBar(tabs, tab) + summaryHtml(q),
@@ -638,6 +639,6 @@
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, toJudge: () => (judge() ? waiting : 0), stale: () => { appeals = null; loadedMonths.clear(); }, _test: { appealHtml, absentDays, canFile, judge, setAppeals: (a) => { appeals = a; }, setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
+  window.FlagApp = { show, forMe, loadToday, toJudge: () => (judge() ? waiting : 0), stale: () => { appeals = null; loadedMonths.clear(); }, _test: { app, setMyDays: (l) => { myDays = l; }, appealHtml, absentDays, canFile, judge, setAppeals: (a) => { appeals = a; }, setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
   Apps.all.push(app);
 })();
