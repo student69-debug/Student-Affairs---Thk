@@ -2193,6 +2193,18 @@ const tests = {
       assert.deepEqual(Array.from(Store.pastTerms()), n ? ['1/2569'] : [], role);
     }
   },
+  'งานสารบรรณ (27 Dec 2026): shared saraban.js is a copy of the THK-Repair master; menu link, page, bell line and notice hook in main.js': () => {
+    const mine = fs.readFileSync(new URL('../js/saraban.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const master = new URL('../../THK-Repair/js/saraban.js', import.meta.url);
+    if (fs.existsSync(master)) assert.equal(mine, fs.readFileSync(master, 'utf8').replace(/\r\n/g, '\n'), 'copy the master js/saraban.js');
+    const m = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+    assert.ok(/window\.Sb && Sb\.on\(\) \? link\('sb'/.test(m), 'menu link only when Sb.on()');
+    assert.ok(/parts\[0\] === 'sb'/.test(m) && /Sb\.mount\(document\.getElementById\('srb-root'\)/.test(m), 'page');
+    assert.ok(/site: 'life', dept: 'life'/.test(m) && /x\.tag === 'sb'\)\) Sb\.onNotice\(\)/.test(m), 'init + notice');
+    assert.ok(!/innerHTML = [^;]*Sb\.me/.test(m), 'no raw sb_me text in HTML');
+    const ix = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.ok(ix.indexOf('js/saraban.js') > 0 && ix.indexOf('js/saraban.js') < ix.indexOf('js/main.js'), 'loaded before main.js');
+  },
 };
 
 let bad = 0;
