@@ -1793,3 +1793,8 @@ a.stat.link.pressed{transform:scale(.97)!important;border-color:var(--navy-700);
 .an-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue-600,#2563eb)}
 .em-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.em-btns .btn{min-height:44px}
 .an-p{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line,#E3E7EF)}
+.cf.an-pop{width:min(520px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;border-top:6px solid #C70E14}
+.cf.an-pop .cf-ic{background:#FDECEF;color:#C70E14;flex:none}
+.cf.an-pop h3{line-height:1.45;overflow-wrap:anywhere}
+.cf.an-pop .cf-msg{white-space:pre-wrap;overflow:auto;min-height:0;overflow-wrap:anywhere;font-size:17px;line-height:1.75}
+.cf.an-pop .btn{min-height:44px}

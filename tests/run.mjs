@@ -1994,6 +1994,9 @@ const tests = {
     A.set([]); assert.equal(A.cardHtml(), '', 'no card for a teacher without news');
     Store.profile.role = 'admin'; A.set([{ ...r, hidden: true }]); assert.match(A.cardHtml(), /ซ่อนอยู่[\s\S]*data-an-edit/); assert.doesNotMatch(A.cardHtml(), /data-an-push/, 'no notice for a hidden one'); A.set([r]); assert.match(A.cardHtml(), /data-an-push/); A.set(null);
     { const w = A.whoHtml([{ name: 'ก<b>', n: 2, last: '2026-12-24T01:00:00Z' }, { name: 'ข', n: 0 }], ''); assert.match(w, /เปิดแล้ว 1 คน[\s\S]*ก&lt;b&gt;[\s\S]*2 ครั้ง[\s\S]*ยังไม่เปิด 1 คน/); assert.match(A.whoHtml([{ name: 'ข', n: 0 }], 'zz'), /ยังไม่เปิด 0 คน/); }
+    { const f = { ...r, id: 'n9', title: 'อนาคต', at: new Date(Date.now() + 864e5).toISOString(), notify_due: true, popup: true }; // scheduled + pop-up (28 Dec 2026)
+      A.set([f]); assert.match(A.cardHtml(), /ตั้งเวลาไว้[\s\S]*data-an-prev/); assert.doesNotMatch(A.cardHtml(), /data-an-push|ยังไม่มีประกาศ/); Store.profile.role = 'teacher'; assert.equal(A.cardHtml(), '', 'a teacher never sees it early'); Store.profile.role = 'admin'; A.set(null);
+      assert.doesNotMatch(A.popHtml(r), /<b>x|<img src=x>/); assert.match(A.popHtml({ title: 'สวัสดีปีใหม่ 2570', body: 'ก' }), /party-popper[\s\S]*ขอบคุณ/); }
     assert.doesNotMatch(read('announce.js'), /createSignedUrl|signedUrls\(/, 'a file never gets an address that works when passed on');
   },
   'flag check undo (15 Dec 2026): a step before every tap / ทุกคนมา / ยกเลิกทั้งหมด / add / remove, capped, notes typed later kept, reset with the form': () => {
