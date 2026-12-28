@@ -14,6 +14,7 @@
       ${link('search', 'search', 'ค้นหานักเรียน', is('search') || is('student'))}
       ${reg ? link('registry', 'database', 'ทะเบียนนักเรียน', is('registry')) : ''}
       ${admin ? link('teachers', 'contact-round', 'ทะเบียนครู', is('teachers')) : ''}
+      ${window.Sb && Sb.on() ? link('sb', 'file-text', 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : ''), is('sb')) : ''}
       <div class="nav-label">แอปพลิเคชัน</div>
       ${Apps.enabled().map((a) => link('apps/' + a.id, a.icon, a.name, is('apps/' + a.id), 'sub')).join('')}
       ${!admin && window.InfoReport && InfoReport.allowed() ? `<div class="nav-label">รายงาน</div>${link('reports', 'file-bar-chart', 'รายงานสารสนเทศ', is('reports'))}` : ''}
@@ -111,6 +112,7 @@
     }
     if (on('nurse') && Apps.get('nurse')) { const n = Apps.get('nurse').pendingAck().length; if (n) out.push(['signature', `ห้องพยาบาล: รอคุณรับทราบ (กลับบ้าน / ส่ง รพ.) ${n} คน`, '#/apps/nurse?tab=ack', n]); }
     if (flagOn()) { const gs = FlagApp.forMe(); if (gs.length) out.push(['flag', `ยังไม่ได้เช็คชื่อครูหน้าเสาธงวันนี้ ${gs.map((g) => 'ม.' + g).join(', ')}`, `#/apps/flag?tab=check&g=${gs[0]}`, gs.length]); const n = FlagApp.toJudge(); if (n) out.push(['file-pen-line', `คำร้องหน้าเสาธงรอพิจารณา ${n} รายการ`, '#/apps/flag?tab=appeal', n]); }
+    if (window.Sb && Sb.on() && Sb.me.waiting) out.push(['file-text', `งานสารบรรณ: รอธุรการกลางดำเนินการ ${Sb.me.waiting} เรื่อง`, '#/sb/queue', Sb.me.waiting]);
     if (pollOn()) { const n = PollApp.forMe().length; if (n) out.push(['clipboard-list', `แบบสำรวจรอคุณตอบ ${n} ห้อง`, '#/apps/poll', n]); }
     if (Store.isAdmin()) { const n = (Store.data.users || []).filter((u) => u.role === 'pending').length; if (n) out.push(['user-plus', `ครูสมัครใหม่รออนุมัติ ${n} คน`, '#/teachers?role=pending', n]); }
     return out;
@@ -128,6 +130,7 @@
     if (fresh.some((x) => /^poll/.test(x.tag || ''))) pollNews = true;
     if (fresh.some((x) => /^flag-/.test(x.tag || ''))) { flagNews = true; if (window.FlagApp) FlagApp.stale(); } // a check saved / a คำร้อง sent or decided: the app reads again
     if (fresh.some((x) => x.tag === 'lost-new' || x.tag === 'lost-claim')) lostNews = true; // ของหายได้คืน: read the waiting items on the next check
+    if (window.Sb && fresh.some((x) => x.tag === 'sb')) Sb.onNotice(); // งานสารบรรณ: a letter routed to this department / a number issued
     if (fresh.some((x) => /^cert-/.test(x.tag || ''))) certNews = true; // a new ปค.13 request
     if (fresh.some((x) => /^cctv/.test(x.tag || ''))) cctvNews = true; // คำร้องขอภาพวงจรปิด (new request / answer / send-back)
     if (fresh.some((x) => /^(inquiry|pk04)/.test(x.tag || ''))) inqNews = true; // ปค.03 step waiting on this person
@@ -390,6 +393,12 @@
     // THK-Academic supervision notices carry #/sv/<id> (8 Dec 2026): open that check on the academic site (same origin, same sign-in)
     if (parts[0] === 'sv' || parts[0] === 'sub') { location.href = new URL('../THK-Academic/', location.href).href + '#/' + parts.map(encodeURIComponent).join('/'); return { title: 'นิเทศภายในสถานศึกษา', html: '<div class="card"><div class="card-body">กำลังไปที่ THK-Academic…</div></div>' }; }
     if (parts[0] === 'repair') { location.href = new URL('../THK-Repair/', location.href).href; return { title: 'ระบบแจ้งซ่อม', html: '<div class="card"><div class="card-body">กำลังไปที่ระบบแจ้งซ่อม THK-Repair…</div></div>' }; }
+    // งานสารบรรณ = the school's central number register (shared js/saraban.js, master in THK-Repair; 27 Dec 2026): the database decides what each person sees
+    if (parts[0] === 'sb') {
+      if (!window.Sb || !Sb.on()) return { title: 'งานสารบรรณ', html: `<div class="card">${UI.empty('งานสารบรรณปิดให้บริการชั่วคราว', 'file-text')}</div>` };
+      const rest = parts.slice(1).join('/');
+      return { title: Sb.title(rest), html: '<div id="srb-root"></div>', after: () => Sb.mount(document.getElementById('srb-root'), rest, new URLSearchParams(q)) };
+    }
     if (parts[0] === 'search') return Pages.search(q);
     if (parts[0] === 'student') return Pages.student(decodeURIComponent(parts[1] || ''), q);
     if (parts[0] === 'registry') return Pages.registry(q);
@@ -1515,7 +1524,9 @@
       if (/^#\/?gate/.test(curHash()) && ['admin', 'inspector', 'executive'].includes(p.role)) return Gate.render((h) => gate(h, true), true);
       splashText('กำลังโหลดข้อมูลนักเรียน');
       const t0 = performance.now();
-      try { await Store.load(); } catch (e) { Store.perfReport(performance.now() - t0, false); throw e; }
+      if (window.Sb) Sb.init({ sb: Store.sb, me: () => { const u = Store.user(); return { id: u.id, name: u.name }; }, site: 'life', dept: 'life', base: '#/sb',
+        nav: () => { document.getElementById('nav').innerHTML = navHTML(parse().path); UI.refreshIcons(); } });
+      try { await Promise.all([Store.load(), window.Sb ? Sb.loadMe() : null]); } catch (e) { Store.perfReport(performance.now() - t0, false); throw e; }
       gateEl.hidden = true;
       gateEl.innerHTML = '';
       document.querySelector('.shell').hidden = false;
