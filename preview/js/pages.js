@@ -328,7 +328,7 @@
     const badge = `<span class="badge ${cls}">${label}</span>`;
     return `<div style="margin-top:6px">${admin && u.id !== Store.user().id ? `<button type="button" class="btn ghost sm" data-action="user-status" data-id="${esc(u.id)}" title="เปลี่ยนสถานะครู" aria-label="สถานะของ ${esc(u.name)}: ${label} · เปลี่ยน">${badge}${icon('pencil', 'i16')}</button>` : (inactive(u) ? badge : '')}</div>`;
   }
-  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี', 'ชื่อในรายชื่อโรงเรียน', 'แก้ชื่อในรายชื่อโรงเรียน'];
+  const STAFF_ACTIONS = ['สมัครใช้งาน', 'เปลี่ยนสถานะครู', 'แก้ไขชื่อครู', 'อนุมัติผู้ใช้', 'เปลี่ยนบทบาท', 'เปลี่ยนสิทธิ์แอป', 'มอบสิทธิ์บันทึกหน้าเสาธง', 'ยกเลิกมอบสิทธิ์บันทึกหน้าเสาธง', 'กำหนดห้องที่ปรึกษา', 'กำหนดระดับชั้น', 'ลบบัญชีผู้ใช้', 'จับคู่จอทีวี', 'ชื่อในรายชื่อโรงเรียน', 'แก้ชื่อในรายชื่อโรงเรียน'];
   const isStaffEvent = (x) => STAFF_ACTIONS.includes(x.action) || (x.action === 'ลบไม่สำเร็จ' && /บัญชีผู้ใช้/.test(x.detail || ''));
   const histBadge = (x) => `<span class="badge ${/ไม่สำเร็จ/.test(x.action) ? 'b-warning' : /^ลบ/.test(x.action) ? 'b-danger' : /อนุมัติ|สมัคร/.test(x.action) ? 'b-success' : /เปลี่ยน|กำหนด/.test(x.action) ? 'b-info' : 'b-neutral'}">${esc(x.action)}</span>`;
 

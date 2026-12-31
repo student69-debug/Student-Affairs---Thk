@@ -19,6 +19,7 @@
   const child = { id: '69101', prefix: 'ด.ช.', first: 'อนุชา', last: 'คงดี', grade: 1, room: 1, no: 1, advisor: 'ครูประยุทธ ศรีวงศ์', score: 92, baseScore: 100, term: '2/2569',
     behavior: [{ id: 'b1', at: '2026-12-01T03:00:00Z', title: 'ช่วยงานโรงเรียน', points: 2 }, { id: 'b2', at: '2026-12-05T03:00:00Z', title: 'มาสาย', points: -10 }], counsel: [], health: [], visits: [], screening: null };
   window.PREVIEW_READ = (name) => {
+    if (name === 'rpc:flag_delegations') return { can: role === 'admin', people: [{ id: 'p1', n: 'นายหัวหน้ากลุ่ม ตัวอย่าง' }], list: [] };
     if (name === 'profiles' && role) return [{ id: 'u1', name: NAME[role], email: 'preview@example.com', role: role === 'counsel' || role === 'nurse' ? 'teacher' : role,
       app_access: role === 'counsel' ? { counsel_staff: true, counsel_grades: [3] } : role === 'nurse' ? { nurse_staff: true } : {}, staff_status: 'active' }];
     if (name === 'app_settings') return settingsRow;

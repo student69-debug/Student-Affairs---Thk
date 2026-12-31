@@ -96,10 +96,43 @@
   // ---- grade head: check one grade on one day ----
   let form = null; // { day, grade, rows: [{u, n, s, note, head}], seen }
   const redraw = () => App.render();
+  // who saves the heads' table (31 Dec 2026): the deputy director / an admin, or on delegated days the affairs heads the deputy picked; flag_save checks the same
+  let partAsked = false;
+  let dg = null; // { can, people: [{id, n}], list: [{id, u, n, f, t, why, by}] }
+  async function loadDg() { dg = check(await Store.sb.rpc('flag_delegations')) || { can: false, people: [], list: [] }; }
+  const dgOn = (day) => (dg ? dg.list.filter((x) => x.f <= day && day <= x.t) : []);
+  const canHead = (day) => !!dg && (dg.can || dgOn(day).some((x) => x.u === me()));
+  const WHY = { leave: 'ลา', official: 'ไปราชการ' };
+  const dgDays = (x) => (x.f === x.t ? thDate(x.f) : `${thDate(x.f)} – ${thDate(x.t)}`);
+  function dgHtml(day) {
+    const on = dgOn(day), mine = on.find((x) => x.u === me()), live = dg && dg.can ? dg.list.filter((x) => x.t >= today()) : [];
+    return `<div class="notice small"><div>${dg && !dg.can && mine ? `<b>คุณได้รับมอบสิทธิ์ให้บันทึกแทน</b> · ${esc(dgDays(mine))}` : `บันทึกโดยรองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน${on.length ? ` · มอบสิทธิ์ให้ <b>${on.map((x) => `${esc(x.n)}</b> (${esc(dgDays(x))})`).join(', <b>')}` : dg && !dg.can ? ' · คุณดูได้อย่างเดียว' : ''}`}</div></div>
+      ${dg && dg.can && !Store.readOnly() ? `<div class="fg-tools"><button type="button" class="btn amber" data-dg-new>${icon('user-check', 'i16')}มอบสิทธิ์บันทึกแทน</button><span class="muted small">ใช้วันที่รองผู้อำนวยการลาหรือไปราชการ</span></div>
+      ${live.map((x) => `<div class="fg-tools"><span><b>${esc(x.n)}</b> · ${esc(dgDays(x))} · ${WHY[x.why] || ''}</span><button type="button" class="btn ghost" data-dg-x="${esc(x.id)}">${icon('x', 'i16')}ยกเลิกการมอบสิทธิ์</button></div>`).join('')}` : ''}`;
+  }
+  function dgDialog(day) {
+    if (!dg.people.length) { toast('ยังไม่มีผู้รับมอบ · เปิดสวิตช์ หัวหน้ากลุ่มบริหารกิจการนักเรียน ที่ ทะเบียนครู → แอปที่ใช้ได้', 'error'); return; }
+    dialog({ title: 'มอบสิทธิ์บันทึกเช็คชื่อหัวหน้าระดับ', submitLabel: 'มอบสิทธิ์',
+      body: `<div class="form-grid"><div class="field full" role="radiogroup" aria-label="มอบให้"><span>มอบให้</span><div class="pl-choices">${dg.people.map((x, i) => `<label class="pl-choice"><input type="radio" name="user" value="${esc(x.id)}" required ${dg.people.length === 1 && !i ? 'checked' : ''}> <span>${esc(x.n)}</span></label>`).join('')}</div></div>
+        <div class="field full" role="radiogroup" aria-label="เหตุผล"><span>เหตุผล</span><div class="pl-choices">${Object.entries(WHY).map(([k, l]) => `<label class="pl-choice"><input type="radio" name="reason" value="${k}" required> <span>${l}</span></label>`).join('')}</div></div>
+        <label class="field"><span>ตั้งแต่วันที่</span><input class="input" type="date" name="from" required value="${esc(day)}" min="${addDays(today(), -60)}" max="${addDays(today(), 180)}"></label>
+        <label class="field"><span>ถึงวันที่</span><input class="input" type="date" name="to" required value="${esc(day)}" min="${addDays(today(), -60)}" max="${addDays(today(), 180)}"></label></div>
+        <p class="muted small">ผู้รับมอบได้รับแจ้งเตือนทันที และบันทึกได้เฉพาะวันที่เลือก · ยกเลิกได้ทุกเมื่อ</p>`,
+      onSubmit: async (v) => {
+        if (v.to < v.from) throw new Error('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม');
+        check(await Store.sb.rpc('flag_delegate', { p: { user: v.user, reason: v.reason, from: v.from, to: v.to } }));
+        await loadDg(); toast('มอบสิทธิ์แล้ว ระบบแจ้งเตือนผู้รับมอบให้แล้ว', 'success'); App.render();
+      } });
+  }
+  async function dgCancel(id) {
+    const x = dg.list.find((y) => y.id === id); if (!x) return;
+    if (!(await UI.confirm(`ยกเลิกการมอบสิทธิ์ให้ ${x.n}?`, { title: 'ยกเลิกการมอบสิทธิ์', ok: 'ยกเลิกการมอบสิทธิ์', cancel: 'กลับ', tone: 'warn', html: `<p>${esc(dgDays(x))}</p><p class="muted small">ข้อมูลที่บันทึกไปแล้วยังอยู่</p>` }))) return;
+    try { check(await Store.sb.rpc('flag_delegate_cancel', { p_id: id })); await loadDg(); toast('ยกเลิกการมอบสิทธิ์แล้ว', 'success'); App.render(); } catch (e) { toast(e.message, 'error'); }
+  }
   async function openForm(day, grade, part = 'teach') { form = await build(day, grade, part); }
   async function build(day, grade, part = 'teach') {
     for (const g of [grade, HG]) if (!rosters.has(g)) rosters.set(g, check(await Store.sb.rpc('flag_roster', { p_grade: g })) || []);
-    await loadMonth(day.slice(0, 7));
+    await loadMonth(day.slice(0, 7)); if (!dg) await loadDg();
     const old = find(day, grade), oldH = find(day, HG), roster = rosters.get(grade), rosterH = rosters.get(HG);
     let rows;
     if (old) {
@@ -142,13 +175,13 @@
   }
   function formHtml() {
     // heads / admins add or edit any day back to 60 days (user, 11 Dec 2026); the usual time is today 08:00–08:55
-    const f = form, now = f.day === today() && winOpen(), ro = Store.readOnly() || f.day < addDays(today(), -60) || f.day > today();
-    const hp = f.part === 'head', saved = f.old[f.part];
+    const f = form, hp = f.part === 'head', now = f.day === today() && winOpen(), ro = Store.readOnly() || f.day < addDays(today(), -60) || f.day > today() || (hp && !canHead(f.day));
+    const saved = f.old[f.part];
     const n = counts(f.rows.filter((r) => inPart(r, f.part)).map((r) => ({ s: r.s || 'none' })));
     return `<div class="card fg-form"><div class="card-head"><h3>${icon('flag', 'i16')} ${hp ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + f.grade} · ${esc(thDate(f.day))}</h3>
       <div>${saved ? '<span class="badge b-success">บันทึกแล้ว</span>' : '<span class="badge b-warning">ยังไม่บันทึก</span>'}</div></div>
       <div class="card-body">${saved ? `<div class="notice success fg-saved">${icon('circle-check', 'i16')} <b>${savedBy(f.by[f.part], f.at[f.part])}</b></div>` : ''}${now || ro ? '' : `<div class="notice info">${icon('pencil', 'i16')} ${saved ? 'แก้ไขย้อนหลัง · แจ้งเตือนเฉพาะคนที่สถานะเปลี่ยน' : `เพิ่มเช็คชื่อย้อนหลัง${!hp && holiday(f.day, f.grade) ? ' · ตอนนี้วันนั้นนับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ) บันทึกแล้วจะไม่เป็นวันหยุด' : ''} · ครูทุกคนในรายการได้รับแจ้งเตือนสถานะของตัวเอง`} · เวลาปกติคือ 08:00–08:55 น. ของวันนั้น</div>`}
-      ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' : ''}
+      ${hp ? '<div class="notice small">รายชื่อจากทะเบียนครู (บทบาทหัวหน้า / รองหัวหน้าระดับ) · เช็คครั้งเดียวต่อวัน ใช้ร่วมกันทุกระดับชั้น</div>' + dgHtml(f.day) : ''}
       ${sumBar(n, 'fg-live')}
       ${partsHtml()}
       ${ro ? '' : `<div class="fg-tools"><button type="button" class="btn green" data-fg-all>${icon('check-check', 'i16')}ทุกคนมา</button><button type="button" class="btn ghost" data-fg-clear>${icon('eraser', 'i16')}ยกเลิกทั้งหมด</button>${undoBtn()}
@@ -175,6 +208,8 @@
         live(); return;
       }
       const pb = e.target.closest('[data-fg-part]'); if (pb) { form.part = pb.dataset.fgPart; redraw(); return; }
+      if (e.target.closest('[data-dg-new]')) { dgDialog(form.day); return; }
+      const dx = e.target.closest('[data-dg-x]'); if (dx) { dgCancel(dx.dataset.dgX); return; }
       if (e.target.closest('[data-fg-undo]')) { undo(); redraw(); return; }
       if (e.target.closest('.fg-del')) { remember(); form.rows.splice(Number(e.target.closest('.fg-row').dataset.i), 1); redraw(); return; }
       // ทุกคนมา / ยกเลิกทั้งหมด act on the open tab only (17 Dec 2026)
@@ -272,7 +307,7 @@
     if (!built.length) return [];
     const sec = (key, f, head) => ({ key, grade: head ? HG : f.grade, rows: f.rows.filter((r) => !!r.head === head).map((r) => ({ ...r })),
       seen: f.seen[head ? 'head' : 'teach'], old: f.old[head ? 'head' : 'teach'], by: f.by[head ? 'head' : 'teach'], at: f.at[head ? 'head' : 'teach'], dirty: false });
-    return [sec('head', built[0], true), ...built.map((f) => sec(String(f.grade), f, false))];
+    return [...(canHead(day) ? [sec('head', built[0], true)] : []), ...built.map((f) => sec(String(f.grade), f, false))];
   }
   const secTitle = (s) => (s.key === 'head' ? 'หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)' : 'ม.' + s.grade);
   const secState = (s) => { const n = counts(s.rows.map((r) => ({ s: r.s || 'none' })));
@@ -317,9 +352,11 @@
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
     let secs = [];
     const draw = () => {
-      const all = secs.flatMap((x) => x.rows), miss = secs.filter((x) => x.key !== 'head' && !x.old).map((x) => 'ม.' + x.grade);
+      const hs = headsOf(day, viewGrades()); // read-only here unless this person may save the heads' table
+      const all = secs.flatMap((x) => x.rows).concat(canHead(day) ? [] : hs), miss = secs.filter((x) => x.key !== 'head' && !x.old).map((x) => 'ม.' + x.grade);
       box.innerHTML = `${sumBar(counts(all.map((r) => ({ s: r.s || 'none' }))))}
         <p class="muted small">แตะชื่อตารางเพื่อเปิด / ปิด · แก้สถานะได้ในหน้านี้ แล้วกดบันทึกของแต่ละตาราง${holiday(day) ? ' · ตอนนี้วันนี้นับเป็นวันหยุด (ไม่มีระดับใดเช็คชื่อ)' : ''}${miss.length && closed(day) && !holiday(day) ? ` · ไม่ได้บันทึก: ${miss.join(' ')}` : ''}</p>
+        ${canHead(day) || !hs.length ? '' : `<h3 class="fg-gh">หัวหน้าระดับ / รองหัวหน้าระดับ (ทุกระดับ)</h3>${entryTables(hs)}`}
         ${secs.map(secHtml).join('')}`;
       UI.refreshIcons();
     };
@@ -612,6 +649,9 @@
         const gs = writeGrades(), g = gs.includes(Number(q.g)) ? Number(q.g) : gs[0];
         const d = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') && q.d <= today() && q.d >= addDays(today(), -60) ? q.d : today();
         if (!form || form.day !== d || form.grade !== g) return loading(openForm(d, g));
+        if (!dg) return loading(loadDg()); // a notice came: read the rights again, keep the ticks
+        if (q.part === 'head' && !partAsked) form.part = 'head'; // opened from the delegation notice: once
+        partAsked = q.part === 'head';
         const head = `<div class="toolbar fg-bar no-print"><label class="field-inline">วันที่ <input class="input" type="date" id="fg-d" value="${d}" max="${today()}" min="${addDays(today(), -60)}"></label>
           ${gs.length > 1 ? `<label class="field-inline">ระดับชั้น <select class="input" id="fg-cg">${gs.map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select></label>` : `<b>ม.${g}</b>`}</div>`;
         return { title: this.name, html: tabsBar(tabs, tab) + head + settingsHtml() + formHtml(),
@@ -639,6 +679,6 @@
         } };
     },
   };
-  window.FlagApp = { show, forMe, loadToday, toJudge: () => (judge() ? waiting : 0), stale: () => { appeals = null; loadedMonths.clear(); }, _test: { app, setMyDays: (l) => { myDays = l; }, appealHtml, absentDays, canFile, judge, setAppeals: (a) => { appeals = a; }, setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
+  window.FlagApp = { show, forMe, loadToday, toJudge: () => (judge() ? waiting : 0), stale: () => { appeals = null; dg = null; loadedMonths.clear(); }, _test: { app, setDg: (x) => { dg = x; }, canHead, dgHtml, setMyDays: (l) => { myDays = l; }, appealHtml, absentDays, canFile, judge, setAppeals: (a) => { appeals = a; }, setHeads: (h) => { heads = h; }, counts, pct, myStatus, holiday, reportData: reportOne, reportAll: reportData, reportHtml, monthsIn, winOpen, openDays, today: (day, gs) => { doneToday = { day, grades: new Set(gs) }; }, set: (c) => { checks = c; c.forEach((x) => loadedMonths.add(x.day.slice(0, 7))); }, summaryHtml, dow, col, myStatusAll, dayBody } };
   Apps.all.push(app);
 })();

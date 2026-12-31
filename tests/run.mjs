@@ -1390,6 +1390,17 @@ const tests = {
     F.today('2000-01-03', []); assert.deepEqual([...ctx.FlagApp.forMe()], [], 'yesterday\'s load does not count');
     Store.profile = { id: 'a', role: 'admin', name: 'a' }; F.today(td, []); assert.deepEqual([...ctx.FlagApp.forMe()], []);
   },
+  'หน้าเสาธง มอบสิทธิ์ (31 Dec 2026): heads\' table saved by the deputy / admin, a delegate only on the delegated days; names escaped': () => {
+    const F = ctx.FlagApp._test, L = [{ id: 'd1', u: 'h', n: 'นาย<b>ก', f: '2026-12-28', t: '2026-12-29', why: 'leave', by: 'x' }];
+    Store.profile = { id: 'h', role: 'grade_head', name: 'h' };
+    F.setDg({ can: false, people: [], list: L });
+    assert.deepEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'].map((d) => F.canHead(d)), [false, true, true, false]);
+    assert.ok(/คุณได้รับมอบสิทธิ์/.test(F.dgHtml('2026-12-28')) && !/data-dg-new/.test(F.dgHtml('2026-12-28')));
+    Store.profile = { id: 'other', role: 'grade_head', name: 'o' }; assert.ok(!F.canHead('2026-12-28'), 'another head reads only');
+    assert.ok(F.dgHtml('2026-12-28').includes('นาย&lt;b&gt;ก') && /ดูได้อย่างเดียว/.test(F.dgHtml('2026-12-30')));
+    Store.profile = { id: 'a', role: 'admin', name: 'a' }; F.setDg({ can: true, people: [], list: L }); assert.ok(F.canHead('2026-12-30') && /data-dg-new/.test(F.dgHtml('2026-12-30')));
+    F.setDg(null); assert.ok(!F.canHead('2026-12-28'), 'not loaded = no right');
+  },
   'เมนูสำรวจ: summary by room = all studying students of the room under its teachers\' choice; two advisors who differ = newer counts (17 Dec 2026)': () => {
     const P = ctx.PollApp, p = { id: 'p1', choices: [{ id: 'none', label: 'ไม่มี' }, { id: 'bbq', label: 'หมูกระทะ' }] };
     const studs = [...Array(30)].map((_, i) => ({ grade: 1, room: 1 + (i % 3) })).concat([...Array(5)].map(() => ({ grade: 2, room: 1 })));
